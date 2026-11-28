@@ -1751,7 +1751,6 @@ function planChrome(): boolean {
     mail.title = versendet || 'Per E-Mail versenden'
     mail.innerHTML = versendet ? BRIEF_GESENDET : BRIEF
   }
-  document.querySelector('[data-speichern]')?.remove()
   requestAnimationFrame(claraBuendig)
   return true
 }
@@ -1800,7 +1799,7 @@ function zeichnen() {
   <header class="kopf">
     <div class="marke">
       ${planBlick
-        ? `<button type="button" class="plan-nav" data-nav="zurueck" title="Zurück" aria-label="Zurück">‹</button><button type="button" class="marke-heim" data-start title="Zur Übersicht"><span class="logo">${logo()}</span><div><h1>PlanR</h1><p>${esc(planArt)}</p></div></button><button type="button" class="plan-nav" data-nav="vor" title="Vor" aria-label="Vor">›</button>`
+        ? `<button type="button" class="marke-heim" data-start title="Zur Übersicht"><span class="logo">${logo()}</span><h1>${esc(planArt)}</h1></button><span class="plan-patient">${esc(offen?.patient || planBlick.titel || 'ohne Namen')}</span><span class="plan-befehle"><button type="button" class="plan-befehl primaer" data-plan-speichern>Speichern</button><button type="button" class="plan-befehl" data-plan-loeschen>Löschen</button><button type="button" class="plan-befehl" data-plan-freigeben>Freigeben</button></span><button type="button" class="plan-nav" data-nav="zurueck" title="Zurück" aria-label="Zurück">‹</button><button type="button" class="plan-nav" data-nav="vor" title="Vor" aria-label="Vor">›</button>`
         : `<span class="logo">${logo()}</span><div><h1>PlanR</h1><p>Alle gespeicherten Pläne</p></div>`}
       </div>
       <div class="kopf-rechts">
@@ -1924,6 +1923,20 @@ function zeichnen() {
   }))
   app.querySelector<HTMLButtonElement>('[data-versand]')?.addEventListener('click', () => {
     document.querySelector<HTMLIFrameElement>('.plan-rahmen')?.contentWindow?.postMessage({ type: 'planr-versand' }, '*')
+  })
+  const planFenster = () => document.querySelector<HTMLIFrameElement>('.plan-rahmen')?.contentWindow
+  app.querySelector<HTMLButtonElement>('[data-plan-speichern]')?.addEventListener('click', () => {
+    planFenster()?.postMessage({ type: 'planr-speichern' }, '*')
+  })
+  app.querySelector<HTMLButtonElement>('[data-plan-freigeben]')?.addEventListener('click', () => {
+    planFenster()?.postMessage({ type: 'planr-freigeben' }, '*')
+  })
+  app.querySelector<HTMLButtonElement>('[data-plan-loeschen]')?.addEventListener('click', () => {
+    const p = plaene.find((x) => x.modul === planBlick?.modul && x.nummer === planBlick?.nummer)
+    if (!p) return
+    void loeschenFragen(p).then(() => {
+      if (planBlick && !plaene.some((x) => x.modul === planBlick!.modul && x.nummer === planBlick!.nummer)) planSchliessen()
+    })
   })
   if (ich.testabo?.probe) {
     app.querySelectorAll<HTMLElement>('[data-einrichtung], [data-zuordnung], [data-training], [data-import-neu]').forEach((k) => {

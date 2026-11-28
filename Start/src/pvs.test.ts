@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { planungAmtlich as planungDerEngine } from '../../ZE/HKP/src/engine/tpAmtlich'
 import { planungAmtlich } from './tpAmtlich'
-import { befundAuftrag, befundAusPvs, bridgeFolgtEinstellung, bridgeKann, bridgeKannGemeldet, bridgePvsGemeldet, bridgeSollPvs, bridgeWaehlen, datumIso, dsWinKuerzel, hkpFuerPvs, patientWaehlen, planInsPvsMoeglich, planungJeZahn, pvsFuerBridge, supraErneuerung, vermerkText } from './pvs'
+import { befundAuftrag, befundAusPvs, bridgeFolgtEinstellung, bridgeKann, bridgeKannGemeldet, bridgePvsGemeldet, bridgeSollPvs, bridgeWaehlen, datumIso, dsWinKuerzel, hkpFuerPvs, nachstellen, patientWaehlen, planInsPvsMoeglich, planungJeZahn, pvsFuerBridge, supraErneuerung, vermerkText } from './pvs'
 
 describe('PVS-Vermerk', () => {
+  it('ein fremdes Konto wird nur auf der Bridge dieses PCs in DENS nachgestellt', () => {
+    expect(nachstellen('superuser@pickadoc.de', 'pc-3d7f009ec8d2', 'dens')).toBe(true)
+    expect(nachstellen(undefined, 'pc-3d7f009ec8d2', 'dens')).toBe(false)
+    expect(nachstellen('superuser@pickadoc.de', undefined, 'dens')).toBe(false)
+    expect(nachstellen('superuser@pickadoc.de', 'praxis-ackermann', 'dens')).toBe(false)
+    expect(nachstellen('superuser@pickadoc.de', 'pc-3d7f009ec8d2', 'dampsoft')).toBe(false)
+  })
+
   it('ein Plan bzw. MKV und Privatvereinbarung als zwei DS-Win-Pläne', () => {
     const am = '2026-10-15T10:00:00.000Z'
     expect(vermerkText({ pvs: 'dampsoft', patientId: '1', planNr: 17, am }, 'DS-Win')).toBe('In DS-Win als Plan Nr. 17 angelegt (15.10.2026)')

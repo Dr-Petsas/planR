@@ -141,23 +141,47 @@ public static class DensBefund
         return Frueher.TryGetValue(code, out var f) ? f : code;
     }
 
+    /// <summary>
+    /// 01 für PlanR. Art 1 ist der Befund, den PlanR selbst schreibt.
+    /// DENSoffice legt den Zahnstatus daneben oft als andere Art ab; ohne Art 1 mit Zähnen
+    /// gilt derselbe Stand wie beim Übernehmen in einen Plan: der neueste Befund,
+    /// ausgenommen ein Planbefund (Art 2 oder 3), der nur fehlende Zähne markiert.
+    /// </summary>
     public static Dictionary<string, object?>? Aktueller(List<object?>? befunde)
     {
         if (befunde is null) return null;
-        Dictionary<string, object?>? beste = null;
-        (string d, string t, int n) bestKey = ("", "", int.MinValue);
+        Dictionary<string, object?>? art1 = null, sonst = null;
+        (string d, string t, int n) art1Key = ("", "", int.MinValue), sonstKey = art1Key;
         foreach (var item in befunde)
         {
             if (item is not Dictionary<string, object?> b) continue;
-            if (Convert.ToInt32(b.GetValueOrDefault("kind") ?? 0) != 1) continue;
+            var zaehne = b.GetValueOrDefault("teeth") as List<object?>;
+            if (zaehne is null || zaehne.Count == 0) continue;
+            var kind = Convert.ToInt32(b.GetValueOrDefault("kind") ?? 0);
             var key = (Convert.ToString(b.GetValueOrDefault("date")) ?? "", Convert.ToString(b.GetValueOrDefault("time")) ?? "", Convert.ToInt32(b.GetValueOrDefault("number") ?? 0));
-            if (beste is null || CompareKey(key, bestKey) > 0)
+            if (kind == 1)
             {
-                beste = b;
-                bestKey = key;
+                if (art1 is null || CompareKey(key, art1Key) > 0) { art1 = b; art1Key = key; }
+                continue;
             }
+            if ((kind == 2 || kind == 3) && zaehne.Count < 32 && NurFehlt(zaehne)) continue;
+            if (sonst is null || CompareKey(key, sonstKey) > 0) { sonst = b; sonstKey = key; }
         }
-        return beste;
+        return art1 ?? sonst;
+    }
+
+    /// <summary>Jeder Zahn trägt nur das Fehlend-Bit. So markiert DENS eine Lücke im Planbefund, nicht den 01.</summary>
+    static bool NurFehlt(List<object?> zaehne)
+    {
+        foreach (var item in zaehne)
+        {
+            if (item is not Dictionary<string, object?> z) return false;
+            byte[] raw;
+            try { raw = Convert.FromBase64String(Convert.ToString(z.GetValueOrDefault("data")) ?? ""); }
+            catch (FormatException) { return false; }
+            if (raw.Length < 6 || (BitConverter.ToUInt16(raw, 4) & 0x000f) != 4) return false;
+        }
+        return true;
     }
 
     static int CompareKey((string d, string t, int n) a, (string d, string t, int n) b)

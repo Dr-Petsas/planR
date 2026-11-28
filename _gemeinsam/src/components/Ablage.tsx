@@ -84,10 +84,25 @@ export function AblageKnoepfe<P>({ ablage, daten, eintrag, offen, onNeu, neuText
     zurListe.current = window.parent !== window
     tun.current(stand.current)
   }
+  const freiTun = useRef(ablage.freigeben)
+  freiTun.current = ablage.freigeben
+  const zurueckTun = useRef(ablage.zuruecknehmen)
+  zurueckTun.current = ablage.zuruecknehmen
   useEffect(() => {
     const speichern = () => { if (!freiRef.current) jetztSpeichern() }
+    const freigeben = () => {
+      if (freiRef.current) {
+        if (confirm('Freigabe zurücknehmen? Der Plan kann danach wieder geändert werden.')) zurueckTun.current(stand.current.nummer)
+      } else if (confirm(`${stand.current.nummer} freigeben? Danach ist der Plan gesperrt.`)) {
+        freiTun.current(stand.current)
+      }
+    }
     window.addEventListener('planr-speichern', speichern)
-    return () => window.removeEventListener('planr-speichern', speichern)
+    window.addEventListener('planr-freigeben', freigeben)
+    return () => {
+      window.removeEventListener('planr-speichern', speichern)
+      window.removeEventListener('planr-freigeben', freigeben)
+    }
   }, [])
   useEffect(() => {
     let t = 0

@@ -36,15 +36,23 @@ export function RegisterLeiste({ r, plan, ergebnis, onStatus, onNeu }: {
   const istVerbunden = verbunden(useVerbindung())
   const [legtAn, setLegtAn] = useState(false)
   const ohneSchluessel = 'Zum Speichern im Register fehlt der MAS-Schlüssel (Einstellungen).'
-  const kopf = useRef({ aktiv, anlegen: (_frei: boolean) => {}, jetzt: () => {} })
-  kopf.current = { aktiv, anlegen: (frei) => void anlegen(frei), jetzt: () => r.jetztSpeichern() }
+  const kopf = useRef({ aktiv, status: '' as string, anlegen: (_frei: boolean) => {}, jetzt: () => {}, frei: () => {} })
+  kopf.current = { aktiv, status: aktiv?.status ?? '', anlegen: (frei) => void anlegen(frei), jetzt: () => r.jetztSpeichern(), frei: () => onStatus('freigegeben') }
   useEffect(() => {
     const speichern = () => {
       if (kopf.current.aktiv) kopf.current.jetzt()
       else void kopf.current.anlegen(false)
     }
+    const freigeben = () => {
+      if (!kopf.current.aktiv) void kopf.current.anlegen(true)
+      else if (kopf.current.status === 'wartet_auf_freigabe') kopf.current.frei()
+    }
     window.addEventListener('planr-speichern', speichern)
-    return () => window.removeEventListener('planr-speichern', speichern)
+    window.addEventListener('planr-freigeben', freigeben)
+    return () => {
+      window.removeEventListener('planr-speichern', speichern)
+      window.removeEventListener('planr-freigeben', freigeben)
+    }
   }, [])
 
   async function anlegen(freigeben: boolean) {

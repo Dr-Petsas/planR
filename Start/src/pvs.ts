@@ -28,6 +28,17 @@ export interface PlanPatient {
   geburtsdatum?: string
 }
 
+/** Patient in der lokalen DENS, auf den ein fremdes Konto zum Nachstellen gelegt wird. */
+export const NACHSTELL_PATIENT: PlanPatient = { vorname: 'Max', name: 'Mustermann' }
+
+/**
+ * Superuser hat ein fremdes Konto auf der Bridge dieses PCs geöffnet.
+ * Dessen Pläne gehören nicht in die Patientenakte der Praxis, sondern auf den Testpatienten hier.
+ */
+export function nachstellen(sudo: string | undefined, ort: string | undefined, pvs: string | undefined): boolean {
+  return !!sudo && !!ort?.startsWith('pc-') && pvs === 'dens'
+}
+
 /** „TT.MM.JJJJ“ oder ISO → „JJJJ-MM-TT“, sonst '' */
 export function datumIso(s: unknown): string {
   const t = String(s ?? '').trim()

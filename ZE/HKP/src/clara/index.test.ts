@@ -30,6 +30,22 @@ describe('Praxiskatalog', () => {
     expect(top.ergebnis.positionen.some((p) => p.nr.toLowerCase() === '2220a')).toBe(true)
   })
 
+  it('PAR-Analog nach § 6 verdrängt die Praxisanalog der Krone nicht', () => {
+    const par = {
+      ...katalog,
+      goz: [
+        { nr: '5070a', text: 'Befundevaluation-PAR gemäß § 6 Abs. 1 entsprechend GOZ 5070 Brückenglied', punkte: 400, eigen: true, analogZu: '5070' },
+        katalog.goz[0],
+      ],
+    }
+    const top = hkpEntwurf('Tabletop 26', { 26: '' }, {}, { katalog: par })
+    expect(top.status).toBe('ok')
+    if (top.status !== 'ok') return
+    const nrs = top.plan.positionen.filter((p) => p.ebene === 'GOZ').map((p) => p.nr.toLowerCase())
+    expect(nrs).toContain('2220a')
+    expect(nrs).not.toContain('5070a')
+  })
+
   it('Fremdlabor lässt den Praxiskatalog aus', () => {
     const fremd = hkpEntwurf('Unterkiefer Totalprothese im Fremdlabor', Object.fromEntries(['48', '47', '46', '45', '44', '43', '42', '41', '31', '32', '33', '34', '35', '36', '37', '38'].map((z) => [z, 'f'])), {}, { katalog })
     expect(fremd.status === 'ok' && fremd.plan.einstellungen.labor).toBe('gewerbe')

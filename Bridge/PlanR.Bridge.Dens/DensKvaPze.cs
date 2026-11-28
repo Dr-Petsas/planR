@@ -411,7 +411,6 @@ public static class DensKvaPze
             if (nr.Length == 0) continue;
             var analog = GozAnalogRe.Match(nr);
             if (!analog.Success && !GozAmtRe.IsMatch(nr)) continue;
-            if (analog.Success) nr = nr.ToLowerInvariant();
             var eintrag = new Dictionary<string, object?>
             {
                 ["nr"] = nr, ["text"] = (Convert.ToString(row.GetValueOrDefault("text")) ?? "").Trim(),
@@ -538,6 +537,15 @@ public static class DensKvaPze
             rest = rest.Length > FolgeText ? rest[FolgeText..] : "";
         }
         return outList;
+    }
+
+    /// <summary>Ziffer so, wie sie im DENS-Katalog steht. Fehlt sie, bleibt ein Analog-a groß, damit Anlage und Plan dieselbe Schreibweise tragen.</summary>
+    public static string WieImKatalog(string nr, IEnumerable<string> katalog)
+    {
+        foreach (var da in katalog)
+            if (da.Equals(nr, StringComparison.OrdinalIgnoreCase)) return da;
+        if (nr.Length == 5 && (nr[4] == 'a' || nr[4] == 'A')) return nr[..4] + "A";
+        return nr;
     }
 
     public static string DensNummer(Dictionary<string, object?> p)
@@ -921,7 +929,7 @@ public static class DensKvaPze
             {
                 var nr = (Convert.ToString(p.GetValueOrDefault("nr")) ?? "").Trim();
                 if (!NrRe.IsMatch(nr)) throw new KvaImportError($"GOZ-Nummer '{nr}' in Position {idx} ist ungültig.");
-                nr = nr.ToUpperInvariant();
+                nr = WieImKatalog(nr, punkte.Keys);
                 if (!punkte.TryGetValue(nr, out var pkt))
                     throw new KvaImportError($"GOZ {nr} fehlt im DENS-Leistungskatalog der Praxis – Plan wird nicht übernommen.");
                 var anzahlDec = Dec(p.GetValueOrDefault("anzahl") ?? 1, $"Anzahl Position {idx}", 1, 99);

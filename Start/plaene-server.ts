@@ -13,7 +13,7 @@ import { dsWinPlanText } from './pvsText.ts'
 import { GOZ_KLASSEN_IDS } from './src/gozKlassen.ts'
 import { einstellungenPruefen, LEER, MANDANT_RE, pvsFreiKonten, pvsStehtFest, pvsVon } from './src/einstellungen.ts'
 import {
-  PVS_BEFUND, PVS_OFFEN, PVS_CONNECTOR, PVS_PLANER, PVS_SUCHE, bridgeFolgtEinstellung, bridgeKann, bridgeKannGemeldet, bridgePvsGemeldet, bridgeSollPvs, bridgeWaehlen, planInsPvsMoeglich, pvsFuerBridge, befundAuftrag, befundAusPvs, hkpFuerPvs, patientWaehlen, vermerkText, type PlanPatient, type PvsBefund, type PvsTreffer, type PvsVermerk, type PvsWahl,
+  PVS_BEFUND, PVS_OFFEN, PVS_CONNECTOR, PVS_PLANER, PVS_SUCHE, NACHSTELL_PATIENT, bridgeFolgtEinstellung, bridgeKann, bridgeKannGemeldet, bridgePvsGemeldet, bridgeSollPvs, bridgeWaehlen, nachstellen, planInsPvsMoeglich, pvsFuerBridge, befundAuftrag, befundAusPvs, hkpFuerPvs, patientWaehlen, vermerkText, type PlanPatient, type PvsBefund, type PvsTreffer, type PvsVermerk, type PvsWahl,
 } from './src/pvs.ts'
 import { patientFuerLesen } from './src/pvsLesen.ts'
 import {
@@ -951,8 +951,9 @@ function pvsNachVorn(pvs: string) {
 const suchwort = (name: string) => name.trim().split(/\s+/).reduce((a, b) => (b.length > a.length ? b : a), '')
 
 /** Patient des Plans im PVS: genau ein Treffer nach Name (und Geburtsdatum), sonst eine Meldung mit HTTP-Status. */
-async function pvsPatient(c: PvsWeg, patient: PlanPatient): Promise<{ id?: string; status?: number; meldung?: string }> {
-  const vorname = String(patient.vorname ?? '').trim(), nachname = String(patient.name ?? '').trim()
+async function pvsPatient(c: PvsWeg, patient: PlanPatient, fremd = false): Promise<{ id?: string; status?: number; meldung?: string }> {
+  const gesucht = fremd ? NACHSTELL_PATIENT : patient
+  const vorname = String(gesucht.vorname ?? '').trim(), nachname = String(gesucht.name ?? '').trim()
   const q = c.id === 'dampsoft' ? new URLSearchParams({ q: suchwort(nachname || vorname), limit: '100' }) : new URLSearchParams({ firstName: vorname, lastName: nachname })
   const suche = await c.rufen!<{ items?: PvsZeile[] }>(`/patients?${q}`)
   if (!suche.ok) return { status: 502, meldung: `${c.name}: ${suche.daten.error ?? `Patientensuche fehlgeschlagen (HTTP ${suche.status}).`}` }
@@ -977,10 +978,11 @@ async function planInsPvs(req: IncomingMessage, w: Wer, modul: string, nummer: s
   const nr = c.id === 'dens' ? 'Kostenvoranschlag Nr.' : 'Plan Nr.'
 
   const patient = (inhalt.plan.patient ?? {}) as PlanPatient
+  const fremd = nachstellen(w.sudo, w.ort, c.id)
   const angelegt: number[] = []
   const hinweise: string[] = []
   try {
-    const wahl = await pvsPatient(c, patient)
+    const wahl = await pvsPatient(c, patient, fremd)
     if (!wahl.id) return json(res, wahl.status ?? 409, { ok: false, meldung: wahl.meldung })
     for (const voll of plaene) {
       // Dieselbe Folge wie die Behandlungsschritte. Überschriften gibt es nur auf der Rechnung, nicht in dieser Übergabe.
@@ -1007,10 +1009,12 @@ async function planInsPvs(req: IncomingMessage, w: Wer, modul: string, nummer: s
     await jsonSchreiben(PVS_VERMERKE, { ...await vermerkeLesen(), [schluessel(modul, nummer)]: vermerk })
     if (!c.agent) pvsNachVorn(c.id)
     const wer = `${patient.vorname ?? ''} ${patient.name ?? ''}`.trim()
+    const wo = fremd
+      ? `${art} von ${wer} zum Nachstellen auf Max Mustermann (Nr. ${wahl.id}) in ${c.name} als ${nr} ${angelegt.join(' und ')} angelegt. Dort Max Mustermann öffnen und die Kostenvoranschläge neu laden.`
+      : `${art} für ${wer} in ${c.name} als ${nr} ${angelegt.join(' und ')} angelegt. Dort: Patient (Nr. ${wahl.id}) öffnen und die ${c.id === 'dens' ? 'Kostenvoranschläge' : 'Planauswahl'} neu laden.`
     json(res, 200, {
       ok: true,
-      meldung: `${art} für ${wer} in ${c.name} als ${nr} ${angelegt.join(' und ')} angelegt. Dort: Patient (Nr. ${wahl.id}) öffnen und die ${c.id === 'dens' ? 'Kostenvoranschläge' : 'Planauswahl'} neu laden.`
-        + (hinweise.length ? ` Hinweise: ${hinweise.join(' ')}` : ''),
+      meldung: wo + (hinweise.length ? ` Hinweise: ${hinweise.join(' ')}` : ''),
     })
   } catch (e) {
     json(res, 503, { ok: false, meldung: stumm(c, e) + (angelegt.length ? ` Bereits angelegt: ${nr} ${angelegt.join(', ')}.` : '') })
@@ -1031,8 +1035,9 @@ async function insPvs(req: IncomingMessage, w: Wer, modul: string, nummer: strin
   const patient = plan.patient ?? {}
 
   const dampsoft = pvs.id === 'dampsoft'
+  const fremd = nachstellen(w.sudo, w.ort, pvs.id)
   try {
-    const wahl = await pvsPatient(c, patient)
+    const wahl = await pvsPatient(c, patient, fremd)
     if (!wahl.id) return json(res, wahl.status ?? 409, { ok: false, meldung: wahl.meldung })
 
     // DS-Win nimmt HKPs nur über den Import-Endpunkt mit Schreibfreigabe an (Connector mit --enable-write).
@@ -1049,13 +1054,15 @@ async function insPvs(req: IncomingMessage, w: Wer, modul: string, nummer: strin
     await jsonSchreiben(PVS_VERMERKE, { ...await vermerkeLesen(), [`hkp|${nummer}`]: vermerk })
     if (!c.agent) pvsNachVorn(pvs.id)
     const wer = `${patient.vorname ?? ''} ${patient.name ?? ''}`.trim()
-    const dort = dampsoft
+    const dort = fremd
+      ? `Nachgestellt auf Max Mustermann (Nr. ${wahl.id}). Dort die Pläne neu laden.`
+      : dampsoft
       ? `Dort: Patient (Nr. ${wahl.id}) öffnen und die HKP-Auswahl neu laden.`
       : pvs.id === 'cgm-z1pro'
         ? `Dort: Patient (Nr. ${wahl.id}) öffnen und Plan ${vermerk.planNr} in der Planauswahl neu laden.`
         : `Dort: Patient (Nr. ${wahl.id}) → Prothetik → Plan ${vermerk.planNr} öffnen.`
     const hinweise = anlage.daten.hinweise?.length ? ` Hinweise: ${anlage.daten.hinweise.join(' ')}` : ''
-    json(res, 200, { ok: true, meldung: `HKP für ${wer} in ${pvs.name} als Plan Nr. ${vermerk.planNr} angelegt. ${dort}${hinweise}` })
+    json(res, 200, { ok: true, meldung: `HKP ${fremd ? 'von' : 'für'} ${wer} in ${pvs.name} als Plan Nr. ${vermerk.planNr} angelegt. ${dort}${hinweise}` })
   } catch (e) {
     json(res, 503, { ok: false, meldung: stumm(c, e) })
   }

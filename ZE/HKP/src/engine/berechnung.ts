@@ -181,17 +181,31 @@ function finden<T extends { nr: string }>(liste: { eintraege: T[] } | undefined,
 
 const nummer = (s: string) => s.trim().toLowerCase()
 
+/**
+ * Andere Leistung, nur nach § 6 wie diese GOZ-Nummer bewertet (PAR-Befundevaluation,
+ * UPT). Sie trägt dieselbe Endung, ersetzt die GOZ-Leistung aber nicht.
+ */
+function nurBewertungsbezug(text: string): boolean {
+  const t = text.toLowerCase()
+  return t.includes('entsprechend goz') || t.includes('gemäß §') || t.includes('gemaess §')
+}
+
 /** Praxiseigene Analogposition zu einer GOZ-Nummer: analogZu, Endung a (2330a) oder Textanfang „2330 analog“. */
 export function analogPosition(liste: Preisliste<'goz'> | undefined, nr: string): GozEintrag | undefined {
   const ziel = nummer(nr)
   if (!liste || !/^\d{4}$/.test(ziel)) return undefined
   const treffer = liste.eintraege.filter((e) => {
     if (nummer(e.nr) === ziel) return false
-    if (e.analogZu && nummer(e.analogZu) === ziel) return true
-    const endung = nummer(e.nr).match(/^(\d{4})a$/)
-    if (endung && endung[1] === ziel) return true
-    const text = e.text.trim().toLowerCase().match(/^(\d{4})\s+analog\b/)
-    return !!text && text[1] === ziel
+    let passt = !!(e.analogZu && nummer(e.analogZu) === ziel)
+    if (!passt) {
+      const endung = nummer(e.nr).match(/^(\d{4})a$/)
+      passt = !!(endung && endung[1] === ziel)
+    }
+    if (!passt) {
+      const text = e.text.trim().toLowerCase().match(/^(\d{4})\s+analog\b/)
+      passt = !!(text && text[1] === ziel)
+    }
+    return passt && !nurBewertungsbezug(e.text)
   })
   return treffer.length === 1 ? treffer[0] : undefined
 }

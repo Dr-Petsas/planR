@@ -295,6 +295,18 @@ public sealed class DensConnector : IConnector
         Dictionary<string, object?> bundle;
         try
         {
+            if (imported["gozPositions"] is List<Dictionary<string, object?>> goz && goz.Count > 0)
+            {
+                var gefragt = goz.Select(p => Convert.ToString(p["number"]) ?? "").Where(s => s.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var stand = (List<object?>)Native("service-catalog", new Dictionary<string, object?> { ["numbers"] = gefragt })!;
+                var exakt = stand.OfType<Dictionary<string, object?>>().Select(r => Convert.ToString(r["number"]) ?? "").Where(s => s.Length > 0).ToList();
+                foreach (var p in goz)
+                {
+                    var nr = Convert.ToString(p["number"]) ?? "";
+                    if (nr.Length > 0) p["number"] = DensKvaPze.WieImKatalog(nr, exakt);
+                }
+            }
             var labPositions = (List<Dictionary<string, object?>>)imported["labPositions"]!;
             if (labPositions.Count > 0)
             {

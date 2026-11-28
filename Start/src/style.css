@@ -715,27 +715,50 @@ body.planr-app .plan-rahmen { flex: 1; width: 100%; min-height: 0; border: 0; bo
 #clara-zeile button[type="submit"]:hover { background: var(--akzent-dunkel); }
 #clara-zeile [data-liste] { border: 1px solid var(--linie); background: #fff; color: var(--text); }
 
-/* Offener Plan: eine Kopfzeile. Rechts nur Planpunkte, Mail und Avatar. */
+/* Offener Plan: eine Kopfzeile. Logo, Planer, Patient und die drei Befehle tragen. Die Reiter bleiben dahinter. */
 .kopf-aktionen { display: contents; }
 .chip-kurz { display: none; }
 body.planr-app.plan-offen .kopf-aktionen { display: none; }
+body.planr-app.plan-offen .kopf {
+  flex-wrap: nowrap; align-items: center; gap: 10px;
+  height: 48px; min-height: 48px; padding: 0 12px;
+  background: #fff; border-bottom: 1px solid var(--linie);
+  overflow-x: auto;
+}
+body.planr-app.plan-offen .marke { gap: 8px; flex: 0 1 auto; }
+body.planr-app.plan-offen .kopf-rechts { flex: 1 1 auto; min-width: 0; gap: 8px; }
+body.planr-app.plan-offen .logo { width: 22px; height: 22px; }
+body.planr-app.plan-offen .kopf h1 { font-size: 15px; line-height: 22px; white-space: nowrap; }
 .marke-heim {
-  display: flex; align-items: center; gap: 14px; min-width: 0; text-align: left;
+  display: flex; align-items: center; gap: 8px; min-width: 0; text-align: left;
   padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer;
 }
 .marke-heim h1 { margin: 0; }
-.plan-nav {
-  width: 32px; height: 32px; flex: 0 0 auto; padding: 0;
+.plan-patient {
+  min-width: 0; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 15px; font-weight: 650; line-height: 22px;
+}
+.plan-befehle { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.plan-befehl {
+  flex: 0 0 108px; width: 108px; height: 32px; padding: 0; box-sizing: border-box;
   border: 1px solid var(--linie); border-radius: 8px; background: #fff; color: var(--text);
-  font: inherit; font-size: 18px; line-height: 1; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
 }
-.plan-punkte { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.plan-befehl.primaer { border-color: var(--akzent); background: var(--akzent); color: #fff; }
+.plan-befehl.primaer:hover { background: var(--akzent-dunkel); }
+.plan-befehl:hover { border-color: var(--akzent); }
+.plan-nav {
+  width: 28px; height: 28px; flex: 0 0 auto; padding: 0;
+  border: 1px solid var(--linie); border-radius: 8px; background: #fff; color: var(--text);
+  font: inherit; font-size: 16px; line-height: 1; cursor: pointer;
+}
+.plan-punkte { display: flex; align-items: center; gap: 2px; flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
 .plan-punkt {
-  font: inherit; font-size: 14px; font-weight: 600; color: var(--text);
+  font: inherit; font-size: 12px; font-weight: 500; color: var(--grau);
   background: transparent; border: 0; border-bottom: 2px solid transparent;
-  padding: 8px 8px; cursor: pointer; white-space: nowrap;
+  padding: 2px 7px; cursor: pointer; white-space: nowrap;
 }
-.plan-punkt.aktiv { color: var(--akzent-dunkel); border-bottom-color: var(--akzent); }
+.plan-punkt.aktiv { color: var(--text); font-weight: 650; border-bottom-color: #c5ced1; }
 .plan-mail { width: 40px; height: 40px; }
 .plan-speichern {
   flex: 0 0 auto; border: 0; border-radius: 999px; padding: 8px 16px;
@@ -950,7 +973,7 @@ body.planr-app.plan-offen #clara-spalte.zieht { cursor: grabbing; user-select: n
     left: 12px; right: 12px; transform: none; width: auto;
     bottom: calc(var(--chat-hoch) + env(safe-area-inset-bottom) + 12px);
   }
-  body.planr-app.plan-offen .kopf { flex-wrap: wrap; }
+  body.planr-app.plan-offen .kopf { flex-wrap: nowrap; height: 48px; min-height: 48px; padding: 0 8px; }
   body.planr-app.plan-offen .seite {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) calc(var(--chat-hoch) + env(safe-area-inset-bottom));
@@ -959,11 +982,12 @@ body.planr-app.plan-offen #clara-spalte.zieht { cursor: grabbing; user-select: n
   body.planr-app.plan-offen main { grid-row: 1; min-height: 0; }
   body.planr-app.plan-offen #clara-slot { grid-row: 2; }
   body.planr-app.plan-offen .plan-punkte {
-    order: 4; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; max-width: 100%;
+    order: 0; flex: 1 1 auto; flex-wrap: nowrap; overflow-x: auto; max-width: none; min-width: 0;
     -webkit-overflow-scrolling: touch; gap: 0;
   }
-  body.planr-app.plan-offen .plan-punkt { min-height: 40px; padding: 8px 12px; font-size: 15px; }
-  body.planr-app.plan-offen .plan-nav { width: 40px; height: 40px; }
+  body.planr-app.plan-offen .plan-punkt { min-height: 0; padding: 2px 7px; font-size: 12px; }
+  body.planr-app.plan-offen .plan-nav { width: 28px; height: 28px; }
+  body.planr-app.plan-offen .plan-patient { max-width: 120px; }
   body.planr-app.plan-offen main { border-radius: 0; }
   body.planr-app.plan-offen #clara-slot { grid-column: 1; margin: 0; }
   body.planr-app .blase,

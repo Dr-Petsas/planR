@@ -96,8 +96,8 @@ function empfangen(ev: MessageEvent) {
     leiste.wahl(d.id)
     return
   }
-  if (d.type === 'planr-speichern') {
-    window.dispatchEvent(new Event('planr-speichern'))
+  if (d.type === 'planr-speichern' || d.type === 'planr-freigeben') {
+    window.dispatchEvent(new Event(d.type))
     return
   }
   if (d.type === 'planr-versand') {
@@ -142,8 +142,12 @@ function sicher() {
         'html.planr-eingebettet nav.reiter,',
         'html.planr-eingebettet .kopfleiste > nav,',
         'html.planr-eingebettet header.kopf > nav,',
-        'html.planr-eingebettet .drucken { display: none !important; }',
-        'html.planr-eingebettet .kopfleiste, html.planr-eingebettet header.kopf { display: flex !important; flex-wrap: wrap; align-items: center; gap: 12px; }',
+        'html.planr-eingebettet .drucken,',
+        'html.planr-eingebettet header .aktionen,',
+        'html.planr-eingebettet .register-leiste .aktionen { display: none !important; }',
+        'html.planr-eingebettet header.kopfleiste > .marke,',
+        'html.planr-eingebettet header.kopf > div:first-child { display: none !important; }',
+        'html.planr-eingebettet header.kopfleiste:not(:has(.kopf-summe)):not(:has(.kopf-rechts)) { display: none !important; }',
         '@media (max-width: 840px) {',
         'html.planr-eingebettet, html.planr-eingebettet body { max-width: 100%; }',
         'html.planr-eingebettet .arbeitsflaeche { display: block !important; }',

@@ -4,7 +4,7 @@ import { leererPlan } from '../store/plan'
 import { AUTO, STANDARD_LISTEN, listeWaehlen, stichtag } from '../store/preislisten'
 import { kzvAusPlz } from '../data/kzv'
 import { dateiImportieren } from '../store/import'
-import { befundeZusammenfassen, berechnen, laborVon, supraErneuerung, zaehneVon, type Listen } from './berechnung'
+import { analogPosition, befundeZusammenfassen, berechnen, laborVon, supraErneuerung, zaehneVon, type Listen } from './berechnung'
 import { TP_ZUORDNUNG, regelOptionen, regelversorgungErmitteln, therapieAnwenden } from './regeln'
 import { nachtraeglichePositionen } from './nachtraeglich'
 import { standardBegruendung } from './begruendung'
@@ -35,6 +35,25 @@ const pos = (ebene: Position['ebene'], nr: string, extra: Partial<Position> = {}
   ({ id: nr, ebene, nr, zahn: '', anzahl: 1, ...extra })
 
 const nrs = (befunde: { nr: string }[]) => befunde.map((b) => b.nr).sort()
+
+describe('Analogposition der Praxis', () => {
+  it('ein §-6-Bezug ersetzt die GOZ-Nummer nicht, die eigene Analogleistung schon', () => {
+    const goz: Preisliste<'goz'> = {
+      ...LISTEN.goz!,
+      eintraege: [
+        ...LISTEN.goz!.eintraege,
+        { nr: '5070a', text: 'Befundevaluation-PAR gemäß § 6 Abs. 1 entsprechend GOZ 5070 Brückenglied', punkte: 400, eigen: true, analogZu: '5070' },
+        { nr: '2197a', text: 'Subgingivale Instrumentierung entsprechend GOZ 2197', punkte: 130, eigen: true, analogZu: '2197' },
+        { nr: '0090a', text: 'Subgingivale Instrumentierung einwurzelig entsprechend GOZ 0090', punkte: 60, eigen: true, analogZu: '0090' },
+        { nr: '2220a', text: '2220 analog Tabletop', punkte: 1400, eigen: true },
+      ],
+    }
+    expect(analogPosition(goz, '5070')).toBeUndefined()
+    expect(analogPosition(goz, '2197')).toBeUndefined()
+    expect(analogPosition(goz, '0090')).toBeUndefined()
+    expect(analogPosition(goz, '2220')?.nr).toBe('2220a')
+  })
+})
 
 describe('Gebührenberechnung', () => {
   it('GOZ: Punkte × Punktwert × Faktor, Rundung nach Faktor', () => {

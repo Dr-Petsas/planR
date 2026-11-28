@@ -1433,7 +1433,7 @@ public sealed class DensNative
 
     object ServiceCatalog(Dictionary<string, object?> data)
     {
-        var numbers = new HashSet<string>(StringComparer.Ordinal);
+        var numbers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var n in (IEnumerable)data["numbers"]!) numbers.Add(Convert.ToString(n) ?? "");
         var alle = numbers.Contains("*");
         var jede = numbers.Contains("**");
