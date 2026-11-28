@@ -76,6 +76,9 @@ rollback() {
     mv /srv/planr/start /srv/planr/start.kaputt || true
     mv /srv/planr/start.alt /srv/planr/start
   fi
+  if [ ! -d /srv/planr/start/node_modules ] && [ -d /srv/planr/start.kaputt/node_modules ]; then
+    mv /srv/planr/start.kaputt/node_modules /srv/planr/start/node_modules
+  fi
   if [ -d /srv/planr/planer.alt ]; then
     rm -rf /srv/planr/planer.kaputt
     mv /srv/planr/planer /srv/planr/planer.kaputt || true

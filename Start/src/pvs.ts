@@ -1,5 +1,5 @@
 /** Export eines HKP ins PVS über den lokalen pvsConnectoR. Mapping und Schreiben macht der Connector. */
-import { planungAmtlich, type LaborWeg } from '../../ZE/HKP/src/engine/tpAmtlich'
+import { planungAmtlich, type LaborWeg } from './tpAmtlich'
 
 /** PVS mit fertigem HKP-Connector; die Adresse kennt nur der Server der Übersicht */
 export const PVS_CONNECTOR: Record<string, string> = {

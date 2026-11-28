@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { planungAmtlich as planungDerEngine } from '../../ZE/HKP/src/engine/tpAmtlich'
+import { planungAmtlich } from './tpAmtlich'
 import { befundAuftrag, befundAusPvs, bridgeFolgtEinstellung, bridgeKann, bridgeKannGemeldet, bridgePvsGemeldet, bridgeSollPvs, bridgeWaehlen, datumIso, dsWinKuerzel, hkpFuerPvs, patientWaehlen, planInsPvsMoeglich, planungJeZahn, pvsFuerBridge, supraErneuerung, vermerkText } from './pvs'
 
 describe('PVS-Vermerk', () => {
@@ -175,6 +177,25 @@ describe('PVS-Export: HKP-Daten', () => {
     expect(d.zaehne['27'].TP).toBe('SBM')
     expect(d.zaehne['13'].TP).toBe('TM')
     expect(d.zaehne['14'].R).toBe('KV')
+  })
+
+  it('die Übertragung schreibt dieselbe Therapiezeile wie die Engine', () => {
+    const zaehne = {
+      14: { B: 'ww', TP: 'ZA' },
+      15: { B: 'f', TP: 'ZAB' },
+      16: { B: 'ww', TP: 'ZA' },
+      26: { B: 'ix', TP: 'ZAS' },
+      27: { B: 'f', TP: 'ZAB' },
+      28: { B: 'f', TP: 'ZAS' },
+      13: { B: 'kw', TP: 'TZ' },
+      23: { B: 'kw', TP: 'TZV' },
+      33: { B: 'kw', TP: 'STZ' },
+      34: { B: 'kw', TP: 'STZV' },
+      11: { B: 'ww', TP: 'KM' },
+      21: { B: 'f', TP: '' },
+      36: { B: 'i', TP: 'ZAB' },
+    }
+    expect(planungAmtlich(zaehne)).toEqual(planungDerEngine(zaehne))
   })
 
   it('Suprakonstruktion als Regelversorgung bleibt in Zeile R: Ausnahmefall Nr. 36 (7.6) und von Hand gesetzte Versorgungsart', () => {
