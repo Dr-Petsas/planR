@@ -1217,6 +1217,7 @@ async function pvsLesen(req: IncomingMessage, w: Wer, art: string, q: URLSearchP
         title: String(h.title ?? '').slice(0, 80),
         name: String(h.name ?? '').slice(0, 80),
         vorname: String(h.vorname ?? '').slice(0, 80),
+        antrag: h.antrag ? String(h.antrag) : null,
         genehmigt: String(h.genehmigt ?? ''),
         eingliederung: h.eingliederung ? String(h.eingliederung) : null,
       }))

@@ -12,7 +12,7 @@ export const PVS_CONNECTOR: Record<string, string> = {
 export const PVS_SUCHE: Record<string, string> = { ...PVS_CONNECTOR }
 /** PVS, deren 01-Befund PlanR lesen und als geänderten Befund zurückschreiben kann */
 export const PVS_BEFUND = new Set(['dampsoft', 'dens', 'cgm-z1pro'])
-/** PVS, aus denen PlanR die genehmigten, noch nicht abgerechneten Pläne liest (Kontrollbuch) */
+/** PVS, aus denen PlanR eingereichte und genehmigte, noch nicht abgerechnete Pläne liest (Kontrollbuch) */
 export const PVS_OFFEN = new Set(['dampsoft', 'dens', 'cgm-z1pro'])
 
 export interface PvsTreffer {

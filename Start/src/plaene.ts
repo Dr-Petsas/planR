@@ -343,22 +343,32 @@ export interface DswinHkpOffen {
   title?: string
   name?: string
   vorname?: string
-  genehmigt?: string
+  /** Antragsdatum (DS-Win) bzw. Plandatum bei gesetzter Antragsnummer (DENS). */
+  antrag?: string | null
+  genehmigt?: string | null
   eingliederung?: string | null
 }
 
-/** DS-Win-Kontrollbuch: Zuschussdatum gesetzt, Abrechnungsdatum leer. Kein Link in den Planer. */
+const kassenDatum = (s: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(s ?? '')) ? String(s) : ''
+
+/**
+ * Kontrollbuch aus DS-Win oder DENS: Antrag ohne Zuschuss ist eingereicht,
+ * Zuschussdatum ist genehmigt, mit Eingliederung in Behandlung. Abgerechnete
+ * Pläne kommen nicht an. Kein Link in den Planer.
+ */
 export function hkpOffenKarten(liste: DswinHkpOffen[]): PlanKarte[] {
   const karten: PlanKarte[] = []
   for (const h of liste) {
     const nummer = Math.trunc(Number(h.number))
     const patientNr = String(h.patient ?? '').trim()
-    const genehmigt = String(h.genehmigt ?? '')
-    if (!/^\d+$/.test(String(nummer)) || nummer < 1 || !/^\d{1,9}$/.test(patientNr) || !/^\d{4}-\d{2}-\d{2}$/.test(genehmigt)) continue
+    const genehmigt = kassenDatum(h.genehmigt)
+    const antrag = kassenDatum(h.antrag)
+    if (!/^\d+$/.test(String(nummer)) || nummer < 1 || !/^\d{1,9}$/.test(patientNr) || (!genehmigt && !antrag)) continue
     const name = [h.vorname, h.name].map((x) => String(x ?? '').trim()).filter(Boolean).join(' ')
     const titel = String(h.title ?? '').trim()
     const wer = [name || `Patient ${patientNr}`, patientNr, titel].filter(Boolean).join(' · ')
     const praxis = Number(h.praxis)
+    const stand = genehmigt || antrag
     karten.push({
       modul: 'dswin-hkp',
       kuerzel: 'HKP',
@@ -367,8 +377,8 @@ export function hkpOffenKarten(liste: DswinHkpOffen[]): PlanKarte[] {
       schein: String(nummer),
       patient: wer.slice(0, 160),
       betrag: 0,
-      status: h.eingliederung ? 'in Behandlung' : 'genehmigt',
-      geaendert: `${genehmigt}T12:00:00`,
+      status: genehmigt ? (kassenDatum(h.eingliederung) ? 'in Behandlung' : 'genehmigt') : 'eingereicht',
+      geaendert: `${stand}T12:00:00`,
       kennung: { patient: patientNr },
       ...(Number.isInteger(praxis) && praxis >= 1 && praxis <= 9 ? { praxis } : {}),
     })

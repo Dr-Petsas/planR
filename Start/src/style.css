@@ -294,6 +294,15 @@ main { min-width: 0; }
 .kopfzeile .sp-patient { font-weight: 650; }
 .sp-nr, .sp-status { font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-status { color: var(--grau); }
+.sp-status.ampel-gelb, .sp-status.ampel-gruen { font-weight: 650; }
+.sp-status.ampel-gelb { color: #8a5a00; }
+.sp-status.ampel-gruen { color: #1d7a34; }
+.sp-status.ampel-gelb::before, .sp-status.ampel-gruen::before {
+  content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px;
+  border-radius: 50%; vertical-align: 1px;
+}
+.sp-status.ampel-gelb::before { background: #e0a100; }
+.sp-status.ampel-gruen::before { background: #1d7a34; }
 .kopfzeile .sp-status, .kopfzeile .sp-zeit { color: var(--grau); }
 .zeile.vorgang .sp-art { display: flex; gap: 4px; align-items: center; }
 .kuerzel.befund-icon { min-width: 0; padding: 3px 6px; line-height: 0; background: #fdf1e3; color: #9a5b12; }

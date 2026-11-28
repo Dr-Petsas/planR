@@ -41,7 +41,7 @@ const WOCHEN = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 let plaene: PlanKarte[] = []
 let name = ''
 let tag = ''
-/** Genehmigt, nicht abgerechnet: Zuschussdatum gesetzt und Abrechnungsdatum leer, aus DS-Win. */
+/** Bei der Kasse: Antrag ohne Zuschuss oder Zuschussdatum, Abrechnung leer, aus DS-Win oder DENS. */
 let planSicht = ''
 let offenKarten: PlanKarte[] = []
 let offenFehler = ''
@@ -429,7 +429,7 @@ function zeile(p: PlanKarte, i: number, imFall = false): string {
     <span class="sp-art"><span class="kuerzel">${esc(p.kuerzel)}</span></span>
     ${url ? `<a class="sp-patient" href="${esc(url)}" data-nummer="${esc(p.nummer)}" data-modul="${esc(p.modul)}">${name}${dreh}</a>` : `<span class="sp-patient">${name}${dreh}</span>`}
     <span class="sp-nr">${esc(planSchein(p))}</span>
-    <span class="sp-status">${esc(STATUS[p.status] || p.status)}</span>
+    ${statusZelle(p.status)}
     <span class="sp-betrag">${p.betrag ? esc(euro(p.betrag)) : ''}</span>
     <span class="sp-zeit">${esc(wann)}</span>
     <span class="sp-termin">${dswin ? '' : terminZelle(p)}</span>
@@ -689,13 +689,19 @@ function kalender(): string {
 }
 
 const PLAN_SICHT = [
-  { id: 'offen', text: 'Genehmigt, nicht abgerechnet', kurz: 'Offen' },
+  { id: 'offen', text: 'Bei der Kasse', kurz: 'Kasse' },
 ] as const
+
+/** Gelb: Antrag ohne Zuschuss. Grün: Zuschussdatum, mit Eingliederung in Behandlung. */
+function statusZelle(status: string): string {
+  const ampel = status === 'eingereicht' ? 'ampel-gelb' : status === 'genehmigt' || status === 'in Behandlung' ? 'ampel-gruen' : ''
+  return `<span class="sp-status${ampel ? ` ${ampel}` : ''}">${esc(STATUS[status] || status)}</span>`
+}
 
 function planSichtLeiste(zahl: string): string {
   const knopf = (id: string, text: string, kurz: string) =>
     `<button type="button" class="chip${planSicht === id ? ' an' : ''}" data-sicht="${id}"><span class="chip-lang">${esc(text)}</span><span class="chip-kurz">${esc(kurz)}</span></button>`
-  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Zuschussdatum gesetzt, Abrechnungsdatum leer – aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}<span class="listen-zahl">${zahl}</span></div>`
+  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Gelb: Antrag ohne Zuschuss. Grün: Zuschussdatum. Abgerechnete Pläne bleiben draußen. Aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}<span class="listen-zahl">${zahl}</span></div>`
 }
 
 async function offenLaden() {
@@ -1841,14 +1847,14 @@ function zeichnen() {
                 <span class="sp-nr">Nummer</span>
                 <span class="sp-status">Status</span>
                 <span class="sp-betrag">Betrag</span>
-                <span class="sp-zeit">${planSicht === 'offen' ? 'Genehmigt' : 'Geändert'}</span>
+                <span class="sp-zeit">${planSicht === 'offen' ? 'Datum' : 'Geändert'}</span>
                 <span class="sp-termin">Termin</span>
                 <span class="sp-aktionen"></span>
               </div>
               ${listeHtml(sichtbar)}
             </div>`
           : `<p class="leer">${esc(planSicht === 'offen'
-            ? (offenFehler || (offenLaeuft ? `${pvsName()} wird gelesen.` : offenKarten.length ? 'Keine Pläne für diese Auswahl.' : `In ${pvsName()} gibt es keinen genehmigten Plan ohne Abrechnungsdatum.`))
+            ? (offenFehler || (offenLaeuft ? `${pvsName()} wird gelesen.` : offenKarten.length ? 'Keine Pläne für diese Auswahl.' : `In ${pvsName()} gibt es keinen eingereichten oder genehmigten Plan ohne Abrechnung.`))
             : 'Keine Pläne für diese Auswahl. Gespeicherte Pläne aus HKP, PAR, KB und den anderen Planern erscheinen hier.')}</p>`}`}
   </main>
       <div id="clara-slot"></div>

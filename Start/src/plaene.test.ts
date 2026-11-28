@@ -134,14 +134,16 @@ describe('Pläne', () => {
     expect(ersetzbar(dswin)).toBe(false)
   })
 
-  it('nimmt aus DS-Win nur genehmigte Pläne ohne Abrechnung', () => {
+  it('nimmt aus DS-Win und DENS eingereichte und genehmigte Pläne ohne Abrechnung', () => {
     const k = hkpOffenKarten([
       { patient: '3', number: 7, name: 'Muster', vorname: 'Erika', genehmigt: '2026-03-01', title: 'Krone 16', praxis: 1 },
       { patient: '6', number: 10, genehmigt: '2026-05-01', eingliederung: '2026-05-20' },
       { patient: 'x', number: 1, genehmigt: '2026-01-01' },
       { patient: '4', number: 8 },
+      { patient: '9', number: 11, name: 'Abel', antrag: '2026-04-02' },
+      { patient: '9', number: 12, name: 'Abel', antrag: '2026-04-03', genehmigt: '2026-04-10' },
     ])
-    expect(k.map((p) => p.nummer)).toEqual(['7', '10'])
+    expect(k.map((p) => p.nummer)).toEqual(['7', '10', '11', '12'])
     expect(k[0].patient).toBe('Erika Muster · 3 · Krone 16')
     expect(k[0].modul).toBe('dswin-hkp')
     expect(k[0].status).toBe('genehmigt')
@@ -149,6 +151,9 @@ describe('Pläne', () => {
     expect(k[0].kennung).toEqual({ patient: '3' })
     expect(k[0].oeffnen).toBeUndefined()
     expect(k[1].status).toBe('in Behandlung')
+    expect(k[2].status).toBe('eingereicht')
+    expect(k[2].geaendert).toBe('2026-04-02T12:00:00')
+    expect(k[3].status).toBe('genehmigt')
     expect(planFiltern(k, 'muster', '').map((p) => p.nummer)).toEqual(['7'])
     expect(planFiltern(k, '10', '').map((p) => p.nummer)).toEqual(['10'])
   })

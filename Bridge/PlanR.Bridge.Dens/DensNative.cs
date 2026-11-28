@@ -1731,9 +1731,8 @@ public sealed class DensNative
             var items = new List<object?>();
             foreach (var b in RawRows(61))
             {
-                var approved = TaskDate(b, 156);
-                if (approved == "" || BitConverter.ToInt32(b, 116) != 0 || BitConverter.ToInt16(b, 168) != 0 || TaskDate(b, 172) != "")
-                    continue;
+                var stand = DensHkp.Kassenstand(b);
+                if (stand is null) continue;
                 var id = BitConverter.ToUInt32(b, 0);
                 patients.TryGetValue(id, out var p);
                 items.Add(new Dictionary<string, object?>
@@ -1741,7 +1740,10 @@ public sealed class DensNative
                     ["patient"] = id.ToString(), ["number"] = (int)BitConverter.ToInt16(b, 4),
                     ["title"] = Text(b, 6, 40),
                     ["name"] = p is null ? "" : Text(p, 42, 46), ["vorname"] = p is null ? "" : Text(p, 88, 46),
-                    ["date"] = TaskDate(b, 52), ["genehmigt"] = approved, ["kind"] = (int)BitConverter.ToInt16(b, 62),
+                    ["date"] = TaskDate(b, 52),
+                    ["antrag"] = stand.Value.Antrag.Length > 0 ? stand.Value.Antrag : null,
+                    ["genehmigt"] = stand.Value.Genehmigt.Length > 0 ? stand.Value.Genehmigt : null,
+                    ["kind"] = (int)BitConverter.ToInt16(b, 62),
                 });
             }
             return items;

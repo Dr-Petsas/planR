@@ -113,11 +113,15 @@ public sealed class DensConnector : IConnector
             ["patient"] = r["patient"], ["number"] = r["number"], ["title"] = r["title"],
             ["name"] = r["name"], ["vorname"] = r["vorname"],
             ["date"] = string.IsNullOrEmpty(Convert.ToString(r["date"])) ? null : r["date"],
-            ["genehmigt"] = r["genehmigt"], ["eingliederung"] = null,
+            ["antrag"] = string.IsNullOrEmpty(Convert.ToString(r["antrag"])) ? null : r["antrag"],
+            ["genehmigt"] = string.IsNullOrEmpty(Convert.ToString(r["genehmigt"])) ? null : r["genehmigt"],
+            ["eingliederung"] = null,
         }).ToList();
         items.Sort((a, b) =>
         {
-            var cmp = string.CompareOrdinal(Convert.ToString(b["genehmigt"]), Convert.ToString(a["genehmigt"]));
+            var sa = Convert.ToString(a["genehmigt"]);
+            var sb = Convert.ToString(b["genehmigt"]);
+            var cmp = string.CompareOrdinal(string.IsNullOrEmpty(sb) ? Convert.ToString(b["antrag"]) : sb, string.IsNullOrEmpty(sa) ? Convert.ToString(a["antrag"]) : sa);
             return cmp != 0 ? cmp : Convert.ToInt32(b["number"]).CompareTo(Convert.ToInt32(a["number"]));
         });
         return items.Take(2000).Cast<object?>().ToList();

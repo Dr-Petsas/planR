@@ -81,7 +81,7 @@ public static class Ausfuehren
 
 public static class Umfrage
 {
-    public const string Version = "2.0.11";
+    public const string Version = "2.0.12";
 
     public static string Abfrage(string pvs, string? status, IReadOnlyList<string>? kann)
     {

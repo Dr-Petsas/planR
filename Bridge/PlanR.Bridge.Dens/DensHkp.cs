@@ -159,6 +159,30 @@ public static class DensHkp
         catch (ArgumentOutOfRangeException) { return ""; }
     }
 
+    /// <summary>
+    /// Stand für die Ampel. Grün ist PROTH_HKP_DATUM_BEWILLIGUNG (Zuschuss).
+    /// Gelb ist eine gesetzte PROTH_ANTRAG_NR ohne Bewilligung und ohne Kassenentscheid;
+    /// DENS speichert kein Antragsdatum, die Zeile trägt dann das Plandatum.
+    /// Abgerechnet oder entschieden ohne Bewilligung bleibt draußen. Rot gibt es hier nicht.
+    /// </summary>
+    public readonly record struct KassenAmpel(string Antrag, string Genehmigt);
+
+    public static KassenAmpel? Kassenstand(byte[] plan)
+    {
+        if (plan.Length < 674) return null;
+        var abgerechnet = BitConverter.ToInt32(plan, 116) != 0
+            || BitConverter.ToInt16(plan, 168) != 0
+            || DateAt(plan, 172).Length > 0;
+        if (abgerechnet) return null;
+        var genehmigt = DateAt(plan, 156);
+        if (genehmigt.Length > 0) return new KassenAmpel("", genehmigt);
+        var kasse = BitConverter.ToInt16(plan, 62) != 0;
+        var antragNr = Text(plan, 554, 32);
+        if (!kasse || antragNr.Length == 0 || DateAt(plan, 620).Length > 0) return null;
+        var pldatum = DateAt(plan, 52);
+        return pldatum.Length > 0 ? new KassenAmpel(pldatum, "") : null;
+    }
+
     public static void AnnotateHkps(Dictionary<string, object?> result)
     {
         if (!result.TryGetValue("hkps", out var hkpsObj) || hkpsObj is not List<object?> hkps) return;

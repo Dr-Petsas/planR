@@ -615,8 +615,9 @@ public static class DsWinHkp
             foreach (var r in rows)
             {
                 if (!DbfTabelle.Active(r, f, encoding)) continue;
+                var antrag = Datum(r, f, "ANTRAG", encoding);
                 var genehmigt = Datum(r, f, "ZUSCHUSS", encoding);
-                if (genehmigt is null || Datum(r, f, "ABRECH", encoding) is not null) continue;
+                if (Datum(r, f, "ABRECH", encoding) is not null || (genehmigt is null && antrag is null)) continue;
                 var pat = PatNr(DbfTabelle.Value(r, f, "PATNR", encoding));
                 if (pat.Length == 0) continue;
                 namen.TryGetValue((n, pat), out var nm);
@@ -634,6 +635,7 @@ public static class DsWinHkp
                     ["title"] = titel is string ts && ts == "Heil- und Kostenplan" ? "" : titel,
                     ["name"] = nach, ["vorname"] = vor,
                     ["date"] = Datum(r, f, "DATUM", encoding),
+                    ["antrag"] = antrag,
                     ["genehmigt"] = genehmigt,
                     ["eingliederung"] = Datum(r, f, "EINGLIED", encoding),
                 });
@@ -641,7 +643,9 @@ public static class DsWinHkp
         }
         treffer.Sort((a, b) =>
         {
-            var c = string.CompareOrdinal(Convert.ToString(b["genehmigt"]), Convert.ToString(a["genehmigt"]));
+            var ga = Convert.ToString(a["genehmigt"]);
+            var gb = Convert.ToString(b["genehmigt"]);
+            var c = string.CompareOrdinal(string.IsNullOrEmpty(gb) ? Convert.ToString(b["antrag"]) : gb, string.IsNullOrEmpty(ga) ? Convert.ToString(a["antrag"]) : ga);
             if (c != 0) return c;
             c = Convert.ToInt32(b["praxis"]).CompareTo(Convert.ToInt32(a["praxis"]));
             return c != 0 ? c : Convert.ToInt32(b["number"]).CompareTo(Convert.ToInt32(a["number"]));
