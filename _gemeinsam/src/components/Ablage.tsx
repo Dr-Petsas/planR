@@ -79,8 +79,16 @@ export function AblageKnoepfe<P>({ ablage, daten, eintrag, offen, onNeu, neuText
   rueckRef.current = rueck
   // Nur der Speichern-Klick: danach zurück in die Übersicht. Das automatische Speichern bleibt im Plan.
   const zurListe = useRef(false)
+  const zurUebersicht = () => {
+    if (window.parent !== window) window.parent.postMessage({ type: 'planr-zur-liste' }, '*')
+  }
+  const statusSagen = (status: string) => {
+    if (window.parent !== window) window.parent.postMessage({ type: 'planr-status', status }, '*')
+  }
   const jetztSpeichern = () => {
+    if (freiRef.current) { zurUebersicht(); return }
     setRueck('laeuft')
+    rueckRef.current = 'laeuft'
     zurListe.current = window.parent !== window
     tun.current(stand.current)
   }
@@ -89,12 +97,16 @@ export function AblageKnoepfe<P>({ ablage, daten, eintrag, offen, onNeu, neuText
   const zurueckTun = useRef(ablage.zuruecknehmen)
   zurueckTun.current = ablage.zuruecknehmen
   useEffect(() => {
-    const speichern = () => { if (!freiRef.current) jetztSpeichern() }
+    const speichern = () => jetztSpeichern()
     const freigeben = () => {
       if (freiRef.current) {
-        if (confirm('Freigabe zurücknehmen? Der Plan kann danach wieder geändert werden.')) zurueckTun.current(stand.current.nummer)
+        if (confirm('Freigabe zurücknehmen? Der Plan kann danach wieder geändert werden.')) {
+          zurueckTun.current(stand.current.nummer)
+          statusSagen('entwurf')
+        }
       } else if (confirm(`${stand.current.nummer} freigeben? Danach ist der Plan gesperrt.`)) {
         freiTun.current(stand.current)
+        statusSagen('freigegeben')
       }
     }
     window.addEventListener('planr-speichern', speichern)

@@ -967,6 +967,9 @@ async function planInsPvs(req: IncomingMessage, w: Wer, modul: string, nummer: s
   const art = PVS_PLANER[modul]
   const karte = (await dateiLesen(w.mandant)).find((k) => k.modul === modul && k.nummer === nummer)
   if (!karte || !sichtbar(w, karte)) return json(res, 404, { ok: false, meldung: 'Plan nicht gefunden.' })
+  if (!karte.status || karte.status === 'entwurf' || karte.status === 'wartet_auf_freigabe') {
+    return json(res, 409, { ok: false, meldung: 'Ein Entwurf kann nicht ins Praxisprogramm übertragen werden. Bitte zuerst freigeben.' })
+  }
   const inhalt = (await inhalteLesen(w.mandant))[schluessel(modul, nummer)]
   const plaene = pvsFassung(inhalt?.pvs)
   if (!inhalt || !plaene) {
@@ -1028,7 +1031,11 @@ async function insPvs(req: IncomingMessage, w: Wer, modul: string, nummer: strin
   if (!c.rufen) return wegFehler(res, c)
   const pvs = { id: c.id!, name: c.name! }
 
-  if (!await hkpHolen(w, nummer)) return json(res, 404, { ok: false, meldung: 'HKP nicht gefunden.' })
+  const hkp = await hkpHolen(w, nummer)
+  if (!hkp) return json(res, 404, { ok: false, meldung: 'HKP nicht gefunden.' })
+  if (!hkp.status || hkp.status === 'entwurf' || hkp.status === 'wartet_auf_freigabe') {
+    return json(res, 409, { ok: false, meldung: 'Ein Entwurf kann nicht ins Praxisprogramm übertragen werden. Bitte zuerst freigeben.' })
+  }
   const r = await mas(w, `/${encodeURIComponent(nummer)}/rechnung`)
   if (!r.ok) return json(res, r.status === 404 ? 404 : 502, { ok: false, meldung: r.status === 404 ? 'HKP nicht gefunden.' : String(r.daten.message ?? 'Der HKP ließ sich in MAS nicht berechnen.') })
   const plan = r.daten.plan as { patient?: PlanPatient } & Record<string, unknown>

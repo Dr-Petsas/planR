@@ -31,17 +31,19 @@ export function useRegisterAbgleich(plan: HkpPlan, ergebnis: Ergebnis, setPlan: 
     return h
   }, [setPlan])
 
-  const speichern = useCallback(async (version: number) => {
-    if (!aktiv) return
+  const speichern = useCallback(async (version: number): Promise<boolean> => {
+    if (!aktiv) return false
     setAbgleich({ art: 'speichert' })
     try {
       const h = await registerSpeichern(aktiv.id, version, plan, ergebnis)
       aktivSetzen({ ...aktiv, version: h.version, status: h.status, label: h.patient.label, stand })
       setAbgleich({ art: 'gespeichert' })
+      return true
     } catch (e) {
       if (e instanceof RegisterFehler && e.status === 409) setAbgleich({ art: 'konflikt', aktuell: e.daten.aktuell as RegisterKopf })
       else if (e instanceof RegisterFehler && e.status === 404) { aktivSetzen(null); setAbgleich({ art: 'fehler', text: 'Der HKP ist im Register nicht mehr vorhanden – Verknüpfung gelöst.' }) }
       else setAbgleich({ art: 'fehler', text: e instanceof Error ? e.message : String(e) })
+      return false
     }
   }, [aktiv, plan, ergebnis, stand])
 
@@ -68,7 +70,11 @@ export function useRegisterAbgleich(plan: HkpPlan, ergebnis: Ergebnis, setPlan: 
 
   return {
     aktiv, abgleich, geaendert, laden,
-    jetztSpeichern: () => aktiv && geaendert && abgleich.art !== 'konflikt' && speichern(aktiv.version),
+    jetztSpeichern: () => {
+      if (!aktiv || abgleich.art === 'konflikt') return Promise.resolve(false)
+      if (!geaendert) return Promise.resolve(true)
+      return speichern(aktiv.version)
+    },
     ueberschreiben: () => abgleich.art === 'konflikt' && speichern(abgleich.aktuell.version),
     registerStandLaden: () => aktiv && laden(aktiv.id),
     loesen: () => { aktivSetzen(null); setAbgleich({ art: 'aus' }) },

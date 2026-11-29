@@ -272,6 +272,7 @@ export default function App() {
     try {
       const h = await registerStatusSetzen(a.id, a.version, s)
       aktivSetzen({ ...a, version: h.version, status: h.status })
+      if (window.parent !== window) window.parent.postMessage({ type: 'planr-status', status: h.status }, '*')
     } catch (err) {
       alert(err instanceof Error ? err.message : String(err))
     }

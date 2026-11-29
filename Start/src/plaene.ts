@@ -151,9 +151,13 @@ export function kartePrüfen(roh: unknown): PlanKarte | null {
 
 export type Ampel = 'aus' | 'gelb' | 'gruen' | 'rot'
 
-/** Aus, bis der Plan im Praxisprogramm liegt. Danach gelb, genehmigt grün, abgelehnt rot. */
+/** Noch nicht freigegeben: weder ins Praxisprogramm noch mit leuchtender Ampel. */
+export const entwurfStatus = (status?: string) => !status || status === 'entwurf' || status === 'wartet_auf_freigabe'
+
+/** Aus, bis der Plan freigegeben und im Praxisprogramm liegt. Danach gelb, genehmigt grün, abgelehnt rot. */
 export function ampelStand(p: { status?: string; imPvs?: string }): Ampel {
   const status = p.status || ''
+  if (entwurfStatus(status)) return 'aus'
   if (status === 'abgelehnt') return 'rot'
   if (status === 'genehmigt' || status === 'in Behandlung') return 'gruen'
   if (status === 'eingereicht' || p.imPvs) return 'gelb'

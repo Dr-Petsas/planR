@@ -36,16 +36,31 @@ export function RegisterLeiste({ r, plan, ergebnis, onStatus, onNeu }: {
   const istVerbunden = verbunden(useVerbindung())
   const [legtAn, setLegtAn] = useState(false)
   const ohneSchluessel = 'Zum Speichern im Register fehlt der MAS-Schlüssel (Einstellungen).'
-  const kopf = useRef({ aktiv, status: '' as string, anlegen: (_frei: boolean) => {}, jetzt: () => {}, frei: () => {} })
-  kopf.current = { aktiv, status: aktiv?.status ?? '', anlegen: (frei) => void anlegen(frei), jetzt: () => r.jetztSpeichern(), frei: () => onStatus('freigegeben') }
+  const kopf = useRef({
+    aktiv, status: '' as string,
+    anlegen: (_frei: boolean) => Promise.resolve(false),
+    jetzt: () => Promise.resolve(false) as Promise<boolean>,
+    frei: () => {},
+    zurueck: () => {},
+  })
+  kopf.current = {
+    aktiv, status: aktiv?.status ?? '',
+    anlegen, jetzt: () => r.jetztSpeichern(),
+    frei: () => onStatus('freigegeben'),
+    zurueck: () => onStatus('wartet_auf_freigabe'),
+  }
   useEffect(() => {
+    const zurUebersicht = () => {
+      if (window.parent !== window) window.parent.postMessage({ type: 'planr-zur-liste' }, '*')
+    }
     const speichern = () => {
-      if (kopf.current.aktiv) kopf.current.jetzt()
-      else void kopf.current.anlegen(false)
+      if (kopf.current.aktiv) void kopf.current.jetzt().then((ok) => { if (ok) zurUebersicht() })
+      else void kopf.current.anlegen(false).then((ok) => { if (ok) zurUebersicht() })
     }
     const freigeben = () => {
       if (!kopf.current.aktiv) void kopf.current.anlegen(true)
       else if (kopf.current.status === 'wartet_auf_freigabe') kopf.current.frei()
+      else if (kopf.current.status === 'freigegeben' && confirm('Freigabe zurücknehmen? Der Plan kann danach wieder geändert werden.')) kopf.current.zurueck()
     }
     window.addEventListener('planr-speichern', speichern)
     window.addEventListener('planr-freigeben', freigeben)
@@ -55,9 +70,9 @@ export function RegisterLeiste({ r, plan, ergebnis, onStatus, onNeu }: {
     }
   }, [])
 
-  async function anlegen(freigeben: boolean) {
-    if (!plan.patient.name) { alert('Bitte zuerst den Patienten eintragen.'); return }
-    if (freigeben && !confirm('HKP speichern und freigeben?')) return
+  async function anlegen(freigeben: boolean): Promise<boolean> {
+    if (!plan.patient.name) { alert('Bitte zuerst den Patienten eintragen.'); return false }
+    if (freigeben && !confirm('HKP speichern und freigeben?')) return false
     setLegtAn(true)
     try {
       await befundMitPlanSchreiben().catch((e) => alert(`Befund nicht ins Praxisprogramm übernommen: ${e instanceof Error ? e.message : String(e)}`))
@@ -67,8 +82,11 @@ export function RegisterLeiste({ r, plan, ergebnis, onStatus, onNeu }: {
         const f = await registerStatusSetzen(h.id, h.version, 'freigegeben')
         aktivSetzen({ id: h.id, version: f.version, status: f.status, label: h.patient.label, stand: planStand(plan) })
       }
+      if (window.parent !== window) window.parent.postMessage({ type: 'planr-status', status: freigeben ? 'freigegeben' : h.status }, '*')
+      return true
     } catch (e) {
       alert(e instanceof Error ? e.message : String(e))
+      return false
     } finally {
       setLegtAn(false)
     }

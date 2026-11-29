@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, ersetzbar, faelleZusammen, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, tagVon,
+  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, tagVon,
   type Eingang, type PlanKarte,
 } from './plaene'
 
@@ -187,6 +187,10 @@ describe('Pläne', () => {
 
   it('Ampel ist aus, bis der Plan im Praxisprogramm liegt', () => {
     expect(ampelStand({ status: 'wartet_auf_freigabe' })).toBe('aus')
+    expect(ampelStand({ status: 'entwurf', imPvs: 'in DENSoffice als Plan 3' })).toBe('aus')
+    expect(ampelStand({ status: 'wartet_auf_freigabe', imPvs: 'dort' })).toBe('aus')
+    expect(entwurfStatus('entwurf')).toBe(true)
+    expect(entwurfStatus('freigegeben')).toBe(false)
     expect(ampelStand({ status: 'freigegeben' })).toBe('aus')
     expect(ampelStand({ status: 'freigegeben', imPvs: 'in DENSoffice als Plan 3' })).toBe('gelb')
     expect(ampelStand({ status: 'eingereicht' })).toBe('gelb')

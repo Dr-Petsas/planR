@@ -1,7 +1,7 @@
 import { ortStarten, ortVergessen } from './ort'
 import './style.css'
 import './thema'
-import { ampelStand, ausDswin, betraegeUebernehmen, ersetzbar, faelleZusammen, hkpOffenKarten, loeschbar, nummerMitReihe, planDateiLesen, planFiltern, tagVon, type Ampel, type PatientKennung, type PlanDatei, type PlanKarte } from './plaene'
+import { ampelStand, ausDswin, betraegeUebernehmen, entwurfStatus, ersetzbar, faelleZusammen, hkpOffenKarten, loeschbar, nummerMitReihe, planDateiLesen, planFiltern, tagVon, type Ampel, type PatientKennung, type PlanDatei, type PlanKarte } from './plaene'
 import { BEREICHE, adresse, planerZuModul } from './planer'
 import { LEER, PVS_LISTE, pvsVon, type Einstellungen } from './einstellungen'
 import { PVS_BEFUND, PVS_CONNECTOR, PVS_PLANER, PVS_SUCHE, bridgeFolgtEinstellung, planInsPvsMoeglich } from './pvs'
@@ -291,10 +291,10 @@ function vorgangZeile(p: PlanKarte, i: number): string {
   return `<div class="zeile vorgang mit-link" role="row">
     <span class="sp-art"><span class="kuerzel befund-icon" title="Befund (01)">${ZAHN}</span>${v.modul ? `<span class="kuerzel">${esc(p.kuerzel)}</span>` : ''}</span>
     <button type="button" class="sp-patient link-zeile" data-befund="${i}" title="Befund ansehen und ändern">${name}</button>
+    <span class="sp-zeit">${esc(zeit(p.geaendert))}</span>
     <span class="sp-nr">Pat.-Nr. ${esc(v.patient)}</span>
     <span class="sp-status">${esc(status)}${v.auftrag ? `<small>${esc(v.auftrag)}</small>` : ''}${hinweis ? `<small class="vorgang-hinweis">${esc(hinweis)}</small>` : ''}</span>
     <span class="sp-betrag"></span>
-    <span class="sp-zeit">${esc(zeit(p.geaendert))}</span>
     <span class="sp-termin"></span>
     <span class="sp-aktionen">${befundKnopf(p, i)}<button type="button" class="aktion tonne" data-vorgang-ende="${i}" title="Aus der Liste nehmen – der Befund bleibt" aria-label="Vorgang aus der Liste nehmen: ${name}">${TONNE}</button></span>
   </div>`
@@ -412,7 +412,9 @@ function zeile(p: PlanKarte, i: number, imFall = false): string {
     : `<span class="aktion tonne aus" title="Liegt bei der Kasse – nur in PlanR änderbar">${TONNE}</span>`
   const ziel = exportZiel(p)
   const export_ = ziel
-    ? `<button type="button" class="aktion pvs-knopf${p.imPvs ? ' im-pvs' : ''}" data-export="${i}" title="${esc(`In ${ziel} exportieren${p.imPvs ? ` · ${p.imPvs}` : ''}`)}" aria-label="In ${esc(ziel)} exportieren: ${name}">${ziel === 'DENSoffice' ? DELFIN : EXPORT}<span>${esc(ziel)}</span></button>`
+    ? entwurfStatus(p.status)
+      ? `<span class="aktion aus" title="Erst freigeben, dann ins Praxisprogramm übertragen">${ziel === 'DENSoffice' ? DELFIN : EXPORT}<span>${esc(ziel)}</span></span>`
+      : `<button type="button" class="aktion pvs-knopf${p.imPvs ? ' im-pvs' : ''}" data-export="${i}" title="${esc(`In ${ziel} exportieren${p.imPvs ? ` · ${p.imPvs}` : ''}`)}" aria-label="In ${esc(ziel)} exportieren: ${name}">${ziel === 'DENSoffice' ? DELFIN : EXPORT}<span>${esc(ziel)}</span></button>`
     : hkp
       ? `<span class="aktion aus" title="Kein Praxisprogramm mit Bridge eingestellt (Einstellungen)">${EXPORT}</span>`
       : `<button type="button" class="aktion" data-export="${i}" title="Als JSON exportieren" aria-label="Exportieren: ${name}">${EXPORT}</button>`
@@ -431,10 +433,10 @@ function zeile(p: PlanKarte, i: number, imFall = false): string {
   return `<div class="zeile${imFall ? ' im-fall' : ''}${url ? ' mit-link' : ''}" role="row">
     <span class="sp-art"><span class="kuerzel">${esc(p.kuerzel)}</span></span>
     ${url ? `<a class="sp-patient" href="${esc(url)}" data-nummer="${esc(p.nummer)}" data-modul="${esc(p.modul)}">${name}${dreh}</a>` : `<span class="sp-patient">${name}${dreh}</span>`}
+    <span class="sp-zeit">${esc(wann)}</span>
     <span class="sp-nr">${esc(planSchein(p))}</span>
     ${statusZelle(p)}
     <span class="sp-betrag">${p.betrag ? esc(euro(p.betrag)) : ''}</span>
-    <span class="sp-zeit">${esc(wann)}</span>
     <span class="sp-termin">${dswin ? '' : terminZelle(p)}</span>
     <span class="sp-aktionen">${dswin ? befundKnopf(p, i) : `${schritte}${befundKnopf(p, i)}${versand}${export_}${import_}${tonne}`}</span>
   </div>`
@@ -500,7 +502,7 @@ function pvsQuelle(): string {
 let pvsLaeuft = ''
 
 async function insPvs(p: PlanKarte, ziel: string) {
-  if (pvsLaeuft) return
+  if (pvsLaeuft || entwurfStatus(p.status)) return
   const wer = p.patient || p.nummer
   const art = p.modul === 'hkp' ? 'HKP' : PVS_PLANER[p.modul] ?? 'Plan'
   const frage = p.imPvs
@@ -1806,12 +1808,13 @@ function zeichnen() {
   const offen = planBlick ? plaene.find((p) => p.modul === planBlick!.modul && p.nummer === planBlick!.nummer) : undefined
   const versendet = offen?.versendet || ''
   const punkte = planBlick ? planPunkte.map((p) => `<button type="button" class="plan-punkt${p.id === planAktiv ? ' aktiv' : ''}" data-punkt="${esc(p.id)}">${esc(p.text)}</button>`).join('') : ''
+  const frei = offen?.status === 'freigegeben'
   app.innerHTML = `
   ${ich.sudo ? `<div class="sudo-leiste">Kundenkonto von ${esc(ich.konto.email)}. Geöffnet durch ${esc(ich.sudo)}. <button type="button" data-sudo-ende>Zurück zum Eingang</button></div>` : ''}
   <header class="kopf">
     <div class="marke">
       ${planBlick
-        ? `<button type="button" class="marke-heim" data-start title="Zur Übersicht"><span class="logo">${logo()}</span><h1>${esc(planArt)}</h1></button><span class="plan-patient">${esc(offen?.patient || planBlick.titel || 'ohne Namen')}</span><span class="plan-bezeichnung">${esc(planBezeichnung || offen?.bezeichnung || '')}</span><span class="plan-befehle"><button type="button" class="plan-befehl primaer" data-plan-speichern>Speichern</button><button type="button" class="plan-befehl" data-plan-loeschen>Löschen</button><button type="button" class="plan-befehl" data-plan-freigeben>Freigeben</button></span><button type="button" class="plan-nav" data-nav="zurueck" title="Zurück" aria-label="Zurück">‹</button><button type="button" class="plan-nav" data-nav="vor" title="Vor" aria-label="Vor">›</button>`
+        ? `<button type="button" class="marke-heim" data-start title="Zur Übersicht"><span class="logo">${logo()}</span><h1>${esc(planArt)}</h1></button><span class="plan-patient">${esc(offen?.patient || planBlick.titel || 'ohne Namen')}</span><span class="plan-bezeichnung">${esc(planBezeichnung || offen?.bezeichnung || '')}</span><span class="plan-befehle"><button type="button" class="plan-befehl primaer" data-plan-speichern>Speichern</button><button type="button" class="plan-befehl" data-plan-loeschen>Löschen</button><button type="button" class="plan-befehl" data-plan-freigeben title="${frei ? 'Freigabe zurücknehmen, der Plan kann wieder geändert werden' : 'Plan freigeben'}">${frei ? 'Zurückholen' : 'Freigeben'}</button></span><button type="button" class="plan-nav" data-nav="zurueck" title="Zurück" aria-label="Zurück">‹</button><button type="button" class="plan-nav" data-nav="vor" title="Vor" aria-label="Vor">›</button>`
         : `<span class="logo">${logo()}</span><div><h1>PlanR</h1><p>Alle gespeicherten Pläne</p></div>`}
       </div>
       <div class="kopf-rechts">
@@ -1855,10 +1858,10 @@ function zeichnen() {
               <div class="zeile kopfzeile" role="row">
                 <span class="sp-art">Plan</span>
                 <span class="sp-patient">Patient</span>
+                <span class="sp-zeit">${planSicht === 'offen' ? 'Datum' : 'Geändert'}</span>
                 <span class="sp-nr">Nummer</span>
                 <span class="sp-status">Status</span>
                 <span class="sp-betrag">Betrag</span>
-                <span class="sp-zeit">${planSicht === 'offen' ? 'Datum' : 'Geändert'}</span>
                 <span class="sp-termin">Termin</span>
                 <span class="sp-aktionen"></span>
               </div>
@@ -2554,6 +2557,18 @@ window.addEventListener('message', (ev) => {
   }
   if (d.type === 'planr-zur-liste' && planBlick) {
     planSchliessen()
+    return
+  }
+  if (d.type === 'planr-status' && planBlick) {
+    const status = String((d as { status?: string }).status || '')
+    if (!status) return
+    plaene = plaene.map((p) => p.modul === planBlick!.modul && p.nummer === planBlick!.nummer ? { ...p, status } : p)
+    const knopf = document.querySelector<HTMLButtonElement>('[data-plan-freigeben]')
+    if (knopf) {
+      const zurueck = status === 'freigegeben'
+      knopf.textContent = zurueck ? 'Zurückholen' : 'Freigeben'
+      knopf.title = zurueck ? 'Freigabe zurücknehmen, der Plan kann wieder geändert werden' : 'Plan freigeben'
+    }
     return
   }
   if (d.type === 'planr-gespeichert' && ev.origin === location.origin) {
