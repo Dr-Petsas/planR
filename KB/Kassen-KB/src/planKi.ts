@@ -44,7 +44,25 @@ export interface Meldung {
   art?: PruefArt
   /** Positionen, an denen die Meldung hängt */
   ids?: string[]
+  /** Schalter, die diese Meldung beheben. Im Korrekturlauf stellt die KI-Zeile nur solche Schalter. */
+  abhilfe?: string[]
 }
+
+/** Hinweis der Rechnung eines Planers mit seiner Stufe; art nur, wenn die Zeilenprüfung dasselbe meldet oder die Positionen einander ausschließen. */
+export interface RechnungsHinweis {
+  stufe: Stufe
+  text: string
+  art?: PruefArt
+  ids?: string[]
+  abhilfe?: string[]
+}
+
+/**
+ * Schalter, die der Korrekturlauf in keinem Plan stellt: Sie ändern Zuschuss, Versorgung oder Umfang und sind
+ * Entscheidungen der Praxis. Keine Meldung darf sie als Abhilfe nennen.
+ */
+export const NIE_ABHILFE = ['bonus', 'haertefall', 'versorgungsart', 'kronenmaterial', 'kronenDazu', 'bruecke', 'zielEigenanteil', 'zielbetrag']
+export const nieAbhilfe = (name: string) => NIE_ABHILFE.includes(name) || name.startsWith('reparatur.')
 
 export type KiOp = 'schalter' | 'hinzu' | 'setze' | 'weg' | 'zurueck' | 'zahn'
 
