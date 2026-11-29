@@ -808,6 +808,7 @@ code { background: #f0f1f3; padding: 0 3px; border-radius: 3px; }
 .register-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 16px 8px; padding: 6px 10px; background: var(--hinter); border: 1px solid var(--linie); border-radius: 6px; font-size: 13px; }
 .register-leiste.konflikt { background: var(--gelb); border-color: #e0b400; }
 .register-leiste.live-leiste { background: #fdf0f6; border-color: #e9b8cf; }
+html.planr-eingebettet .register-leiste:not(.konflikt):not(.live-leiste) { display: none !important; }
 .live-leiste .live-punkt { width: 10px; height: 10px; border-radius: 50%; background: #b9a3ad; flex: none; }
 /* Aktueller 01-Befund im Planer */
 .befund-leiste { background: #fff; }
