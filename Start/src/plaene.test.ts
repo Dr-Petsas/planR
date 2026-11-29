@@ -210,6 +210,8 @@ describe('Pläne', () => {
     expect(entwurfStatus('freigegeben')).toBe(false)
     expect(ampelStand({ status: 'freigegeben' })).toBe('aus')
     expect(ampelStand({ status: 'freigegeben', imPvs: 'in DENSoffice als Plan 3' })).toBe('gelb')
+    expect(ampelStand({ art: 'Privat', status: 'freigegeben', imPvs: 'in DENSoffice als Plan 2' })).toBe('gruen')
+    expect(ampelStand({ art: 'Privat', status: 'entwurf' })).toBe('aus')
     expect(ampelStand({ status: 'eingereicht' })).toBe('gelb')
     expect(ampelStand({ status: 'genehmigt' })).toBe('gruen')
     expect(ampelStand({ status: 'in Behandlung', imPvs: 'dort' })).toBe('gruen')

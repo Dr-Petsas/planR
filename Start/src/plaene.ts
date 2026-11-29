@@ -154,10 +154,11 @@ export type Ampel = 'aus' | 'gelb' | 'gruen' | 'rot'
 /** Noch nicht freigegeben: weder ins Praxisprogramm noch mit leuchtender Ampel. */
 export const entwurfStatus = (status?: string) => !status || status === 'entwurf' || status === 'wartet_auf_freigabe'
 
-/** Ampel: übertragen ist gelb, bis die Kasse genehmigt oder ablehnt. Ein Entwurf leuchtet nicht. */
-export function ampelStand(p: { status?: string; imPvs?: string }): Ampel {
+/** Ampel: Kasse übertragen gelb, bis entschieden. Ein freigegebener Privatplan ist grün. Entwürfe leuchten nicht. */
+export function ampelStand(p: { status?: string; imPvs?: string; art?: string }): Ampel {
   const status = p.status || ''
   if (entwurfStatus(status)) return 'aus'
+  if (p.art === 'Privat') return 'gruen'
   if (status === 'abgelehnt') return 'rot'
   if (status === 'genehmigt' || status === 'in Behandlung') return 'gruen'
   if (status === 'eingereicht' || p.imPvs) return 'gelb'

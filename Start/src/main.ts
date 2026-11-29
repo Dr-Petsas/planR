@@ -435,7 +435,7 @@ function zeile(p: PlanKarte, i: number, imFall = false): string {
     ? new Date(p.geaendert).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
     : zeit(p.geaendert)
   return `<div class="zeile${imFall ? ' im-fall' : ''}${url ? ' mit-link' : ''}" role="row">
-    <span class="sp-art"><span class="kuerzel">${esc(p.kuerzel)}</span></span>
+    <span class="sp-art"><span class="kuerzel${p.art === 'Privat' ? ' privat' : ''}"${p.art === 'Privat' ? ' title="Privatplan"' : ''}>${esc(p.kuerzel)}</span></span>
     ${url ? `<a class="sp-patient" href="${esc(url)}" data-nummer="${esc(p.nummer)}" data-modul="${esc(p.modul)}">${name}${dreh}</a>` : `<span class="sp-patient">${name}${dreh}</span>`}
     <span class="sp-zeit">${esc(wann)}</span>
     <span class="sp-nr">${esc(planSchein(p))}</span>
@@ -708,22 +708,23 @@ const AMPEL_TITEL: Record<Ampel, string> = {
   rot: 'Nicht genehmigt',
 }
 
-/** Status, Übertragung und Kassengenehmigung. Übertragen leuchtet gelb, bis die Kasse entscheidet. */
+/** Status, Übertragung und Ampel. Privat und freigegeben: grün, daneben „privat“. */
 function statusZelle(p: PlanKarte): string {
-  const stand = ampelStand(p)
-  const wort = genehmigungText(p.status)
-  const titel = p.status === 'eingereicht' ? 'An die Kasse gesendet' : AMPEL_TITEL[stand]
-  const lichter = (['rot', 'gelb', 'gruen'] as const).map((farbe) => `<i class="${farbe}"></i>`).join('')
   const ueber = p.imPvs
     ? `<span class="sp-uebertragen" title="${esc(p.imPvs)}">übertragen</span>`
     : '<span class="sp-uebertragen"></span>'
+  const stand = ampelStand(p)
+  const privat = p.art === 'Privat' && stand === 'gruen'
+  const wort = privat ? 'privat' : genehmigungText(p.status)
+  const titel = privat ? 'Privatplan' : p.status === 'eingereicht' ? 'An die Kasse gesendet' : AMPEL_TITEL[stand]
+  const lichter = (['rot', 'gelb', 'gruen'] as const).map((farbe) => `<i class="${farbe}"></i>`).join('')
   return `<span class="sp-status">${esc(freigabeText(p.status))}</span>${ueber}<span class="sp-genehmigung"><span class="ampel" data-stand="${stand}" title="${esc(titel)}" aria-label="${esc(wort || titel)}">${lichter}</span><span>${esc(wort)}</span></span>`
 }
 
 function planSichtLeiste(zahl: string): string {
   const knopf = (id: string, text: string, kurz: string) =>
     `<button type="button" class="chip${planSicht === id ? ' an' : ''}" data-sicht="${id}"><span class="chip-lang">${esc(text)}</span><span class="chip-kurz">${esc(kurz)}</span></button>`
-  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Übertragen leuchtet gelb, bis die Kasse entscheidet. Gesendet gelb, genehmigt grün, nicht genehmigt rot. Entwürfe bleiben aus. Abgerechnete Pläne bleiben draußen. Aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}<span class="listen-zahl">${zahl}</span></div>`
+  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Kassenpläne: übertragen gelb, gesendet gelb, genehmigt grün, nicht genehmigt rot. Privatpläne leuchten grün, daneben steht privat. Entwürfe bleiben aus. Aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}<span class="listen-zahl">${zahl}</span></div>`
 }
 
 async function offenLaden() {
