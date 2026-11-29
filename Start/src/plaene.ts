@@ -323,6 +323,38 @@ export function betraegeUebernehmen(plaene: PlanKarte[], gemeldet: { modul?: str
   return anders ? liste : plaene
 }
 
+export type PlanSpalte = 'plan' | 'patient' | 'zeit' | 'nummer' | 'status' | 'betrag' | 'termin'
+
+/** Übersicht nach einer Spalte. Leere Termine bleiben hinten. Gleiche Werte behalten die bisherige Reihenfolge. */
+export function planSortieren(plaene: PlanKarte[], spalte: PlanSpalte, richtung: 'auf' | 'ab'): PlanKarte[] {
+  const faktor = richtung === 'ab' ? -1 : 1
+  const text = (p: PlanKarte): string => {
+    switch (spalte) {
+      case 'plan': return p.kuerzel || ''
+      case 'patient': return p.patient || ''
+      case 'zeit': return p.geaendert || ''
+      case 'nummer': return p.schein || nummerMitReihe(p.nummer)
+      case 'status': return freigabeText(p.status)
+      case 'termin': return p.termin || ''
+      default: return ''
+    }
+  }
+  return plaene
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => {
+      if (spalte === 'betrag') {
+        const d = (Number(a.p.betrag) || 0) - (Number(b.p.betrag) || 0)
+        return d === 0 ? a.i - b.i : d * faktor
+      }
+      const wa = text(a.p)
+      const wb = text(b.p)
+      if (spalte === 'termin' && !wa !== !wb) return wa ? -1 : 1
+      const d = wa.localeCompare(wb, 'de', { numeric: true, sensitivity: 'base' })
+      return d === 0 ? a.i - b.i : d * faktor
+    })
+    .map((x) => x.p)
+}
+
 export function planFiltern(plaene: PlanKarte[], name: string, tag: string, planart = '', behandler = ''): PlanKarte[] {
   const n = name.trim().toLowerCase()
   return plaene.filter((p) => {

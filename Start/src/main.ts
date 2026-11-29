@@ -1,7 +1,7 @@
 import { ortStarten, ortVergessen } from './ort'
 import './style.css'
 import './thema'
-import { ampelStand, ausDswin, betraegeUebernehmen, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, hkpOffenKarten, loeschbar, nummerMitReihe, planDateiLesen, planFiltern, tagVon, type Ampel, type PatientKennung, type PlanDatei, type PlanKarte } from './plaene'
+import { ampelStand, ausDswin, betraegeUebernehmen, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, hkpOffenKarten, loeschbar, nummerMitReihe, planDateiLesen, planFiltern, planSortieren, tagVon, type Ampel, type PatientKennung, type PlanDatei, type PlanKarte, type PlanSpalte } from './plaene'
 import { BEREICHE, adresse, planerZuModul } from './planer'
 import { LEER, PVS_LISTE, pvsVon, type Einstellungen } from './einstellungen'
 import { PVS_BEFUND, PVS_CONNECTOR, PVS_PLANER, PVS_SUCHE, bridgeFolgtEinstellung, planInsPvsMoeglich } from './pvs'
@@ -43,6 +43,8 @@ let name = ''
 let tag = ''
 /** Bei der Kasse: Antrag ohne Zuschuss oder Zuschussdatum, Abrechnung leer, aus DS-Win oder DENS. */
 let planSicht = ''
+let sortSpalte: PlanSpalte | '' = ''
+let sortRichtung: 'auf' | 'ab' = 'auf'
 let offenKarten: PlanKarte[] = []
 let offenFehler = ''
 let offenLaeuft = false
@@ -1775,6 +1777,12 @@ function planChrome(): boolean {
   return true
 }
 
+function sortKopf(spalte: PlanSpalte, klasse: string, text: string): string {
+  const an = sortSpalte === spalte
+  const richtung = an ? (sortRichtung === 'auf' ? 'ascending' : 'descending') : 'none'
+  return `<button type="button" class="${klasse} sp-sort${an ? ` an ${sortRichtung}` : ''}" data-sort="${spalte}" role="columnheader" aria-sort="${richtung}">${esc(text)}</button>`
+}
+
 function listeHtml(karten: PlanKarte[]): string {
   const index = new Map(karten.map((p, i) => [p, i]))
   return faelleZusammen(karten).map((block) => {
@@ -1802,7 +1810,8 @@ function zeichnen() {
   const rahmenBleibt = !frisch && alterRahmen && planBlick && alterRahmen.dataset.url === planBlick.url ? alterRahmen : null
   if (rahmenBleibt) document.body.append(rahmenBleibt)
   const quelle = planSicht === 'offen' ? offenKarten : plaene
-  const sichtbar = planFiltern(quelle, name, planSicht === 'offen' ? '' : tag)
+  const gefiltert = planFiltern(quelle, name, planSicht === 'offen' ? '' : tag)
+  const sichtbar = sortSpalte ? planSortieren(gefiltert, sortSpalte, sortRichtung) : gefiltert
   const gesamt = planSicht === 'offen' ? offenKarten.length : plaene.filter((p) => p.status !== 'verworfen').length
   const planZahl = sichtbar.length === gesamt
     ? `${gesamt} ${gesamt === 1 ? 'Plan' : 'Pläne'}`
@@ -1862,15 +1871,15 @@ function zeichnen() {
           : `${planSichtLeiste(planZahl)}${sichtbar.length
           ? `<div class="liste" role="table">
               <div class="zeile kopfzeile" role="row">
-                <span class="sp-art">Plan</span>
-                <span class="sp-patient">Patient</span>
-                <span class="sp-zeit">${planSicht === 'offen' ? 'Datum' : 'Geändert'}</span>
-                <span class="sp-nr">Nummer</span>
-                <span class="sp-status">Status</span>
+                ${sortKopf('plan', 'sp-art', 'Plan')}
+                ${sortKopf('patient', 'sp-patient', 'Patient')}
+                ${sortKopf('zeit', 'sp-zeit', planSicht === 'offen' ? 'Datum' : 'Geändert')}
+                ${sortKopf('nummer', 'sp-nr', 'Nummer')}
+                ${sortKopf('status', 'sp-status', 'Status')}
                 <span class="sp-uebertragen">Übertragen</span>
                 <span class="sp-genehmigung">Genehmigung</span>
-                <span class="sp-betrag">Betrag</span>
-                <span class="sp-termin">Termin</span>
+                ${sortKopf('betrag', 'sp-betrag', 'Betrag')}
+                ${sortKopf('termin', 'sp-termin', 'Termin')}
                 <span class="sp-aktionen"></span>
               </div>
               ${listeHtml(sichtbar)}
@@ -2105,6 +2114,13 @@ function zeichnen() {
     tag = tag === b.dataset.tag ? '' : (b.dataset.tag || '')
     datumAuf = false
     filterSetzen()
+  }))
+  app.querySelectorAll<HTMLButtonElement>('[data-sort]').forEach((b) => b.addEventListener('click', () => {
+    const spalte = (b.dataset.sort || '') as PlanSpalte
+    if (!spalte) return
+    if (sortSpalte === spalte) sortRichtung = sortRichtung === 'auf' ? 'ab' : 'auf'
+    else { sortSpalte = spalte; sortRichtung = 'auf' }
+    zeichnen()
   }))
   app.querySelectorAll<HTMLButtonElement>('[data-sicht]').forEach((b) => b.addEventListener('click', () => {
     const id = b.dataset.sicht || ''

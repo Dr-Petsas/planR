@@ -284,6 +284,16 @@ main { min-width: 0; }
   border-top: 0; background: #f7f8f9; color: var(--grau);
   font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase;
 }
+.sp-sort {
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
+  background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: inherit;
+  display: inline-flex; align-items: center; gap: 4px; width: 100%; min-width: 0;
+}
+.sp-sort:hover, .sp-sort.an { color: var(--text); }
+.sp-sort.an::after { content: '↑'; font-size: 10px; line-height: 1; }
+.sp-sort.an.ab::after { content: '↓'; }
+.sp-sort:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+.sp-sort.sp-betrag { justify-content: flex-end; }
 .liste > .zeile:nth-child(even) { background: #f4f7f8; }
 .liste > .zeile.mit-link:hover { background: #e5f2f4; }
 .kuerzel {
@@ -308,6 +318,7 @@ main { min-width: 0; }
 .zeile.vorgang .sp-status small { display: block; font-weight: 400; color: var(--grau); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zeile.vorgang .sp-status small.vorgang-hinweis { color: #b4231a; }
 .sp-betrag { text-align: right; font-variant-numeric: tabular-nums; }
+.liste > .zeile:not(.kopfzeile) .sp-betrag { font-weight: 800; }
 .sp-zeit { color: var(--grau); font-size: 13px; white-space: nowrap; }
 .leer { margin: 12px 0; color: var(--grau); }
 
@@ -945,7 +956,7 @@ body.planr-app.plan-offen #clara-spalte.zieht { cursor: grabbing; user-select: n
   body.planr-app .sp-genehmigung {
     grid-area: genehmigung; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px;
   }
-  body.planr-app .sp-betrag { grid-area: betrag; text-align: right; align-self: center; font-weight: 750; font-size: 14px; }
+  body.planr-app .sp-betrag { grid-area: betrag; text-align: right; align-self: center; font-weight: 800; font-size: 15px; }
   body.planr-app .sp-termin { grid-area: termin; z-index: 2; min-width: 0; }
   body.planr-app .termin-datum,
   body.planr-app .termin-maske,

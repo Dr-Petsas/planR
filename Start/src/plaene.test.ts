@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, tagVon,
+  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, tagVon,
   type Eingang, type PlanKarte,
 } from './plaene'
 
@@ -105,6 +105,23 @@ describe('Pläne', () => {
     expect(planFiltern(mitArt, '', '', 'IMPL').map((p) => p.nummer)).toEqual(['9'])
     expect(planFiltern(mitArt, '', '', '', 'Dr. Petsas').map((p) => p.nummer)).toEqual(['9'])
     expect(planFiltern(mitArt, '', '', '', '__ohne__').map((p) => p.nummer)).toEqual(['1'])
+  })
+
+  it('sortiert die Übersicht nach der angeklickten Spalte', () => {
+    const liste = [
+      karte({ nummer: '2', patient: 'Sommer', kuerzel: 'PAR', betrag: 10, geaendert: '2026-10-06T08:00:00Z', status: 'freigegeben', termin: '2026-11-02T09:00:00Z' }),
+      karte({ nummer: '10', patient: 'Meier', kuerzel: 'HKP', betrag: 200, geaendert: '2026-10-08T08:00:00Z', status: 'entwurf' }),
+      karte({ nummer: '1', patient: 'Abel', kuerzel: 'KB', betrag: 50, geaendert: '2026-10-07T08:00:00Z', status: 'freigegeben', termin: '2026-11-01T09:00:00Z' }),
+    ]
+    expect(planSortieren(liste, 'patient', 'auf').map((p) => p.patient)).toEqual(['Abel', 'Meier', 'Sommer'])
+    expect(planSortieren(liste, 'patient', 'ab').map((p) => p.patient)).toEqual(['Sommer', 'Meier', 'Abel'])
+    expect(planSortieren(liste, 'plan', 'auf').map((p) => p.kuerzel)).toEqual(['HKP', 'KB', 'PAR'])
+    expect(planSortieren(liste, 'nummer', 'auf').map((p) => p.nummer)).toEqual(['1', '2', '10'])
+    expect(planSortieren(liste, 'status', 'auf').map((p) => p.status)).toEqual(['entwurf', 'freigegeben', 'freigegeben'])
+    expect(planSortieren(liste, 'betrag', 'ab').map((p) => p.betrag)).toEqual([200, 50, 10])
+    expect(planSortieren(liste, 'zeit', 'ab')[0].nummer).toBe('10')
+    expect(planSortieren(liste, 'termin', 'auf').map((p) => p.nummer)).toEqual(['1', '2', '10'])
+    expect(planSortieren(liste, 'termin', 'ab').map((p) => p.nummer)).toEqual(['2', '1', '10'])
   })
 
   it('ersetzt nur das genannte Modul', () => {
