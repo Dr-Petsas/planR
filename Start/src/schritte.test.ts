@@ -123,6 +123,22 @@ describe('Schienenplan in der Reihenfolge der Behandlung', () => {
     expect(s.vor.map((x) => x.leistung)).toEqual(['GOÄ 5004', 'GOZ 0065'])
   })
 
+  it('nennt die Kassenbrücke als Provisorium und Eingliederung', () => {
+    const b = behandlungsschritte([
+      p('BEMA', '92', '16-14'), p('BEMA', '91a', '16'), p('BEMA', '19', '16'),
+      p('BEMA', '91b', '14'), p('BEMA', '19', '14'), p('BEMA', '19', '15'),
+    ])
+    expect(b.haupt.map((x) => `${x.phase}: ${x.text}${x.zahn ? ` ${x.zahn}` : ''}`)).toEqual([
+      'Provisorium: Provisorium anfertigen 16',
+      'Provisorium: Provisorium anfertigen 14',
+      'Provisorium: Provisorium anfertigen 15',
+      'Eingliederung: Krone präparieren und eingliedern 16',
+      'Eingliederung: Krone präparieren und eingliedern 14',
+      'Eingliederung: Brückenspanne eingliedern 16-14',
+    ])
+    expect(b.haupt.some((x) => x.text.startsWith('Analogleistung'))).toBe(false)
+  })
+
   it('ordnet Kassenplan PAR und Schiene gleich', () => {
     const k = behandlungsschritte([p('BEMA', 'UPTa'), p('BEMA', 'BEVa'), p('BEMA', 'AITa'), p('BEMA', 'MHU'), p('BEMA', 'ATG'), p('BEMA', '4'), p('BEMA', 'K7'), p('BEMA', 'K1')])
     expect(k.vor.map((x) => x.leistung)).toEqual(['BEMA 4', 'BEMA ATG', 'BEMA MHU'])
