@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Summenkopf } from './components/Summenkopf'
 import { Zahnschema } from './components/Zahnschema'
 import { Leistungen } from './components/Leistungen'
 import { Kostenvoranschlag } from './components/Kostenvoranschlag'
@@ -181,14 +182,11 @@ export default function App() {
               <div className="sub">Kostenvoranschlag Zahnersatz · GOZ &amp; BEB</div>
             </div>
           </div>
-          <div className="kopf-summe">
-            <span>{plan.nummer}</span>
-            <b>{euro(kalk.gesamt)}</b>
-          </div>
           {implantate.length > 0 && <button className="sekundaer" onClick={implantologieExport} title="Implantatpositionen als Datei für den Implantologie-Planer exportieren">Für Implantologie exportieren</button>}
           <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} neuText="Neuer Kostenvoranschlag" onLaden={oeffnen}
             extra={<VersandKnopf anschreiben={{ patient: plan.patient, praxis: einst.praxis, nummer: plan.nummer, betrag: kalk.gesamt, thema: 'Zahnersatz' }} vorher={sichern} />} />
         </header>
+        <Summenkopf gesamt={kalk.gesamt} honorar={kalk.summeHonorar} labor={kalk.summeLaborNetto + kalk.mwst + kalk.summeMaterial} euro={euro} />
         <Seitenleiste>
           <ReglerKlappe>
             <fieldset className="sperre" disabled={gesperrt}>

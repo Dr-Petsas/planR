@@ -171,3 +171,25 @@ html.thema-sophie { --akzent: #2b6fd6; --akzent-dunkel: #1c4f9e; --akzent-hell: 
 .pruefmodul li.pm-warnung > span { color: #a36c0c; }
 .pruefmodul > p { margin: 0; padding: 0 12px 10px; color: var(--grau, #6b767d); }
 @media print { .pruefmodul { display: none !important; } }
+
+/* Summenzeile wie im HKP: Gesamtkosten links, zwei Beträge rechts. */
+.summenkopf {
+  display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 28px;
+  padding: 8px 20px; background: #fff; border-bottom: 1px solid var(--linie, #e6e8eb);
+  box-shadow: 0 6px 18px rgba(20, 20, 40, .10); font-variant-numeric: tabular-nums;
+}
+html.planr-eingebettet .summenkopf { top: 0; }
+.summenkopf > div { display: flex; flex-direction: column; line-height: 1.15; }
+.summenkopf span { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--grau, #6b767d); }
+.summenkopf b { font-size: 17px; white-space: nowrap; }
+.summenkopf .sk-haupt { margin-right: auto; }
+.summenkopf .sk-haupt b { font-size: 34px; font-weight: 800; letter-spacing: -.01em; }
+@media screen and (max-width: 840px) {
+  .summenkopf { padding: 6px 12px; gap: 2px 14px; }
+  .summenkopf .sk-haupt { flex: 1 0 100%; flex-direction: row; align-items: baseline; justify-content: space-between; margin: 0; }
+  .summenkopf .sk-haupt b { font-size: 28px; }
+  .summenkopf .sk-neben { flex: 1 1 0; flex-direction: row; align-items: baseline; gap: 6px; }
+  .summenkopf .sk-neben:last-child { justify-content: flex-end; }
+  .summenkopf span { font-size: 10px; }
+  .summenkopf b { font-size: 14px; }
+}

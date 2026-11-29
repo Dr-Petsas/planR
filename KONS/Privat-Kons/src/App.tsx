@@ -1,6 +1,7 @@
 import { useRef, useEffect, useMemo, useState } from 'react'
 import { konsKi, kiZeilen } from './kiPlan'
 import { planKiHoeren } from './arbeitFenster'
+import { Summenkopf } from './components/Summenkopf'
 import { Pruefmodul } from './components/Pruefmodul'
 import { euro, rechnen } from './engine/kons'
 import { pvsPlaene } from './engine/pvs'
@@ -64,6 +65,8 @@ export default function App() {
   }, [setEinst])
 
   const rechnung = useMemo(() => rechnen(plan, einst), [plan, einst])
+  const labor = [...rechnung.zaehne.flatMap((z) => z.zeilen), ...rechnung.begleit, ...rechnung.frei]
+    .filter((z) => z.ebene === 'LABOR' || z.ebene === 'MAT').reduce((s, z) => s + z.summe, 0)
   const befundHinweise = konsWarnungen(
     ALLE_ZAEHNE.filter((z) => plan.zaehne[z]).map((zahn) => ({ zahn, art: BEFUND_ART[plan.zaehne[zahn].therapie] })),
     befund?.zaehne,
@@ -118,13 +121,10 @@ export default function App() {
               <div className="sub">Füllung, Endo, Vitalerhaltung und mehr – rein nach GOZ</div>
             </div>
           </div>
-          <div className="kopf-summe">
-            <span>{plan.nummer} · Gesamt</span>
-            <b>{euro(rechnung.summe)}</b>
-          </div>
           <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} neuText="Neuer Plan" onLaden={oeffnen}
             extra={<VersandKnopf anschreiben={{ patient: plan.patient, praxis: einst.praxis, nummer: plan.nummer, betrag: rechnung.summe, thema: 'Zahnerhaltung' }} vorher={sichern} />} />
         </header>
+        <Summenkopf gesamt={rechnung.summe} honorar={rechnung.summe - labor} labor={labor} euro={euro} />
         <Seitenleiste>
           <Pruefmodul positionen={pruefZeilen} hinweise={rechnung.hinweise} begruendung />
           {reiter === 'planung' && (

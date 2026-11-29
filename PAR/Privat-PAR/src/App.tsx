@@ -1,6 +1,7 @@
 import { useRef, useEffect, useMemo, useState } from 'react'
 import { parKi, kiZeilen } from './kiPlan'
 import { planKiHoeren } from './arbeitFenster'
+import { Summenkopf } from './components/Summenkopf'
 import { Pruefmodul } from './components/Pruefmodul'
 import { euro, rechnen } from './engine/par'
 import { neuerPlan, nummerFormat, planMigrieren, useEinstellungen, usePlan, usePlanAblage } from './store'
@@ -84,13 +85,10 @@ export default function App() {
               <div className="sub">Parodontitistherapie nach GOZ mit Analogleistungen</div>
             </div>
           </div>
-          <div className="kopf-summe">
-            <span>{plan.nummer} · Gesamt</span>
-            <b>{euro(rechnung.gesamt)}</b>
-          </div>
           <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} neuText="Neuer Plan" onLaden={oeffnen}
             extra={<VersandKnopf anschreiben={{ patient: plan.patient, praxis: einst.praxis, nummer: plan.nummer, betrag: rechnung.gesamt, thema: 'Parodontitisbehandlung' }} vorher={sichern} />} />
         </header>
+        <Summenkopf gesamt={rechnung.gesamt} honorar={rechnung.honorar} labor={rechnung.material} laborName="Material" euro={euro} />
         <Seitenleiste>
           <Pruefmodul positionen={pruefZeilen} eigene={rechnung.warnungen.map((text) => ({ stufe: 'warnung' as const, text }))} hinweise={rechnung.hinweise} begruendung />
           {(reiter === 'planung' || reiter === 'befund') && (

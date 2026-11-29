@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { kbKi, kiZeilen } from './kiPlan'
 import { planKiHoeren } from './arbeitFenster'
+import { Summenkopf } from './components/Summenkopf'
 import { Pruefmodul } from './components/Pruefmodul'
 import { euro, istUkps, rechnen } from './engine/kb'
 import { pvsPlaene } from './engine/pvs'
@@ -83,13 +84,10 @@ export default function App() {
               <div className="sub">Schienentherapie und Funktionsdiagnostik nach GOZ</div>
             </div>
           </div>
-          <div className="kopf-summe">
-            <span>{plan.nummer} · Gesamt</span>
-            <b>{euro(rechnung.gesamt)}</b>
-          </div>
           <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} neuText="Neuer Plan" onLaden={oeffnen}
             extra={<VersandKnopf anschreiben={{ patient: plan.patient, praxis: einst.praxis, nummer: plan.nummer, betrag: rechnung.gesamt, thema: istUkps(plan.positionen) ? 'Unterkieferprotrusionsschiene' : 'Schienentherapie' }} vorher={sichern} />} />
         </header>
+        <Summenkopf gesamt={rechnung.gesamt} honorar={rechnung.summeHonorar} labor={rechnung.summeLabor + rechnung.mwst} euro={euro} />
         <Seitenleiste>
           <Pruefmodul positionen={pruefZeilen} eigene={rechnung.warnungen.map((text) => ({ stufe: 'warnung' as const, text }))} hinweise={rechnung.hinweise} begruendung />
           {reiter === 'planung' && (

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Summenkopf } from './components/Summenkopf'
 import { Zahnschema } from './components/Zahnschema'
 import { ImplantatDetails } from './components/ImplantatDetails'
 import { festVomBlatt, implantateSetzen } from './implantatSystem'
@@ -169,11 +170,8 @@ export default function App() {
           </div>
           <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} neuText="Neuer Kostenvoranschlag" onLaden={oeffnen}
             extra={<VersandKnopf anschreiben={{ patient: plan.patient, praxis: einst.praxis, nummer: plan.nummer, betrag: kalk.gesamt, thema: 'Implantologie' }} vorher={sichern} />} />
-          <div className="kopf-summe">
-            <span>{plan.nummer}</span>
-            <b>{euro(kalk.gesamt)}</b>
-          </div>
         </header>
+        <Summenkopf gesamt={kalk.gesamt} honorar={kalk.summeGoz + kalk.summeGoae} labor={kalk.summeLaborNetto + kalk.summeMaterialNetto + kalk.mwst} euro={euro} />
         <Seitenleiste>
           <ReglerKlappe>
             <fieldset className="sperre" disabled={gesperrt}>

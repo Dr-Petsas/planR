@@ -34,7 +34,7 @@ const SAETZE = {
     'mandant.ts', 'mandant.test.ts', 'components/Mandant.tsx',
     'stammdaten.ts', 'stammdaten.test.ts', 'components/Stammdaten.tsx',
     'daten.ts', 'components/Listen.tsx', 'gemeinsam.css', 'thema.ts',
-    'arbeitDialog.ts', 'arbeitFenster.ts', 'PlanrZurueck.tsx', 'components/Handy.tsx',
+    'arbeitDialog.ts', 'arbeitFenster.ts', 'PlanrZurueck.tsx', 'components/Handy.tsx', 'components/Summenkopf.tsx',
     'planKi.ts', 'planKi.pruef.test.ts', 'pruefung.ts', 'kiProbe.ts', 'kiMatrix.ts', 'components/Pruefmodul.tsx', 'rechnungGliederung.ts',
     'arbeitClient.ts', 'arbeitClient.test.ts', 'components/KiZeile.tsx',
   ],
