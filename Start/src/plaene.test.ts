@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, tagVon,
+  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, tagVon,
   type Eingang, type PlanKarte,
 } from './plaene'
 
@@ -185,18 +185,27 @@ describe('Pläne', () => {
     expect(hkpKarten([{ ...basis, versorgungText: 'Brücke 14 auf 16' }])[0].bezeichnung).toBe('Brücke 14 auf 16')
   })
 
-  it('Ampel ist aus, bis der Plan im Praxisprogramm liegt', () => {
+  it('Ampel gilt der Kasse, nicht der Übertragung ins Praxisprogramm', () => {
     expect(ampelStand({ status: 'wartet_auf_freigabe' })).toBe('aus')
     expect(ampelStand({ status: 'entwurf', imPvs: 'in DENSoffice als Plan 3' })).toBe('aus')
     expect(ampelStand({ status: 'wartet_auf_freigabe', imPvs: 'dort' })).toBe('aus')
     expect(entwurfStatus('entwurf')).toBe(true)
     expect(entwurfStatus('freigegeben')).toBe(false)
     expect(ampelStand({ status: 'freigegeben' })).toBe('aus')
-    expect(ampelStand({ status: 'freigegeben', imPvs: 'in DENSoffice als Plan 3' })).toBe('gelb')
+    expect(ampelStand({ status: 'freigegeben', imPvs: 'in DENSoffice als Plan 3' })).toBe('aus')
     expect(ampelStand({ status: 'eingereicht' })).toBe('gelb')
     expect(ampelStand({ status: 'genehmigt' })).toBe('gruen')
     expect(ampelStand({ status: 'in Behandlung', imPvs: 'dort' })).toBe('gruen')
     expect(ampelStand({ status: 'abgelehnt', imPvs: 'dort' })).toBe('rot')
+    expect(freigabeText('entwurf')).toBe('Entwurf')
+    expect(freigabeText('wartet_auf_freigabe')).toBe('Entwurf')
+    expect(freigabeText('freigegeben')).toBe('freigegeben')
+    expect(freigabeText('eingereicht')).toBe('freigegeben')
+    expect(genehmigungText('freigegeben')).toBe('')
+    expect(genehmigungText('eingereicht')).toBe('gesendet')
+    expect(genehmigungText('genehmigt')).toBe('genehmigt')
+    expect(genehmigungText('in Behandlung')).toBe('genehmigt')
+    expect(genehmigungText('abgelehnt')).toBe('nicht genehmigt')
   })
 })
 

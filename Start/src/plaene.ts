@@ -154,14 +154,26 @@ export type Ampel = 'aus' | 'gelb' | 'gruen' | 'rot'
 /** Noch nicht freigegeben: weder ins Praxisprogramm noch mit leuchtender Ampel. */
 export const entwurfStatus = (status?: string) => !status || status === 'entwurf' || status === 'wartet_auf_freigabe'
 
-/** Aus, bis der Plan freigegeben und im Praxisprogramm liegt. Danach gelb, genehmigt grün, abgelehnt rot. */
+/** Ampel der Kassengenehmigung. Die Übertragung ins Praxisprogramm zählt nicht: aus, bis der Plan an die Kasse gesendet ist. */
 export function ampelStand(p: { status?: string; imPvs?: string }): Ampel {
   const status = p.status || ''
-  if (entwurfStatus(status)) return 'aus'
   if (status === 'abgelehnt') return 'rot'
   if (status === 'genehmigt' || status === 'in Behandlung') return 'gruen'
-  if (status === 'eingereicht' || p.imPvs) return 'gelb'
+  if (status === 'eingereicht') return 'gelb'
   return 'aus'
+}
+
+/** Spalte Status: in PlanR nur Entwurf oder freigegeben. Die Kasse steht daneben. */
+export function freigabeText(status?: string): 'Entwurf' | 'freigegeben' {
+  return entwurfStatus(status) ? 'Entwurf' : 'freigegeben'
+}
+
+/** Wort an der Ampel. Leer, solange nichts an die Kasse ging. */
+export function genehmigungText(status?: string): string {
+  if (status === 'abgelehnt') return 'nicht genehmigt'
+  if (status === 'genehmigt' || status === 'in Behandlung') return 'genehmigt'
+  if (status === 'eingereicht') return 'gesendet'
+  return ''
 }
 
 /** Pläne mit derselben Fall-Kennung bleiben ein Block, in der Reihenfolge der Liste. */

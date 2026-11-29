@@ -1,7 +1,7 @@
 import { ortStarten, ortVergessen } from './ort'
 import './style.css'
 import './thema'
-import { ampelStand, ausDswin, betraegeUebernehmen, entwurfStatus, ersetzbar, faelleZusammen, hkpOffenKarten, loeschbar, nummerMitReihe, planDateiLesen, planFiltern, tagVon, type Ampel, type PatientKennung, type PlanDatei, type PlanKarte } from './plaene'
+import { ampelStand, ausDswin, betraegeUebernehmen, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, hkpOffenKarten, loeschbar, nummerMitReihe, planDateiLesen, planFiltern, tagVon, type Ampel, type PatientKennung, type PlanDatei, type PlanKarte } from './plaene'
 import { BEREICHE, adresse, planerZuModul } from './planer'
 import { LEER, PVS_LISTE, pvsVon, type Einstellungen } from './einstellungen'
 import { PVS_BEFUND, PVS_CONNECTOR, PVS_PLANER, PVS_SUCHE, bridgeFolgtEinstellung, planInsPvsMoeglich } from './pvs'
@@ -294,6 +294,8 @@ function vorgangZeile(p: PlanKarte, i: number): string {
     <span class="sp-zeit">${esc(zeit(p.geaendert))}</span>
     <span class="sp-nr">Pat.-Nr. ${esc(v.patient)}</span>
     <span class="sp-status">${esc(status)}${v.auftrag ? `<small>${esc(v.auftrag)}</small>` : ''}${hinweis ? `<small class="vorgang-hinweis">${esc(hinweis)}</small>` : ''}</span>
+    <span class="sp-uebertragen"></span>
+    <span class="sp-genehmigung"></span>
     <span class="sp-betrag"></span>
     <span class="sp-termin"></span>
     <span class="sp-aktionen">${befundKnopf(p, i)}<button type="button" class="aktion tonne" data-vorgang-ende="${i}" title="Aus der Liste nehmen – der Befund bleibt" aria-label="Vorgang aus der Liste nehmen: ${name}">${TONNE}</button></span>
@@ -698,23 +700,27 @@ const PLAN_SICHT = [
 ] as const
 
 const AMPEL_TITEL: Record<Ampel, string> = {
-  aus: 'Noch nicht ins Praxisprogramm übertragen',
-  gelb: 'Ins Praxisprogramm übertragen, noch nicht genehmigt',
+  aus: 'Noch nicht an die Kasse gesendet',
+  gelb: 'An die Kasse gesendet',
   gruen: 'Genehmigt',
   rot: 'Nicht genehmigt',
 }
 
-/** Drei Lichter untereinander. Aus, bis der Plan übertragen ist. */
+/** Status, Übertragung und Kassengenehmigung. Die Ampel bleibt aus, solange nur das Praxisprogramm den Plan hat. */
 function statusZelle(p: PlanKarte): string {
   const stand = ampelStand(p)
+  const wort = genehmigungText(p.status)
   const lichter = (['rot', 'gelb', 'gruen'] as const).map((farbe) => `<i class="${farbe}"></i>`).join('')
-  return `<span class="sp-status"><span class="ampel" data-stand="${stand}" title="${esc(AMPEL_TITEL[stand])}" aria-label="${esc(AMPEL_TITEL[stand])}">${lichter}</span><span>${esc(STATUS[p.status] || p.status)}</span></span>`
+  const ueber = p.imPvs
+    ? `<span class="sp-uebertragen" title="${esc(p.imPvs)}">übertragen</span>`
+    : '<span class="sp-uebertragen"></span>'
+  return `<span class="sp-status">${esc(freigabeText(p.status))}</span>${ueber}<span class="sp-genehmigung"><span class="ampel" data-stand="${stand}" title="${esc(AMPEL_TITEL[stand])}" aria-label="${esc(wort || AMPEL_TITEL[stand])}">${lichter}</span><span>${esc(wort)}</span></span>`
 }
 
 function planSichtLeiste(zahl: string): string {
   const knopf = (id: string, text: string, kurz: string) =>
     `<button type="button" class="chip${planSicht === id ? ' an' : ''}" data-sicht="${id}"><span class="chip-lang">${esc(text)}</span><span class="chip-kurz">${esc(kurz)}</span></button>`
-  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Ampel aus, bis der Plan übertragen ist. Danach gelb, genehmigt grün, nicht genehmigt rot. Abgerechnete Pläne bleiben draußen. Aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}<span class="listen-zahl">${zahl}</span></div>`
+  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Ampel aus, bis der Plan an die Kasse gesendet ist. Gesendet gelb, genehmigt grün, nicht genehmigt rot. Die Übertragung ins Praxisprogramm ist eine eigene Spalte. Abgerechnete Pläne bleiben draußen. Aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}<span class="listen-zahl">${zahl}</span></div>`
 }
 
 async function offenLaden() {
@@ -1861,6 +1867,8 @@ function zeichnen() {
                 <span class="sp-zeit">${planSicht === 'offen' ? 'Datum' : 'Geändert'}</span>
                 <span class="sp-nr">Nummer</span>
                 <span class="sp-status">Status</span>
+                <span class="sp-uebertragen">Übertragen</span>
+                <span class="sp-genehmigung">Genehmigung</span>
                 <span class="sp-betrag">Betrag</span>
                 <span class="sp-termin">Termin</span>
                 <span class="sp-aktionen"></span>

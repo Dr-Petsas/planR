@@ -88,7 +88,7 @@ main { min-width: 0; }
 
 .liste {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1.7fr) 148px minmax(80px, .75fr) minmax(0, .7fr) 88px minmax(108px, .45fr) max-content;
+  grid-template-columns: 72px minmax(0, 1.7fr) 148px minmax(80px, .75fr) minmax(88px, .5fr) minmax(96px, .55fr) minmax(132px, .8fr) 88px minmax(108px, .45fr) max-content;
   grid-auto-rows: max-content; align-content: start;
   column-gap: 12px; padding-inline: 16px;
   width: 100%; border: 1px solid var(--linie); border-radius: 12px; overflow: hidden;
@@ -292,15 +292,16 @@ main { min-width: 0; }
 }
 .sp-patient { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kopfzeile .sp-patient { font-weight: 650; }
-.sp-nr, .sp-status { font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sp-status { display: flex; align-items: center; gap: 8px; color: var(--grau); }
-.sp-status > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sp-nr, .sp-status, .sp-uebertragen, .sp-genehmigung { font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-status, .sp-uebertragen { color: var(--grau); }
+.sp-genehmigung { display: flex; align-items: center; gap: 8px; color: var(--grau); }
+.sp-genehmigung > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ampel { display: inline-flex; flex-direction: column; gap: 2px; flex: 0 0 auto; }
 .ampel i { display: block; width: 9px; height: 9px; border-radius: 2px; background: #d5dbde; }
 .ampel[data-stand="rot"] i.rot { background: #d23b32; }
 .ampel[data-stand="gelb"] i.gelb { background: #e0a100; }
 .ampel[data-stand="gruen"] i.gruen { background: #1d7a34; }
-.kopfzeile .sp-status, .kopfzeile .sp-zeit { color: var(--grau); }
+.kopfzeile .sp-status, .kopfzeile .sp-uebertragen, .kopfzeile .sp-genehmigung, .kopfzeile .sp-zeit { color: var(--grau); }
 .zeile.vorgang .sp-art { display: flex; gap: 4px; align-items: center; }
 .kuerzel.befund-icon { min-width: 0; padding: 3px 6px; line-height: 0; background: #fdf1e3; color: #9a5b12; }
 .zeile.vorgang .sp-status { display: block; color: #1f2a33; font-weight: 600; white-space: normal; }
@@ -481,7 +482,7 @@ main { min-width: 0; }
 }
 
 @media (max-width: 980px) {
-  .liste { grid-template-columns: 64px minmax(0, 1.5fr) minmax(0, .8fr) 80px minmax(104px, .45fr) max-content; }
+  .liste { grid-template-columns: 64px minmax(0, 1.5fr) minmax(72px, .45fr) minmax(88px, .5fr) minmax(120px, .7fr) 80px minmax(104px, .45fr) max-content; }
   .sp-nr, .sp-zeit { display: none; }
 }
 @media (max-width: 800px) {
@@ -925,8 +926,8 @@ body.planr-app.plan-offen #clara-spalte.zieht { cursor: grabbing; user-select: n
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
       "art name betrag"
-      "status aktionen aktionen"
-      "termin termin termin";
+      "status genehmigung aktionen"
+      "uebertragen termin termin";
     column-gap: 8px; row-gap: 6px;
     padding: 8px 10px; align-items: center;
     border: 1px solid var(--linie); border-radius: 12px;
@@ -939,6 +940,10 @@ body.planr-app.plan-offen #clara-spalte.zieht { cursor: grabbing; user-select: n
   body.planr-app .liste .sp-zeit { display: none; }
   body.planr-app .sp-status {
     grid-area: status; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px;
+  }
+  body.planr-app .sp-uebertragen { grid-area: uebertragen; font-size: 12px; }
+  body.planr-app .sp-genehmigung {
+    grid-area: genehmigung; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px;
   }
   body.planr-app .sp-betrag { grid-area: betrag; text-align: right; align-self: center; font-weight: 750; font-size: 14px; }
   body.planr-app .sp-termin { grid-area: termin; z-index: 2; min-width: 0; }
