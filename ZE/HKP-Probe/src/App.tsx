@@ -505,7 +505,7 @@ export default function App() {
           </div>
           <div className="sk-neben">
             <span>Festzuschuss</span>
-            <b>− {euro(ergebnis.summen.kassenanteil)}</b>
+            <b>{euro(ergebnis.summen.kassenanteil)}</b>
           </div>
           <div className="sk-neben sk-eigen">
             <span>Eigenanteil</span>
