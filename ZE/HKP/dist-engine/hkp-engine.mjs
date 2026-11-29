@@ -17807,7 +17807,7 @@ var fz_2026_default = {
 	]
 };
 //#endregion
-//#region ../../../PlanR/ZE/HKP/node_modules/react/cjs/react.production.js
+//#region node_modules/react/cjs/react.production.js
 /**
 * @license React
 * react.production.js
@@ -18194,7 +18194,7 @@ var require_react_production = /* @__PURE__ */ __commonJSMin(((exports) => {
 	exports.version = "19.3.0";
 }));
 //#endregion
-//#region ../../../PlanR/ZE/HKP/node_modules/react/cjs/react.development.js
+//#region node_modules/react/cjs/react.development.js
 /**
 * @license React
 * react.development.js
@@ -27757,7 +27757,8 @@ function berechnen(plan, listen) {
 	});
 	for (const p of positionen) if (p.fehler) hinweise.push({
 		stufe: "fehler",
-		text: p.fehler
+		text: p.fehler,
+		ids: [p.id]
 	});
 	const richtpreise = [...new Set(positionen.filter((p) => p.richtpreis).map((p) => p.nr))].sort();
 	if (richtpreise.length) hinweise.push({
@@ -27803,11 +27804,15 @@ function berechnen(plan, listen) {
 		const f = p.faktor ?? 0;
 		if (f > 3.5) hinweise.push({
 			stufe: "warnung",
-			text: `GOZ ${p.nr} (Zahn ${p.zahn || "–"}): Faktor ${f} über 3,5 – schriftliche Vereinbarung nach § 2 GOZ vor Behandlung nötig.`
+			text: `GOZ ${p.nr} (Zahn ${p.zahn || "–"}): Faktor ${f} über 3,5 – schriftliche Vereinbarung nach § 2 GOZ vor Behandlung nötig.`,
+			ids: [p.id],
+			art: "faktor_ueber_35"
 		});
 		if (f < 1) hinweise.push({
 			stufe: "fehler",
-			text: `GOZ ${p.nr}: Faktor unter 1,0 ist nicht zulässig.`
+			text: `GOZ ${p.nr}: Faktor unter 1,0 ist nicht zulässig.`,
+			ids: [p.id],
+			art: "faktor_unter_1"
 		});
 	}
 	const begruendet = positionen.filter((p) => p.ebene === "GOZ" && p.faktorBegruendung);
@@ -27822,7 +27827,8 @@ function berechnen(plan, listen) {
 	for (const p of positionen) if (p.ebene === "GOZ" && p.nr === "9050") for (const z of p.zahn.split(/[^0-9]+/).filter(Boolean)) je9050.set(z, (je9050.get(z) ?? 0) + p.anzahl);
 	for (const [z, n] of je9050) if (n > 3) hinweise.push({
 		stufe: "warnung",
-		text: `GOZ 9050 an Implantat ${z}: ${n}× – höchstens dreimal je Implantat und einmal je Sitzung.`
+		text: `GOZ 9050 an Implantat ${z}: ${n}× – höchstens dreimal je Implantat und einmal je Sitzung.`,
+		ids: positionen.filter((p) => p.ebene === "GOZ" && p.nr === "9050" && p.zahn.split(/[^0-9]+/).includes(z)).map((p) => p.id)
 	});
 	const ohne9050 = implantatZaehne(plan.zaehne).filter((z) => !je9050.has(z) && positionen.some((p) => p.ebene === "GOZ" && p.zahn.split(/[^0-9]+/).includes(z)));
 	if (ohne9050.length) hinweise.push({
@@ -27855,9 +27861,12 @@ function berechnen(plan, listen) {
 		stufe: "info",
 		text: "Härtefall bei gleich-/andersartiger Versorgung: Zuschuss ist auf den Festzuschuss in Höhe von 100 % begrenzt."
 	});
-	if (positionen.some(GIPSMODELL) && positionen.some((p) => p.ebene === "BEB" && p.nr === "0009")) hinweise.push({
+	const gedruckt = (p) => p.ebene === "BEB" && p.nr === "0009";
+	if (positionen.some(GIPSMODELL) && positionen.some(gedruckt)) hinweise.push({
 		stufe: "fehler",
-		text: "Gipsmodell und gedrucktes Modell (BEB 0009) zugleich – entweder klassische Abformung oder Intraoralscan, nie beide Modelle."
+		text: "Gipsmodell und gedrucktes Modell (BEB 0009) zugleich – entweder klassische Abformung oder Intraoralscan, nie beide Modelle.",
+		ids: positionen.filter((p) => GIPSMODELL(p) || gedruckt(p)).map((p) => p.id),
+		art: "ausschluss"
 	});
 	if (!plan.verwaltung.herstellungsort.trim()) hinweise.push({
 		stufe: "warnung",
@@ -30458,7 +30467,7 @@ function aufZielpreis(plan, ziel, praxis = {}) {
 }
 //#endregion
 //#region src/clara/index.ts
-var ENGINE_STAND = "2026-11-29 22:32";
+var ENGINE_STAND = "2026-11-30 00:39";
 var ausKatalog = /* @__PURE__ */ new WeakMap();
 /** Eigenlabor-Katalog und Praxis-GOZ wie im Browser nach dem PVS-Abgleich (je Katalog einmal gebildet) */
 function katalogTeile(k, eigen) {
