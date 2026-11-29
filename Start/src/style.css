@@ -724,6 +724,10 @@ body.planr-app.plan-offen .kopf {
 }
 body.planr-app.plan-offen .marke { gap: 8px; flex: 0 1 auto; }
 body.planr-app.plan-offen .kopf-rechts { flex: 1 1 auto; min-width: 0; gap: 8px; }
+body.planr-app.plan-offen .plan-punkte { flex: 1 1 auto; }
+body.planr-app.plan-offen .kopf-rechts > .plan-mail { margin-left: auto; flex: 0 0 auto; }
+body.planr-app.plan-offen .kopf-rechts > .konto { margin-left: auto; flex: 0 0 auto; }
+body.planr-app.plan-offen .kopf-rechts > .plan-mail + .konto { margin-left: 0; }
 body.planr-app.plan-offen .logo { width: 22px; height: 22px; }
 body.planr-app.plan-offen .kopf h1 { font-size: 15px; line-height: 22px; white-space: nowrap; }
 .marke-heim {
