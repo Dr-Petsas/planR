@@ -43,7 +43,8 @@ describe('Zielpreis', () => {
     }
     const knapp = aufZielpreis(plan, min + 5).stand
     expect(knapp.gozZusatzStufe + knapp.honorarFaktor).toBeGreaterThan(0)
-  })
+    // 41 Zielpreise am Stück brauchen je nach Rechner 4,6 bis 5,4 s; das Tempo des einzelnen Aufrufs prüft »schnell genug fürs Gespräch«
+  }, 20_000)
 
   it('Fremdlabor: BEL bleibt bei 100 %', () => {
     const r = aufZielpreis(entwurf('gewerbe'), 0)
