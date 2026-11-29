@@ -310,8 +310,12 @@ body.planr-app .aktion.pvs-knopf.aus:hover {
 .kopfzeile .sp-patient { font-weight: 650; }
 .sp-nr, .sp-status, .sp-uebertragen, .sp-genehmigung { font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-status, .sp-uebertragen { color: var(--grau); }
-.sp-genehmigung { display: flex; align-items: center; gap: 8px; color: var(--grau); }
-.sp-genehmigung > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sp-genehmigung {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  color: var(--grau); text-align: center; white-space: normal;
+}
+.sp-genehmigung > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-genehmigung > span:last-child:empty { display: none; }
 .ampel { display: inline-flex; flex-direction: column; gap: 2px; flex: 0 0 auto; }
 .ampel i { display: block; width: 9px; height: 9px; border-radius: 2px; background: #d5dbde; }
 .ampel[data-stand="rot"] i.rot { background: #d23b32; }
@@ -960,7 +964,7 @@ body.planr-app.plan-offen #clara-spalte.zieht { cursor: grabbing; user-select: n
   }
   body.planr-app .sp-uebertragen { grid-area: uebertragen; font-size: 12px; }
   body.planr-app .sp-genehmigung {
-    grid-area: genehmigung; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px;
+    grid-area: genehmigung; justify-self: center; white-space: normal; font-size: 12px;
   }
   body.planr-app .sp-betrag { grid-area: betrag; text-align: right; align-self: center; font-weight: 800; font-size: 15px; }
   body.planr-app .sp-termin { grid-area: termin; z-index: 2; min-width: 0; }
