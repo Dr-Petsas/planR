@@ -154,12 +154,13 @@ export type Ampel = 'aus' | 'gelb' | 'gruen' | 'rot'
 /** Noch nicht freigegeben: weder ins Praxisprogramm noch mit leuchtender Ampel. */
 export const entwurfStatus = (status?: string) => !status || status === 'entwurf' || status === 'wartet_auf_freigabe'
 
-/** Ampel der Kassengenehmigung. Die Übertragung ins Praxisprogramm zählt nicht: aus, bis der Plan an die Kasse gesendet ist. */
+/** Ampel: übertragen ist gelb, bis die Kasse genehmigt oder ablehnt. Ein Entwurf leuchtet nicht. */
 export function ampelStand(p: { status?: string; imPvs?: string }): Ampel {
   const status = p.status || ''
+  if (entwurfStatus(status)) return 'aus'
   if (status === 'abgelehnt') return 'rot'
   if (status === 'genehmigt' || status === 'in Behandlung') return 'gruen'
-  if (status === 'eingereicht') return 'gelb'
+  if (status === 'eingereicht' || p.imPvs) return 'gelb'
   return 'aus'
 }
 

@@ -702,27 +702,28 @@ const PLAN_SICHT = [
 ] as const
 
 const AMPEL_TITEL: Record<Ampel, string> = {
-  aus: 'Noch nicht an die Kasse gesendet',
-  gelb: 'An die Kasse gesendet',
+  aus: 'Noch nicht übertragen',
+  gelb: 'Ins Praxisprogramm übertragen',
   gruen: 'Genehmigt',
   rot: 'Nicht genehmigt',
 }
 
-/** Status, Übertragung und Kassengenehmigung. Die Ampel bleibt aus, solange nur das Praxisprogramm den Plan hat. */
+/** Status, Übertragung und Kassengenehmigung. Übertragen leuchtet gelb, bis die Kasse entscheidet. */
 function statusZelle(p: PlanKarte): string {
   const stand = ampelStand(p)
   const wort = genehmigungText(p.status)
+  const titel = p.status === 'eingereicht' ? 'An die Kasse gesendet' : AMPEL_TITEL[stand]
   const lichter = (['rot', 'gelb', 'gruen'] as const).map((farbe) => `<i class="${farbe}"></i>`).join('')
   const ueber = p.imPvs
     ? `<span class="sp-uebertragen" title="${esc(p.imPvs)}">übertragen</span>`
     : '<span class="sp-uebertragen"></span>'
-  return `<span class="sp-status">${esc(freigabeText(p.status))}</span>${ueber}<span class="sp-genehmigung"><span class="ampel" data-stand="${stand}" title="${esc(AMPEL_TITEL[stand])}" aria-label="${esc(wort || AMPEL_TITEL[stand])}">${lichter}</span><span>${esc(wort)}</span></span>`
+  return `<span class="sp-status">${esc(freigabeText(p.status))}</span>${ueber}<span class="sp-genehmigung"><span class="ampel" data-stand="${stand}" title="${esc(titel)}" aria-label="${esc(wort || titel)}">${lichter}</span><span>${esc(wort)}</span></span>`
 }
 
 function planSichtLeiste(zahl: string): string {
   const knopf = (id: string, text: string, kurz: string) =>
     `<button type="button" class="chip${planSicht === id ? ' an' : ''}" data-sicht="${id}"><span class="chip-lang">${esc(text)}</span><span class="chip-kurz">${esc(kurz)}</span></button>`
-  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Ampel aus, bis der Plan an die Kasse gesendet ist. Gesendet gelb, genehmigt grün, nicht genehmigt rot. Die Übertragung ins Praxisprogramm ist eine eigene Spalte. Abgerechnete Pläne bleiben draußen. Aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}<span class="listen-zahl">${zahl}</span></div>`
+  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Übertragen leuchtet gelb, bis die Kasse entscheidet. Gesendet gelb, genehmigt grün, nicht genehmigt rot. Entwürfe bleiben aus. Abgerechnete Pläne bleiben draußen. Aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}<span class="listen-zahl">${zahl}</span></div>`
 }
 
 async function offenLaden() {

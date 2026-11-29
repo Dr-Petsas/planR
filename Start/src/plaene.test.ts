@@ -202,14 +202,14 @@ describe('Pläne', () => {
     expect(hkpKarten([{ ...basis, versorgungText: 'Brücke 14 auf 16' }])[0].bezeichnung).toBe('Brücke 14 auf 16')
   })
 
-  it('Ampel gilt der Kasse, nicht der Übertragung ins Praxisprogramm', () => {
+  it('Ampel ist gelb, sobald der Plan übertragen ist', () => {
     expect(ampelStand({ status: 'wartet_auf_freigabe' })).toBe('aus')
     expect(ampelStand({ status: 'entwurf', imPvs: 'in DENSoffice als Plan 3' })).toBe('aus')
     expect(ampelStand({ status: 'wartet_auf_freigabe', imPvs: 'dort' })).toBe('aus')
     expect(entwurfStatus('entwurf')).toBe(true)
     expect(entwurfStatus('freigegeben')).toBe(false)
     expect(ampelStand({ status: 'freigegeben' })).toBe('aus')
-    expect(ampelStand({ status: 'freigegeben', imPvs: 'in DENSoffice als Plan 3' })).toBe('aus')
+    expect(ampelStand({ status: 'freigegeben', imPvs: 'in DENSoffice als Plan 3' })).toBe('gelb')
     expect(ampelStand({ status: 'eingereicht' })).toBe('gelb')
     expect(ampelStand({ status: 'genehmigt' })).toBe('gruen')
     expect(ampelStand({ status: 'in Behandlung', imPvs: 'dort' })).toBe('gruen')
