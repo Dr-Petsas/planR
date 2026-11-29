@@ -57,10 +57,11 @@ export function supraEinzelzahnluecke(zaehne: Record<string, ZahnZeilen>, z: str
  * Ausnahmefall Nr. 36 a) ZE-Richtlinie: Die Suprakonstruktion in einer zahnbegrenzten Einzelzahnlücke ist
  * Regelversorgung, wenn keine parodontale Behandlungsbedürftigkeit besteht und die Nachbarzähne kariesfrei
  * und nicht überkronungsbedürftig bzw. überkront sind. Die Praxis setzt den Fall je Zahn (klinisch.supraRegel);
- * am Zahnschema prüfbar sind die Einzelzahnlücke und Nachbarzähne ohne Befund oder mit intakter Krone (k).
+ * am Zahnschema prüfbar sind die Einzelzahnlücke und Nachbarzähne ohne Befund. Ein überkronter Nachbar (k) schließt
+ * den Ausnahmefall aus (Kompendium 9-69: „Richtlinie Nr. 36 a) nicht erfüllt, da Zahn 22 überkront ist“; ebenso DPF 3.2.3).
  */
 export function supraAlsRegelversorgung(zaehne: Record<string, ZahnZeilen>, klinisch: { supraRegel?: string[] } | undefined, z: string): boolean {
-  return !!klinisch?.supraRegel?.includes(z) && supraEinzelzahnluecke(zaehne, z) && nachbarn(z).every((n) => ['', 'k'].includes(befundVon(zaehne[n])))
+  return !!klinisch?.supraRegel?.includes(z) && supraEinzelzahnluecke(zaehne, z) && nachbarn(z).every((n) => befundVon(zaehne[n]) === '')
 }
 
 let zaehler = 0

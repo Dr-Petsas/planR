@@ -91,6 +91,8 @@ export function zahnSetzen(plan: HkpPlan, zahn: string, w: KiZahnWerte): { plan:
   if (w.planung !== undefined) neu.TP = String(w.planung)
   // Ohne Befund hat eine Planung an diesem Zahn keine Grundlage mehr.
   else if (w.befund === '') neu.TP = ''
+  // Wiederholt Zeile TP nur die bisherige Regelversorgung, gilt sie für den neuen Befund nicht weiter.
+  else if (w.befund !== undefined && neu.B !== alt.B && alt.TP && alt.TP === alt.R) neu.TP = ''
   if (w.brueckeAnfang !== undefined) neu.bAnfang = w.brueckeAnfang === true || undefined
   if (w.brueckeEnde !== undefined) neu.bEnde = w.brueckeEnde === true || undefined
   if (!neu.TP) { neu.bAnfang = undefined; neu.bEnde = undefined }

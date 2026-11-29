@@ -4,6 +4,7 @@ import type {
 import { kombinationenPruefen } from './kombinationen'
 import { zusatzleistungen } from './zusatzleistungen'
 import { andersartig } from './therapie'
+import { befundFehler } from './regeln'
 import { ALLE_ZAEHNE, kieferVon } from './zahnschema'
 import { standardBegruendung } from './begruendung'
 import { implantatZaehne, supraAlsRegelversorgung } from './implantat'
@@ -450,8 +451,10 @@ export function rollenMaterial(plan: HkpPlan, positionen: Position[], listen: Li
   }
   const prothesenKiefer = (['OK', 'UK'] as const).filter((k) => positionen.some((p) => p.zahn === k && PROTHESE(p)))
   for (const k of prothesenKiefer) {
+    // Befundklasse 4: Ein fehlender Weisheitszahn trägt in Zeile R ein E, aufgestellt wird er nicht.
+    const total = plan.befunde.some((b) => /^4\.[1-4]$/.test(b.nr) && b.zahnGebiet === k)
     const ersetzt = Object.entries(plan.zaehne)
-      .filter(([z, v]) => kieferVon(z) === k && (v.TP.trim() || v.R || '').toUpperCase() === 'E')
+      .filter(([z, v]) => kieferVon(z) === k && (v.TP.trim() || v.R || '').toUpperCase() === 'E' && !(total && z[1] === '8' && !v.TP.trim()))
       .map(([z]) => z)
     const laborPos = positionen.find((p) => p.zahn === k && (p.ebene === 'BEL' || p.ebene === 'BEB'))
     const labor = laborPos ? laborVon(laborPos, plan) : plan.einstellungen.labor === 'praxis' ? 'eigen' : 'fremd'
@@ -547,6 +550,9 @@ export function berechnen(plan: HkpPlan, listen: Listen): Ergebnis {
   if (richtpreise.length)
     hinweise.push({ stufe: 'info', text: `BEB ${richtpreise.join(', ')}: Richtpreis der Standardposition – Preis in der BEB-Liste (Preislisten) prüfen und eintragen.` })
   for (const b of befunde) if (b.fehler) hinweise.push({ stufe: 'fehler', text: b.fehler })
+  // Befund, aus dem sich keine Regelversorgung sicher bestimmen lässt: als Fehler zeigen, nicht still übergehen
+  for (const f of befundFehler(plan))
+    hinweise.push({ stufe: 'fehler', text: `Keine Regelversorgung gesetzt – ${f} Bitte Zeile B prüfen.` })
   if (!plan.befunde.length) hinweise.push({ stufe: 'fehler', text: 'Ein Antrag ohne Befund-Nr. für Festzuschüsse ist nicht zulässig.' })
   if (zusatz.positionen.length)
     hinweise.push({ stufe: 'info', text: `Zusätzliche GOZ-Leistungen (${zusatz.positionen.length}): nur berechnen, wenn sie tatsächlich erbracht werden. Sie gehen über die Regelversorgung hinaus – die Versorgung wird gleichartig (Teil 2 ausfüllen, Patient aufklären).` })

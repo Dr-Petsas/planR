@@ -342,7 +342,10 @@ describe('Regelengine – Befundklassen 3 bis 7', () => {
   it('7.2: implantatgetragene Brücke, 1.3 für Krone im Verblendbereich', () => {
     const r = regelversorgungErmitteln(planMit({ '24': 'skw', '25': 'sbw', '26': 'skw' }).zaehne)
     expect(zuschlag(r.befunde, '7.2')).toEqual(['24', '25', '26'])
-    expect(zuschlag(r.befunde, '1.3')).toEqual(['24'])
+    // Einheiten einer Implantatbrücke im Verblendbereich: Zuschlag 2.7 statt 1.3 (Kompendium 9-72: 7.2, 1.3 für die
+    // Einzelkronen, 2.7 für die Brücke; laut DPF 3.2.3, Prüffälle S07, X61, X66)
+    expect(zuschlag(r.befunde, '1.3')).toEqual([])
+    expect(r.befunde.filter((b) => b.nr === '2.7').map((b) => [b.zahnGebiet, b.anzahl])).toEqual([['24,25', 2]])
     expect([r.R['24'], r.R['25'], r.R['26']]).toEqual(['SKV', 'SBV', 'SK'])
   })
 
@@ -1293,7 +1296,7 @@ describe('Therapieplanung nach den Berechnungsbeispielen des Kompendiums', () =>
     }
 
     // Verblendbereich: vestibulär verblendete Krone, 20b + 19, Festzuschuss 7.1 + 1.3
-    const front = mit({ 21: 'skw', 22: 'k' }, ['21'])
+    const front = mit({ 21: 'skw' }, ['21'])
     expect(front.plan.zaehne['21'].R).toBe('SKV')
     expect(nrs(front.r.befunde)).toEqual(['1.3', '7.1'])
     expect(leist(front.r, 'BEMA')).toEqual(['19 21', '20b 21', '7b'])
@@ -1329,8 +1332,9 @@ describe('Therapieplanung nach den Berechnungsbeispielen des Kompendiums', () =>
     expect(leist(ohne.r, 'GOZ')).toEqual(expect.arrayContaining(['2200 21']))
     expect(berechnen(ohne.plan, LISTEN).versorgungsart).toBe('andersartig')
 
-    // Markierung ohne Voraussetzungen wirkt nicht: überkronungsbedürftiger Nachbar, keine Einzelzahnlücke, Brückenglied
-    const faelle: [Record<string, string>, string][] = [[{ 21: 'skw', 22: 'kw' }, '21'], [{ 24: 'skw', 25: 'skw' }, '24'], [{ 24: 'skw', 25: 'sbw', 26: 'skw' }, '25']]
+    // Markierung ohne Voraussetzungen wirkt nicht: überkronter Nachbar (Kompendium 9-69: „Richtlinie Nr. 36 a) nicht erfüllt,
+    // da Zahn 22 überkront ist“; laut DPF 3.2.3, Prüffälle X60, Y02), überkronungsbedürftiger Nachbar, keine Einzelzahnlücke, Brückenglied
+    const faelle: [Record<string, string>, string][] = [[{ 21: 'skw', 22: 'k' }, '21'], [{ 21: 'skw', 22: 'kw' }, '21'], [{ 24: 'skw', 25: 'skw' }, '24'], [{ 24: 'skw', 25: 'sbw', 26: 'skw' }, '25']]
     for (const [befund, zahn] of faelle) {
       const x = mit(befund, [zahn])
       expect(leist(x.r, 'BEMA').filter((l) => l.startsWith('20') || l.startsWith('19'))).toEqual(befund['22'] === 'kw' ? ['19 22', '20b 22'] : [])

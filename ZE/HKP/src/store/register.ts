@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { HkpPlan } from '../types'
 import type { Ergebnis, Listen } from '../engine/berechnung'
+import { planMitRegelInTp } from '../engine/regelInTp'
 import { MANDANT_ID, STANDARD_ID, mk } from '../mandant'
 
 /** HKP-Register in MAS über den Vite-Proxy /mas (gleicher Ursprung) – nur noch mit MAS-Schlüssel bzw. am Praxis-PC. */
@@ -208,7 +209,7 @@ export const freigebenPerLink = (z: LinkZugang, version: number, plan?: HkpPlan)
   fetch(linkPfad(z), {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...linkKopf(z) },
-    body: JSON.stringify({ version, status: 'freigegeben', ...(plan ? { plan } : {}) }),
+    body: JSON.stringify({ version, status: 'freigegeben', ...(plan ? { plan: planMitRegelInTp(plan) } : {}) }),
   }).then((r) => linkAntwort<{ hkp: RegisterKopf }>(r)).then((d) => d.hkp)
 
 /** Plan aus dem Planer (über die PlanR-Übersicht geöffnet) speichern; MAS rechnet die Summen selbst */
@@ -216,7 +217,7 @@ export const speichernPerLink = (z: LinkZugang, version: number, plan: HkpPlan) 
   fetch(linkPfad(z, '/plan'), {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...linkKopf(z) },
-    body: JSON.stringify({ version, plan }),
+    body: JSON.stringify({ version, plan: planMitRegelInTp(plan) }),
   }).then((r) => linkAntwort<{ hkp: RegisterKopf }>(r)).then((d) => d.hkp)
 
 export function summenVon(e: Ergebnis) {
@@ -238,10 +239,10 @@ export function beschreibung(plan: HkpPlan): { kiefer: string; versorgungText: s
 }
 
 export const registerAnlegen = (plan: HkpPlan, ergebnis: Ergebnis, status: HkpStatus = 'wartet_auf_freigabe') =>
-  anfrage<{ hkp: RegisterKopf }>('/hkp', { method: 'POST', body: JSON.stringify({ plan, summen: summenVon(ergebnis), status, ...beschreibung(plan) }) }).then((d) => d.hkp)
+  anfrage<{ hkp: RegisterKopf }>('/hkp', { method: 'POST', body: JSON.stringify({ plan: planMitRegelInTp(plan), summen: summenVon(ergebnis), status, ...beschreibung(plan) }) }).then((d) => d.hkp)
 
 export const registerSpeichern = (id: string, version: number, plan: HkpPlan, ergebnis: Ergebnis) =>
-  anfrage<{ hkp: RegisterKopf }>(`/hkp/${id}`, { method: 'PUT', body: JSON.stringify({ version, plan, summen: summenVon(ergebnis), ...beschreibung(plan) }) }).then((d) => d.hkp)
+  anfrage<{ hkp: RegisterKopf }>(`/hkp/${id}`, { method: 'PUT', body: JSON.stringify({ version, plan: planMitRegelInTp(plan), summen: summenVon(ergebnis), ...beschreibung(plan) }) }).then((d) => d.hkp)
 
 export const registerStatusSetzen = (id: string, version: number, status: HkpStatus) =>
   anfrage<{ hkp: RegisterKopf }>(`/hkp/${id}`, { method: 'PUT', body: JSON.stringify({ version, status }) }).then((d) => d.hkp)

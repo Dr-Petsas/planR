@@ -13,6 +13,11 @@ export interface RegelErgebnis {
   befunde: FestzuschussBefund[]
   positionen: Position[]
   hinweise: string[]
+  /**
+   * Gesetzt, wenn sich aus Zeile B keine Regelversorgung sicher bestimmen lässt (Befund in sich nicht schlüssig).
+   * Dann sind R, befunde und positionen leer; die Gründe stehen hier und in den Hinweisen.
+   */
+  fehler?: string[]
 }
 
 let zaehler = 0
@@ -35,18 +40,27 @@ function befund(nr: string, zahnGebiet: string, anzahl = 1): FestzuschussBefund 
 }
 
 const kuerzel = (z: ZahnZeilen | undefined) => (z?.B ?? '').trim().toLowerCase()
-/** i: Implantat ohne Suprakonstruktion. ix: schon als nicht erhaltungswürdig markiert. */
-const implantatNackt = (k: string) => k === 'i' || k === 'ix'
 
-/** Analysiert einen Kiefer: vorhandene Zähne, Lücken, Freiend */
+/**
+ * Zähne, die zu ersetzen sind: fehlend, nicht erhaltungswürdig oder mit unbrauchbarem Ersatz. Für i und ix
+ * (Implantat ohne Krone, zu entfernendes Implantat) gilt der Befund vor der Implantation, also die Lücke
+ * (laut DPF 3.2.3: fi und ix rechnen wie f).
+ */
+const ZU_ERSETZEN = new Set([...VERSORGUNG_NOETIG, 'i', 'ix'])
+/** Vorhandener Ersatz, der bleibt: weder Lücke noch eigener Zahn. Er zählt nicht zu den fehlenden Zähnen (laut DPF 3.2.3). */
+const ERSATZ_BLEIBT = new Set([...FEHLEND].filter((k) => !ZU_ERSETZEN.has(k) && k !== 'r' && k !== 'rw'))
+const istSchneidezahn = (z: string) => z[1] === '1' || z[1] === '2'
+
+/** Analysiert einen Kiefer: eigene Zähne, zu ersetzende Zähne, zahnbegrenzte Lücken, Freiend */
 function kieferAnalyse(reihe: string[], zaehne: Record<string, ZahnZeilen>) {
   const sitz = reihe.filter((z) => kuerzel(zaehne[z]) !== ')(')
-  const fehlt = (z: string) => FEHLEND.has(kuerzel(zaehne[z]))
-  // i = Implantat, kein natürlicher Restzahn. Zahnlos mit Implantaten bleibt Befund 4.2/4.4.
-  const vorhanden = sitz.filter((z) => !fehlt(z) && !implantatNackt(kuerzel(zaehne[z])))
+  const fehlt = (z: string) => ZU_ERSETZEN.has(kuerzel(zaehne[z]))
+  const ersatz = (z: string) => ERSATZ_BLEIBT.has(kuerzel(zaehne[z]))
+  // Wurzelstiftkappen (r, rw) sitzen auf einer eigenen Wurzel und zählen zum Restzahnbestand (laut DPF 3.2.3: Befund 4.1/4.3).
+  const vorhanden = sitz.filter((z) => !fehlt(z) && !ersatz(z))
   const fehlendOhne8 = sitz.filter((z) => fehlt(z) && !istWeisheitszahn(z))
 
-  // Zahnbegrenzte Lücken zwischen vorhandenen Zähnen
+  // Zahnbegrenzte Lücken
   const luecken: Luecke[] = []
   let start = -1
   for (let i = 0; i < sitz.length; i++) {
@@ -58,8 +72,9 @@ function kieferAnalyse(reihe: string[], zaehne: Record<string, ZahnZeilen>) {
     }
   }
 
-  // Freiend: distale Zähne fehlen (Zahn 8 vorhanden gilt als Pfeiler)
-  const freiendSeiten: { zaehne: string[]; bedarf: boolean }[] = []
+  // Freiend: distale Zähne fehlen (Zahn 8 vorhanden gilt als Pfeiler). Fehlt nur der 7er (mit dem 8er), ist das für sich
+  // kein Versorgungsbedarf – auch nicht bei x oder ew (laut DPF 3.2.3); er zählt aber zu den fehlenden Zähnen des Kiefers.
+  const freiend: { zaehne: string[]; nur7: boolean }[] = []
   for (const seite of [sitz, [...sitz].reverse()]) {
     const distal: string[] = []
     for (const z of seite) {
@@ -67,11 +82,20 @@ function kieferAnalyse(reihe: string[], zaehne: Record<string, ZahnZeilen>) {
       distal.push(z)
     }
     const ohne8 = distal.filter((z) => !istWeisheitszahn(z))
-    // ein einzelner fehlender 7er ohne Versorgungsbedarf löst keine Freiendsituation aus
-    const bedarf = ohne8.some((z) => VERSORGUNG_NOETIG.has(kuerzel(zaehne[z])))
-    if (ohne8.length >= 2 || (ohne8.length === 1 && bedarf && kuerzel(zaehne[ohne8[0]]) !== 'f')) freiendSeiten.push({ zaehne: ohne8, bedarf })
+    if (ohne8.length) freiend.push({ zaehne: distal, nur7: ohne8.length === 1 })
   }
-  return { sitz, vorhanden, fehlendOhne8, luecken, freiendSeiten, fehlt }
+  return { sitz, vorhanden, fehlendOhne8, luecken, freiend, fehlt, ersatz }
+}
+
+/** Ketten unmittelbar benachbarter Lücken: die nächste Lücke beginnt am Pfeiler, an dem die vorige endet. */
+function lueckenKetten(luecken: Luecke[]): Luecke[][] {
+  const ketten: Luecke[][] = []
+  for (const l of luecken) {
+    const letzte = ketten[ketten.length - 1]
+    if (letzte && letzte[letzte.length - 1].nach === l.vor) letzte.push(l)
+    else ketten.push([l])
+  }
+  return ketten
 }
 
 /**
@@ -110,6 +134,23 @@ export interface RegelOptionen {
 /** Alle planbezogenen Eingaben der Regelengine außer dem Zahnschema */
 export const regelOptionen = (plan: Pick<HkpPlan, 'weitere' | 'klinisch' | 'reparaturen'>): RegelOptionen =>
   ({ ...plan.weitere, klinisch: plan.klinisch, reparaturen: plan.reparaturen })
+
+const fehlerMerker = new Map<string, string[]>()
+/**
+ * Gründe, aus denen sich für diesen Befund keine Regelversorgung sicher bestimmen lässt (leer = bestimmbar).
+ * Gemerkt je Befund, weil die Rechnung bei jedem Reglerschritt neu läuft.
+ */
+export function befundFehler(plan: Pick<HkpPlan, 'zaehne' | 'weitere' | 'klinisch' | 'reparaturen'>): string[] {
+  const optionen = regelOptionen(plan)
+  const schluessel = JSON.stringify([Object.entries(plan.zaehne).map(([z, v]) => [z, v.B]), optionen])
+  let f = fehlerMerker.get(schluessel)
+  if (!f) {
+    f = regelversorgungErmitteln(plan.zaehne, optionen).fehler ?? []
+    if (fehlerMerker.size > 200) fehlerMerker.clear()
+    fehlerMerker.set(schluessel, f)
+  }
+  return f
+}
 
 const KRONE_R = /^(K|KV|KH|KVH|PK|T|TV|T2|T2V|R)$/
 
@@ -203,6 +244,8 @@ export function regelversorgungErmitteln(zaehne: Record<string, ZahnZeilen>, opt
   /** erneuerte Implantatkronen, die Regelversorgung sind (Ausnahmefall Nr. 36 a ZE-Richtlinie) */
   const supraRegel = new Set<string>()
   const prothesenKiefer: string[] = []
+  /** Kiefer, in denen neuer Zahnersatz (Brücke oder Modellgussprothese) geplant wird */
+  const ersatzKiefer: string[] = []
 
   const teleskopAnker = (z: string, nr: '3.2' | '4.6') => {
     teleskope.add(z)
@@ -213,18 +256,40 @@ export function regelversorgungErmitteln(zaehne: Record<string, ZahnZeilen>, opt
     if (imVerblendbereich(z)) positionen.push(pos('BEL', '1620', z))
   }
 
+  /** Brücke über eine zahnbegrenzte Lücke. Anker mit Teilkronenbefund (pw, pkw) bleiben Teilkrone (laut DPF 3.2.3: PK, BEMA 91c). */
+  const brueckeSetzen = (l: Luecke) => {
+    for (const z of [l.vor, l.nach]) {
+      anker.add(z)
+      R[z] = TEILKRONE_NOETIG.has(kuerzel(zaehne[z])) ? 'PK' : imVerblendbereich(z) ? 'KV' : 'K'
+    }
+    for (const z of l.zaehne) {
+      glieder.add(z)
+      R[z] = imVerblendbereich(z) ? 'BV' : 'B'
+    }
+    positionen.push(pos('BEMA', '92', `${l.vor}-${l.nach}`))
+  }
+
+  /**
+   * Befunde, aus denen sich keine Regelversorgung sicher bestimmen lässt. Dann setzt die Engine nichts –
+   * keine Zeile R, keinen Festzuschuss – und sagt es im Klartext (die DPF 3.2.3 der KZBV meldet dieselben Lagen als Fehler).
+   */
+  const fehler: string[] = []
+
   const dran = (k: 'OK' | 'UK') => !optionen.nurKiefer?.length || optionen.nurKiefer.includes(k)
   for (const [kiefer, reihe] of [['OK', OBERKIEFER], ['UK', UNTERKIEFER]] as const) {
     if (!dran(kiefer)) continue
     const a = kieferAnalyse(reihe, zaehne)
     const kieferName = kiefer === 'OK' ? 'Oberkiefer' : 'Unterkiefer'
-    const versorgungsLuecken = a.luecken.filter((l) => l.zaehne.some((z) => VERSORGUNG_NOETIG.has(kuerzel(zaehne[z]))))
-    const neuVersorgung = versorgungsLuecken.length > 0 || a.freiendSeiten.some((f) => f.bedarf)
-    for (const z of a.sitz) if (kuerzel(zaehne[z]) === 'x' && lueckeErsetzen(z, optionen)) hinweise.push(`Zahn ${z} ist nicht erhaltungswürdig (x) und wird als fehlend geplant.`)
+    const b = (z: string | undefined) => (z ? kuerzel(zaehne[z]) : '')
+    const befundFehler = (text: string) => fehler.push(`${kieferName}: ${text}`)
+    const echtesFreiend = a.freiend.some((f) => !f.nur7)
+    const neuVersorgung = a.luecken.length > 0 || echtesFreiend
+    for (const z of a.sitz) if (b(z) === 'x' && lueckeErsetzen(z, optionen)) hinweise.push(`Zahn ${z} ist nicht erhaltungswürdig (x) und wird als fehlend geplant.`)
 
     // ---- Befundklasse 5: Interimsversorgung ----
     if (kiefer === 'OK' ? optionen.interimOK : optionen.interimUK) {
-      const luecken = a.fehlendOhne8.filter((z) => !istImplantat(kuerzel(zaehne[z])) && lueckeErsetzen(z, optionen))
+      // gezählt werden die zu ersetzenden Zähne – vorhandener, intakter Ersatz (b, e, sb …) nicht (FZ-RL B 5.1–5.3)
+      const luecken = a.fehlendOhne8.filter((z) => lueckeErsetzen(z, optionen))
       const n = luecken.length
       if (a.vorhanden.length === 0) befunde.push(befund('5.4', kiefer))
       else if (n > 0) befunde.push(befund(n <= 4 ? '5.1' : n <= 8 ? '5.2' : '5.3', kiefer))
@@ -237,7 +302,7 @@ export function regelversorgungErmitteln(zaehne: Record<string, ZahnZeilen>, opt
     }
 
     // ---- Befund 6.10: erneuerungsbedürftiges Sekundärteleskop (t2w), Einarbeitung in die vorhandene Prothese ----
-    const t2w = a.sitz.filter((z) => kuerzel(zaehne[z]) === 't2w')
+    const t2w = a.sitz.filter((z) => b(z) === 't2w')
     if (t2w.length && neuVersorgung) {
       hinweise.push(`${kieferName}: t2w bei Neuversorgung des Kiefers – das Teleskop wird mit der neuen Prothese geplant; 6.10 nur bei Erhalt der Prothese.`)
     } else if (t2w.length) {
@@ -255,98 +320,225 @@ export function regelversorgungErmitteln(zaehne: Record<string, ZahnZeilen>, opt
       hinweise.push(`${kieferName}: Sekundärteleskop ${t2w.join(', ')} erneuern (6.10) mit Einarbeitung in die Prothese (6.3, Modellgussbasis). Bei schleimhautgetragener Deckprothese stattdessen 6.2.`)
     }
 
-    // Nur Implantate ohne Aufbau, kein eigener Zahn: der Kiefer ist für die Totalprothese zahnlos.
-    const zahnlosTrotzImplantat = a.vorhanden.length === 0 && a.sitz.some((z) => implantatNackt(kuerzel(zaehne[z])))
-    if (!neuVersorgung && !zahnlosTrotzImplantat) continue
+    // Ein erneuerungsbedürftiges Brückenglied (bw) setzt erneuerungsbedürftige Anker (kw, pkw) oder eine anschließende Lücke voraus.
+    // Bleibt ein Anker laut Befund bestehen oder fehlt er, ist der Befund in sich nicht schlüssig (laut DPF 3.2.3: Fehlermeldung).
+    for (let i = 0; i < a.sitz.length; i++) {
+      if (b(a.sitz[i]) !== 'bw' || b(a.sitz[i - 1]) === 'bw') continue
+      let j = i
+      while (b(a.sitz[j + 1]) === 'bw') j++
+      const passt = (n: string | undefined) => !!n && (a.fehlt(n) || b(n) === 'kw' || b(n) === 'pkw')
+      if (!passt(a.sitz[i - 1]) || !passt(a.sitz[j + 1]))
+        befundFehler(`Brückenglied ${a.sitz.slice(i, j + 1).join(', ')} ist erneuerungsbedürftig (bw), die Brückenanker daneben sind es laut Befund nicht. Bitte die Anker als kw eintragen, wenn die Brücke erneuert wird.`)
+    }
+
+    // ur, tw und rw gehören zu einem Zahnersatz, den der Zahn verankert. Ohne neuen Zahnersatz im Kiefer meldet die DPF 3.2.3 einen
+    // Fehler; neben einer Brücke werden ur und tw überkront oder Brückenanker, die Wurzelstiftkappe bleibt ohne Bezug.
+    const ohneErsatz = (kuerzelListe: string[], wo: string) => {
+      for (const z of a.sitz.filter((z) => kuerzelListe.includes(b(z))))
+        befundFehler(`Zahn ${z}: Befund ${b(z)} (${b(z) === 'ur' ? 'unzureichende Retention' : b(z) === 'tw' ? 'erneuerungsbedürftiges Teleskop' : 'erneuerungsbedürftige Wurzelstiftkappe'}) gehört zu einem herausnehmbaren Zahnersatz, den dieser Zahn verankert – ${wo}. Für eine einzelne Krone bitte ww oder kw eintragen.`)
+    }
+    if (!neuVersorgung) {
+      ohneErsatz(['ur', 'tw', 'rw'], 'in diesem Kiefer ist laut Befund kein Zahnersatz zu planen')
+      continue
+    }
 
     // ---- Befundklasse 4: Restzahnbestand bis 3 Zähne oder zahnlos ----
     if (a.vorhanden.length <= 3) {
+      const bleibt = a.sitz.filter(a.ersatz)
+      if (bleibt.length && a.vorhanden.length) {
+        befundFehler(`Vorhandener Zahnersatz (${bleibt.join(', ')}) bleibt laut Befund bestehen, daneben wäre bei einem Restzahnbestand bis 3 Zähne eine neue Prothese zu planen. Soll der vorhandene Ersatz erneuert werden, bitte als erneuerungsbedürftig eintragen (ew, bw …); eine Erweiterung ist eine Wiederherstellung (Befundklasse 6).`)
+        continue
+      }
+      const kronen = a.vorhanden.filter((z) => b(z) === 'k')
+      if (kronen.length) {
+        befundFehler(`Zahn ${kronen.join(', ')} trägt eine intakte Krone (k), müsste für die Regelversorgung aber eine Teleskopkrone erhalten. Bitte kw eintragen, wenn die Krone ersetzt wird.`)
+        continue
+      }
       const nr = a.vorhanden.length === 0 ? (kiefer === 'OK' ? '4.2' : '4.4') : kiefer === 'OK' ? '4.1' : '4.3'
       befunde.push(befund(nr, kiefer))
-      // i/ix: gesetztes Implantat ohne Aufbau, für die Prothese eine Lücke wie ein fehlender Zahn
-      const luecke = (z: string) => a.fehlt(z) || implantatNackt(kuerzel(zaehne[z]))
-      for (const z of a.sitz) if (luecke(z) && !istWeisheitszahn(z) && kuerzel(zaehne[z]) !== 'rw' && !istImplantat(kuerzel(zaehne[z]))) R[z] = 'E'
+      // Zahnloser Kiefer: Mit dem letzten Zahn geht auch der vorhandene Zahnersatz in der Totalprothese auf.
+      if (bleibt.length)
+        hinweise.push(`${kieferName}: Der Kiefer ist zahnlos – der vorhandene Zahnersatz (${bleibt.join(', ')}) wird durch die Totalprothese ersetzt. Bleibt er bestehen und wird nur erweitert, ist das eine Wiederherstellung (Befundklasse 6).`)
+      const weg = (z: string) => a.fehlt(z) || (a.ersatz(z) && !istImplantat(b(z)))
+      // ein fehlender Weisheitszahn trägt in Zeile R ein E, wenn auch der 7er davor fehlt (laut DPF 3.2.3); aufgestellt werden 14 Zähne
+      for (const z of a.sitz) if (weg(z) && (!istWeisheitszahn(z) || weg(`${z[0]}7`))) R[z] = 'E'
       prothesenKiefer.push(kiefer)
       positionen.push(pos('BEMA', kiefer === 'OK' ? '97a' : '97b', kiefer))
       positionen.push(pos('BEMA', kiefer === 'OK' ? '98b' : '98c', kiefer))
-      const n = a.sitz.filter((z) => luecke(z) && !istWeisheitszahn(z)).length
+      const n = a.sitz.filter((z) => weg(z) && !istWeisheitszahn(z)).length
       positionen.push(
         pos('BEL', '0010', kiefer, 2), pos('BEL', '0211', kiefer), pos('BEL', '0213', kiefer), pos('BEL', '0220', kiefer),
         pos('BEL', '0120', kiefer), pos('BEL', '3010', kiefer), pos('BEL', '3020', kiefer, n),
         pos('BEL', '3610', kiefer), pos('BEL', '3620', kiefer, n),
       )
-      // Kombinationsversorgung: Teleskopkronen (4.6/4.7) bzw. Wurzelstiftkappen (4.8) an den Restzähnen
+      // Kombinationsversorgung: Teleskopkronen (4.6/4.7) bzw. Wurzelstiftkappen (4.8) an den Restzähnen.
+      // Intakte Teleskope (t) und intakte Wurzelstiftkappen (r) bleiben, wie sie sind.
       for (const z of a.vorhanden) {
-        const k = kuerzel(zaehne[z])
-        if (k === 't' || istImplantat(k)) continue
-        teleskopAnker(z, '4.6')
-      }
-      for (const z of a.sitz.filter((z) => kuerzel(zaehne[z]) === 'rw')) {
-        befunde.push(befund('4.8', z))
-        R[z] = 'R'
-        positionen.push(pos('BEMA', '90', z), pos('BEL', '1013', z), pos('BEL', '1343', z))
+        const k = b(z)
+        if (k === 't' || k === 'r' || istImplantat(k)) continue
+        if (k === 'rw') {
+          befunde.push(befund('4.8', z))
+          R[z] = 'R'
+          positionen.push(pos('BEMA', '90', z), pos('BEL', '1013', z), pos('BEL', '1343', z))
+        } else teleskopAnker(z, '4.6')
       }
       if (a.vorhanden.length > 0)
         hinweise.push(`${kieferName}: Restzahnbestand bis 3 Zähne – Kombinationsversorgung mit Teleskopkronen (4.6/4.7) angesetzt. Notwendigkeit der dentalen Verankerung bitte prüfen.`)
       continue
     }
 
+    // Anker einer bestehenden Brücke: Zähne neben einem intakten Brückenglied
+    const altAnker = new Set<string>()
+    a.sitz.forEach((z, i) => {
+      if (b(z) !== 'b' && b(z) !== 'ab') return
+      for (const n of [a.sitz[i - 1], a.sitz[i + 1]]) if (n && a.vorhanden.includes(n)) altAnker.add(n)
+    })
+    /** Warum ein Zahn keine neue Brücke tragen kann – leer, wenn er es kann */
+    const ankerHindernis = (z: string): string => {
+      if (a.ersatz(z)) return `die Lücke grenzt bei ${z} an vorhandenen Zahnersatz (${b(z)}), der laut Befund bestehen bleibt`
+      if (altAnker.has(z)) return `Zahn ${z} ist Anker einer intakten Brücke, an die laut Befund eine neue Lücke anschließt`
+      if (istImplantat(b(z)) && b(z) !== 'skw') return `die Lücke grenzt bei ${z} an eine intakte Suprakonstruktion (${b(z)})`
+      return ''
+    }
+
     // ---- Befundklasse 2: zahnbegrenzte Lücken (Lückensituation I) ----
+    // Bis zu vier fehlende Zähne je Kiefer, je Lücke höchstens drei (vier Frontzähne: 2.4). Ein einzelner fehlender 7er zählt mit,
+    // wird aber nicht ersetzt. Unmittelbar benachbarte Lücken (gemeinsamer Pfeiler) sind nur dann Brückenbefund, wenn es zwei sind
+    // und eine davon eine Einzelzahnlücke ist (Befund 2.5); sonst Befund 3.1 (Kompendium 9-50, 9-51; laut DPF 3.2.3).
+    const ketten = lueckenKetten(a.luecken)
     const passtKlasse2 =
-      a.freiendSeiten.length === 0 &&
+      !echtesFreiend &&
       a.fehlendOhne8.length <= 4 &&
-      versorgungsLuecken.every((l) => l.zaehne.length <= 3 || (l.zaehne.length === 4 && l.zaehne.every(istFrontzahn)))
+      a.luecken.every((l) => l.zaehne.length <= 3 || (l.zaehne.length === 4 && l.zaehne.every(istFrontzahn))) &&
+      ketten.every((k) => k.length === 1 || (k.length === 2 && k.some((l) => l.zaehne.length === 1)))
 
     if (passtKlasse2) {
+      ohneErsatz(['rw'], 'die Lücken dieses Kiefers werden mit Brücken versorgt')
+      const hindernis = a.luecken.flatMap((l) => [l.vor, l.nach]).map(ankerHindernis).filter(Boolean)
+      if (hindernis.length) {
+        befundFehler(`Für die Brücke fehlt ein Anker: ${[...new Set(hindernis)].join('; ')}.`)
+        continue
+      }
+      if (a.sitz.some((z) => b(z) === 'rw')) continue
       festsitzend = true
-      let vorherige: Luecke | undefined
-      for (const l of versorgungsLuecken) {
-        // Lücke außerhalb des Auftrags: bleibt Befund, ohne Regelversorgung und ohne Festzuschuss
-        if (!l.zaehne.some((z) => lueckeErsetzen(z, optionen))) continue
-        const n = l.zaehne.length
-        let nr = n === 1 ? '2.1' : n === 2 ? '2.2' : n === 3 ? '2.3' : '2.4'
-        if (n === 1 && vorherige && vorherige.nach === l.vor) nr = '2.5'
-        befunde.push(befund(nr, `${l.vor}-${l.nach}`))
-        for (const z of [l.vor, l.nach]) {
-          anker.add(z)
-          R[z] = imVerblendbereich(z) ? 'KV' : 'K'
+      ersatzKiefer.push(kiefer)
+      for (const kette of ketten) {
+        // Befund 2.5 gilt der Einzelzahnlücke des Paars, gleich an welcher Stelle sie steht
+        const zusatz = kette.length === 2 ? (kette[1].zaehne.length === 1 ? kette[1] : kette[0]) : undefined
+        for (const l of kette) {
+          // Lücke außerhalb des Auftrags: bleibt Befund, ohne Regelversorgung und ohne Festzuschuss
+          if (!l.zaehne.some((z) => lueckeErsetzen(z, optionen))) continue
+          const n = l.zaehne.length
+          const nr = l === zusatz ? '2.5' : n === 1 ? '2.1' : n === 2 ? '2.2' : n === 3 ? '2.3' : '2.4'
+          befunde.push(befund(nr, `${l.vor}-${l.nach}`))
+          brueckeSetzen(l)
         }
-        for (const z of l.zaehne) {
-          glieder.add(z)
-          R[z] = imVerblendbereich(z) ? 'BV' : 'B'
-        }
-        positionen.push(pos('BEMA', '92', `${l.vor}-${l.nach}`))
-        vorherige = l
       }
       continue
     }
 
     // ---- Befundklasse 3: übrige Lücken / Freiend -> Modellgussprothese ----
-    befunde.push(befund('3.1', kiefer))
-    prothesenKiefer.push(kiefer)
-    // fehlender 8er am Ende einer Freiendlücke zählt mit (E für BEMA 96, ohne Einfluss auf den Festzuschuss)
-    const zuErsetzen = a.sitz.filter((z) => a.fehlt(z) && !istImplantat(kuerzel(zaehne[z])) &&
-      lueckeErsetzen(z, optionen) &&
-      (!istWeisheitszahn(z) || (a.sitz.includes(`${z[0]}7`) && a.fehlt(`${z[0]}7`))))
-    for (const z of zuErsetzen) R[z] = 'E'
-    // Halteelemente an den lückenbegrenzenden Zähnen
-    const halte = new Set<string>()
-    for (let i = 0; i < a.sitz.length; i++) {
-      const z = a.sitz[i]
-      if (a.fehlt(z)) continue
-      if ((i > 0 && a.fehlt(a.sitz[i - 1])) || (i < a.sitz.length - 1 && a.fehlt(a.sitz[i + 1]))) halte.add(z)
+    const prothesen = a.sitz.filter((z) => ['e', 'se', 'so', 'st'].includes(b(z)))
+    if (prothesen.length) {
+      befundFehler(`Vorhandener herausnehmbarer Zahnersatz (${prothesen.join(', ')}) bleibt laut Befund bestehen, daneben wäre eine neue Prothese zu planen. Wird die vorhandene Prothese erneuert, bitte ew eintragen; wird sie erweitert, ist das eine Wiederherstellung (Befundklasse 6).`)
+      continue
     }
+    const kappen = a.sitz.filter((z) => b(z) === 'rw' || b(z) === 'r')
+    if (kappen.length) {
+      befundFehler(`Wurzelstiftkappe an Zahn ${kappen.join(', ')}: Sie verankert eine Deckprothese (Restzahnbestand bis 3 Zähne). Bei diesem Restzahnbestand ist eine Modellgussprothese Regelversorgung, zu der die Wurzelstiftkappe nicht gehört.`)
+      continue
+    }
+
     // ---- Befund 3.2: beidseitig bis 3er/4er verkürzte oder unterbrochene Zahnreihe -> Teleskopkronen ----
     const seite = (q: string[]) => a.sitz.filter((z) => q.includes(z[0])).sort((x, y) => Number(x[1]) - Number(y[1]))
     const pfeiler32 = [endpfeiler32(seite(['1', '4']), a.fehlt), endpfeiler32(seite(['2', '3']), a.fehlt)]
-    if (pfeiler32[0] && pfeiler32[1]) {
-      for (const z of pfeiler32 as string[]) {
-        halte.delete(z)
-        teleskopAnker(z, '3.2')
+    const telePfeiler = new Set<string>(pfeiler32[0] && pfeiler32[1] ? (pfeiler32 as string[]) : [])
+    const ungeeignet = [...telePfeiler].filter((z) => b(z) === 'k' || istImplantat(b(z)) || altAnker.has(z))
+    if (ungeeignet.length) {
+      befundFehler(`Zahn ${ungeeignet.join(', ')} müsste als Endpfeiler der beidseitig verkürzten Zahnreihe eine Teleskopkrone erhalten (Befund 3.2), trägt laut Befund aber eine intakte Krone, eine Brücke oder ist ein Implantat. Bitte kw eintragen, wenn die Krone ersetzt wird.`)
+      continue
+    }
+
+    befunde.push(befund('3.1', kiefer))
+    prothesenKiefer.push(kiefer)
+    ersatzKiefer.push(kiefer)
+
+    // Oberkiefer mit beidseitiger Freiendsituation: eine Lücke aus ein oder zwei nebeneinander fehlenden Schneidezähnen wird mit
+    // einer Brücke versorgt, zusätzlich zu Befund 3.1 (FZ-RL B 2.1/2.2, Kompendium 9-57; laut DPF 3.2.3 nur bei genau einer solchen
+    // Lücke und nicht, wenn ein Anker Teleskoppfeiler ist).
+    if (kiefer === 'OK' && a.freiend.length === 2) {
+      const front = a.luecken.filter((l) => l.zaehne.some(istSchneidezahn))
+      const l = front[0]
+      if (front.length === 1 && l.zaehne.length <= 2 && l.zaehne.every(istSchneidezahn) && l.zaehne.every((z) => lueckeErsetzen(z, optionen)) &&
+        ![l.vor, l.nach].some((z) => telePfeiler.has(z) || ankerHindernis(z))) {
+        befunde.push(befund(l.zaehne.length === 1 ? '2.1' : '2.2', `${l.vor}-${l.nach}`))
+        brueckeSetzen(l)
+        festsitzend = true
       }
+    }
+
+    // fehlender 8er am Ende einer Freiendlücke zählt mit (E für BEMA 96, ohne Einfluss auf den Festzuschuss)
+    const zuErsetzen = a.sitz.filter((z) => a.fehlt(z) && !glieder.has(z) && lueckeErsetzen(z, optionen) &&
+      (!istWeisheitszahn(z) || (a.sitz.includes(`${z[0]}7`) && a.fehlt(`${z[0]}7`))))
+    for (const z of zuErsetzen) R[z] = 'E'
+    const ersetzt = new Set(zuErsetzen)
+
+    // ---- Halteelemente (laut DPF 3.2.3) ----
+    const rechts = (z: string) => z[0] === '1' || z[0] === '4'
+    const distal = (z: string): string | undefined => a.sitz[a.sitz.indexOf(z) + (rechts(z) ? -1 : 1)]
+    const mesial = (z: string): string | undefined => a.sitz[a.sitz.indexOf(z) + (rechts(z) ? 1 : -1)]
+    const klammerfaehig = (z: string | undefined): z is string =>
+      !!z && a.vorhanden.includes(z) && !istImplantat(b(z)) && !TEILKRONE_NOETIG.has(b(z)) && b(z) !== 't' &&
+      !telePfeiler.has(z)
+    const halte = new Set<string>()
+    /** Klammer, die ein Nachbar übernimmt, weil der Zahn am Sattel eine Teilkrone bekommt */
+    const vertreter = new Set<string>()
+    const klammer = (z: string) => {
+      if (klammerfaehig(z)) { halte.add(z); return }
+      const m = mesial(z)
+      if (TEILKRONE_NOETIG.has(b(z)) && klammerfaehig(m) && rechts(m) === rechts(z) && !istSchneidezahn(m)) { halte.add(m); vertreter.add(m) }
+    }
+    for (const z of a.vorhanden) {
+      const d = distal(z)
+      const m = mesial(z)
+      const sattelDistal = !!d && ersetzt.has(d)
+      const sattelMesial = !!m && ersetzt.has(m)
+      // ur: Zahn mit unzureichender Retention wird als Klammerzahn überkront, auch wenn er nicht am Sattel steht
+      if (b(z) === 'ur') klammer(z)
+      else if (Number(z[1]) >= 4) {
+        // Seitenzahn neben einem ersetzten Zahn
+        if (sattelDistal || sattelMesial) klammer(z)
+      } else if (z[1] === '3') {
+        // Eckzahn: Klammer nur, wenn der Sattel distal anschließt; schließt er mesial an, trägt der Prämolar dahinter die Klammer
+        if (sattelDistal) klammer(z)
+        else if (sattelMesial && d && Number(d[1]) >= 4) klammer(d)
+      } else if (sattelDistal && a.sitz.filter((y) => rechts(y) === rechts(z) && Number(y[1]) > Number(z[1])).every(a.fehlt)) {
+        // Schneidezahn: Klammer nur als letzter Zahn vor einem Freiendsattel
+        klammer(z)
+      }
+    }
+    // Trägt eine Kieferhälfte keine Klammer (und kein Teleskop), bekommt sie die der anderen Hälfte gespiegelt: Seitenzahn auf
+    // denselben Zahn, Eckzahn auf den ersten Prämolaren, Schneidezahn und vertretende Klammer auf den letzten Seitenzahn.
+    // Kann der Zielzahn keine Klammer tragen, trägt sie der 7er, sonst der nächste Seitenzahn.
+    const vorher = [...halte]
+    for (const r of [true, false]) {
+      const dort = vorher.filter((z) => rechts(z) !== r)
+      if (vorher.some((z) => rechts(z) === r) || !dort.length || [...telePfeiler].some((z) => rechts(z) === r)) continue
+      const anStelle = (p: number) => a.sitz.find((z) => rechts(z) === r && Number(z[1]) === p)
+      for (const h of dort) {
+        const reihenfolge = (Number(h[1]) <= 2 || vertreter.has(h) ? [8, 7, 6, 5, 4] : [Math.max(Number(h[1]), 4), 7, 8, 6, 5, 4]).map(anStelle)
+        const ziel = reihenfolge.find(klammerfaehig)
+        if (ziel) halte.add(ziel)
+      }
+    }
+
+    if (telePfeiler.size) {
+      for (const z of telePfeiler) teleskopAnker(z, '3.2')
       hinweise.push(`${kieferName}: Befund 3.2 – Kombinationsversorgung mit Teleskopkronen an ${pfeiler32.join(' und ')}. Notwendigkeit der dentalen Verankerung bitte prüfen.`)
     }
-    for (const z of halte) R[z] = KRONE_NOETIG.has(kuerzel(zaehne[z])) ? (imVerblendbereich(z) ? 'KVH' : 'KH') : 'H'
+    // Klammerzähne mit Kronenbedarf (auch tw: das alte Teleskop wird durch eine Krone mit Halteelement ersetzt)
+    // ebenso Brückenanker, die zugleich die Klammer tragen (Krone mit Halteelement)
+    for (const z of halte) R[z] = KRONE_NOETIG.has(b(z)) || b(z) === 'tw' || anker.has(z) ? (imVerblendbereich(z) ? 'KVH' : 'KH') : 'H'
     const n = zuErsetzen.length
     positionen.push(pos('BEMA', n <= 4 ? '96a' : n <= 8 ? '96b' : '96c', kiefer))
     positionen.push(pos('BEMA', '98g', kiefer))
@@ -356,8 +548,15 @@ export function regelversorgungErmitteln(zaehne: Record<string, ZahnZeilen>, opt
       pos('BEL', '0220', kiefer), pos('BEL', '0120', kiefer), pos('BEL', '2010', kiefer),
     )
     hinweise.push(`${kieferName}: Modellguss – BEMA 98a und BEL 0211 nur bei Abformung mit individuellem Löffel ergänzen (in den Berechnungsbeispielen des Kompendiums nicht enthalten).`)
-    if (halte.size) positionen.push(pos('BEL', '2031', [...halte].join(','), halte.size))
+    if (halte.size) positionen.push(pos('BEL', '2031', a.sitz.filter((z) => halte.has(z)).join(','), halte.size))
     positionen.push(pos('BEL', '3010', kiefer), pos('BEL', '3030', kiefer, n), pos('BEL', '3610', kiefer), pos('BEL', '3620', kiefer, n))
+  }
+
+  if (fehler.length) {
+    return {
+      R: {}, befunde: [], positionen: [], fehler,
+      hinweise: fehler.map((f) => `${f} Aus diesem Befund lässt sich die Regelversorgung nicht sicher bestimmen: Zeile R und Festzuschuss bleiben leer. Bitte Zeile B prüfen.`),
+    }
   }
 
   // ---- Befundklasse 7: erneuerungsbedürftige Suprakonstruktionen ----
@@ -368,20 +567,34 @@ export function regelversorgungErmitteln(zaehne: Record<string, ZahnZeilen>, opt
       const k = kuerzel(zaehne[z])
       return !FEHLEND.has(k) && !istImplantat(k)
     }
-    let n72 = 0
-    for (let i = 0; i < reihe.length; i++) {
-      const z = reihe[i]
+    // Eine Implantatkrone neben einer neuen Lücke ist dort Brückenanker (laut DPF 3.2.3: Krone in Zeile R, kein Befund 7.x)
+    const erneuern = reihe.filter((z) => IMPLANTAT_ERNEUERUNG.has(kuerzel(zaehne[z])) && !anker.has(z))
+    const einzeln = new Set(erneuern.filter((z) => {
+      const i = reihe.indexOf(z)
+      return kuerzel(zaehne[z]) === 'skw' && natuerlich(reihe[i - 1]) && natuerlich(reihe[i + 1])
+    }))
+    // Befund 7.2 höchstens viermal je Kiefer. Der Verblendzuschlag hängt am gezählten Befund; gezählt wird von der Kiefermitte
+    // aus (laut DPF 3.2.3: sechs Kronen 16–11 ergeben 7.2 × 4 und 1.3 × 4, mit Brücke 15–13 darin 2.7 × 2 und 1.3 × 2).
+    const mehrere = erneuern.filter((z) => !einzeln.has(z))
+    const gezaehlt = new Set([...mehrere].sort((x, y) => Number(x[1]) - Number(y[1])).slice(0, 4))
+    // Einheiten einer Implantatbrücke (Brückenglieder sbw und die Implantatkronen unmittelbar daneben):
+    // Verblendzuschlag 2.7 statt 1.3 (Kompendium 9-72)
+    const brueckenEinheit = new Set<string>()
+    reihe.forEach((z, i) => {
+      if (kuerzel(zaehne[z]) !== 'sbw' || !erneuern.includes(z)) return
+      for (const n of [reihe[i - 1], z, reihe[i + 1]]) if (n && erneuern.includes(n)) brueckenEinheit.add(n)
+    })
+    for (const z of erneuern) {
       const k = kuerzel(zaehne[z])
-      if (!IMPLANTAT_ERNEUERUNG.has(k)) continue
-      const einzelzahnluecke = k === 'skw' && natuerlich(reihe[i - 1]) && natuerlich(reihe[i + 1])
-      if (einzelzahnluecke) befunde.push(befund('7.1', z))
-      else if (n72 < 4) {
-        befunde.push(befund('7.2', z))
-        n72++
-      } else hinweise.push(`Zahn ${z}: Befund 7.2 ist höchstens viermal je Kiefer ansetzbar.`)
+      if (einzeln.has(z)) befunde.push(befund('7.1', z))
+      else if (gezaehlt.has(z)) befunde.push(befund('7.2', z))
+      else hinweise.push(`Zahn ${z}: Befund 7.2 ist höchstens viermal je Kiefer ansetzbar.`)
       const verblend = imVerblendbereich(z)
       R[z] = (k === 'skw' ? 'SK' : 'SB') + (verblend ? 'V' : '')
-      if (k === 'skw' && verblend) befunde.push(befund('1.3', z))
+      if (verblend && (einzeln.has(z) || gezaehlt.has(z))) {
+        if (brueckenEinheit.has(z)) verblend27.push(z)
+        else if (k === 'skw') befunde.push(befund('1.3', z))
+      }
       if (supraAlsRegelversorgung(zaehne, optionen.klinisch, z)) {
         // Ausnahmefall Nr. 36 a) ZE-Richtlinie: die Implantatkrone ist Regelversorgung (Kompendium 9.5.2: BEMA 20 i und 19 i)
         supraRegel.add(z)
@@ -398,7 +611,7 @@ export function regelversorgungErmitteln(zaehne: Record<string, ZahnZeilen>, opt
       hinweise.push(`Suprakonstruktion ${regelFall.join(', ')}: Ausnahmefall Nr. 36 a) ZE-Richtlinie (zahnbegrenzte Einzelzahnlücke) – die Krone ist Regelversorgung und steht in Zeile R, berechnet nach BEMA ${[...new Set(regelFall.map((z) => (imVerblendbereich(z) ? '20b' : '20a')))].sort().join('/')} und 19. In der Abrechnung tragen beide Nummern das Kennzeichen i (20 i, 19 i). Implantataufbau, Abformung am Implantat und Implantatteile gehören nicht zur Regelversorgung (Nr. 38 ZE-Richtlinie): Sie bleiben privat im Plan, rechnerisch ist er damit gleichartig.`)
     const abgelehnt = (optionen.klinisch?.supraRegel ?? []).filter((z) => reihe.includes(z) && !supraRegel.has(z))
     if (abgelehnt.length)
-      hinweise.push(`Zahn ${abgelehnt.join(', ')}: als Ausnahmefall Nr. 36 a) ZE-Richtlinie markiert, die Voraussetzungen liegen laut Zahnschema aber nicht vor (erneuerungsbedürftige Implantatkrone skw in einer Einzelzahnlücke, Nachbarzähne ohne Befund oder mit intakter Krone) – die Markierung bleibt ohne Wirkung.`)
+      hinweise.push(`Zahn ${abgelehnt.join(', ')}: als Ausnahmefall Nr. 36 a) ZE-Richtlinie markiert, die Voraussetzungen liegen laut Zahnschema aber nicht vor (erneuerungsbedürftige Implantatkrone skw in einer Einzelzahnlücke, beide Nachbarzähne ohne Befund – auch nicht überkront) – die Markierung bleibt ohne Wirkung.`)
     const prothese = reihe.filter((z) => IMPLANTAT_PROTHESE.has(kuerzel(zaehne[z])))
     if (prothese.length) {
       befunde.push(befund('7.5', kiefer))
@@ -429,7 +642,8 @@ export function regelversorgungErmitteln(zaehne: Record<string, ZahnZeilen>, opt
   for (const z of [...OBERKIEFER, ...UNTERKIEFER]) {
     const k = kuerzel(zaehne[z])
     if (anker.has(z) || glieder.has(z) || teleskope.has(z)) continue
-    if (KRONE_NOETIG.has(k)) {
+    // tw neben neuem Zahnersatz, ohne Teleskoppfeiler oder Brückenanker zu sein: Krone statt Teleskop (laut DPF 3.2.3)
+    if (KRONE_NOETIG.has(k) || (k === 'tw' && ersatzKiefer.includes(kieferVon(z)))) {
       festsitzend = true
       befunde.push(befund('1.1', z))
       const halte = R[z]?.endsWith('H')
@@ -446,6 +660,11 @@ export function regelversorgungErmitteln(zaehne: Record<string, ZahnZeilen>, opt
 
   // ---- Brückenanker und -glieder ----
   for (const z of anker) {
+    // Teilkrone als Anker: BEMA 91c, kein Verblendzuschlag (laut DPF 3.2.3)
+    if (R[z] === 'PK') {
+      positionen.push(pos('BEMA', '91c', z), pos('BEMA', '19', z))
+      continue
+    }
     positionen.push(pos('BEMA', imVerblendbereich(z) ? '91b' : '91a', z), pos('BEMA', '19', z))
     if (imVerblendbereich(z)) verblend27.push(z)
   }

@@ -98,7 +98,10 @@ describe('Clara-Einstieg', () => {
     const r = hkpEntwurf('Brücke von 14 auf 17 mit 15 und 16 als Brücke', { 15: 'f', 16: 'f' })
     expect(r.status).toBe('ok')
     if (r.status !== 'ok') return
-    expect(Object.values(r.plan.zaehne).every((z) => !z.TP.trim())).toBe(true)
+    // Seit 29.11.2026 (Auftrag der Praxis): Ist nur die Regelversorgung geplant, geht der Entwurf mit ausgefüllter Zeile TP
+    // hinaus (TP = R, wie in der Planungshilfe der KZBV). Vorher blieb TP leer. Die Zusammenfassung ist dieselbe.
+    expect(Object.values(r.plan.zaehne).every((z) => z.TP === z.R)).toBe(true)
+    expect(r.plan.zaehne['15']).toMatchObject({ R: 'BV', TP: 'BV' })
     expect(r.zusammenfassung).toMatchObject({ kronen: ['17', '14'], glieder: ['16', '15'], ersetzt: ['16', '15'] })
     const z = hkpEntwurf('Brücke von 14 auf 17 mit 15 und 16 als Brückenglied in Zirkon', { 15: 'f', 16: 'f' })
     expect(z.status === 'ok' && z.zusammenfassung.kronen).toEqual(['17', '14'])
