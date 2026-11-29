@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, tagVon,
+  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kassenZeileZeigen, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, tagVon,
   type Eingang, type PlanKarte,
 } from './plaene'
 
@@ -149,6 +149,13 @@ describe('Pläne', () => {
     const dswin = hkpOffenKarten([{ patient: '3', number: 7, name: 'Muster', vorname: 'Erika', genehmigt: '2026-03-01', title: 'Krone 16', eingliederung: '2026-05-20' }])[0]
     expect(loeschbar(dswin)).toBe(false)
     expect(ersetzbar(dswin)).toBe(false)
+  })
+
+  it('DENSoffice zeigt eine lokale Antragsnummer nicht als Versand an die Kasse', () => {
+    expect(kassenZeileZeigen('dens', { antrag: '2026-04-02', genehmigt: '' })).toBe(false)
+    expect(kassenZeileZeigen('dens', { antrag: '2026-04-02', genehmigt: null })).toBe(false)
+    expect(kassenZeileZeigen('dens', { antrag: '2026-04-02', genehmigt: '2026-04-10' })).toBe(true)
+    expect(kassenZeileZeigen('dampsoft', { antrag: '2026-04-02', genehmigt: '' })).toBe(true)
   })
 
   it('nimmt aus DS-Win und DENS eingereichte und genehmigte Pläne ohne Abrechnung', () => {

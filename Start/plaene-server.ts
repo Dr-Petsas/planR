@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import {
-  befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, kennungVon, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planNummer,
+  befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, kassenZeileZeigen, kennungVon, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planNummer,
   type Eingang, type Grab, type PlanKarte,
 } from './src/plaene.ts'
 import { planerZuModul } from './src/planer.ts'
@@ -1234,7 +1234,7 @@ async function pvsLesen(req: IncomingMessage, w: Wer, art: string, q: URLSearchP
         antrag: h.antrag ? String(h.antrag) : null,
         genehmigt: String(h.genehmigt ?? ''),
         eingliederung: h.eingliederung ? String(h.eingliederung) : null,
-      }))
+      })).filter((h) => kassenZeileZeigen(c.id!, h))
       return json(res, 200, { ok: true, plaene })
     }
     const id = q.get('patient') ?? ''

@@ -41,7 +41,7 @@ const WOCHEN = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 let plaene: PlanKarte[] = []
 let name = ''
 let tag = ''
-/** Bei der Kasse: Antrag ohne Zuschuss oder Zuschussdatum, Abrechnung leer, aus DS-Win oder DENS. */
+/** Bei der Kasse: DS-Win mit Antrags- oder Zuschussdatum, DENSoffice nur mit Bewilligungsdatum. Abrechnung leer. */
 let planSicht = ''
 let sortSpalte: PlanSpalte | '' = ''
 let sortRichtung: 'auf' | 'ab' = 'auf'
@@ -1887,7 +1887,7 @@ function zeichnen() {
               ${listeHtml(sichtbar)}
             </div>`
           : `<p class="leer">${esc(planSicht === 'offen'
-            ? (offenFehler || (offenLaeuft ? `${pvsName()} wird gelesen.` : offenKarten.length ? 'Keine Pläne für diese Auswahl.' : `In ${pvsName()} gibt es keinen eingereichten oder genehmigten Plan ohne Abrechnung.`))
+            ? (offenFehler || (offenLaeuft ? `${pvsName()} wird gelesen.` : offenKarten.length ? 'Keine Pläne für diese Auswahl.' : einstellungen.pvs === 'dens' ? `In ${pvsName()} steht kein Plan mit Bewilligungsdatum und ohne Abrechnung.` : `In ${pvsName()} gibt es keinen eingereichten oder genehmigten Plan ohne Abrechnung.`))
             : 'Keine Pläne für diese Auswahl. Gespeicherte Pläne aus HKP, PAR, KB und den anderen Planern erscheinen hier.')}</p>`}`}
   </main>
       <div id="clara-slot"></div>

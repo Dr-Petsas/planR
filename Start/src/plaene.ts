@@ -408,7 +408,7 @@ export interface DswinHkpOffen {
   title?: string
   name?: string
   vorname?: string
-  /** Antragsdatum (DS-Win) bzw. Plandatum bei gesetzter Antragsnummer (DENS). */
+  /** Antragsdatum in DS-Win. In DENSoffice bleibt das Feld ungenutzt: die Nummer dort ist lokal. */
   antrag?: string | null
   genehmigt?: string | null
   eingliederung?: string | null
@@ -417,9 +417,19 @@ export interface DswinHkpOffen {
 const kassenDatum = (s: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(s ?? '')) ? String(s) : ''
 
 /**
+ * DENSoffice schreibt die Antragsnummer in den Plansatz, auch ohne Telematik und ohne Versand.
+ * In der Liste bleiben dort nur Pläne mit Bewilligungsdatum. DS-Win und Z1 behalten ihr Antragsdatum.
+ */
+export function kassenZeileZeigen(pvs: string, zeile: { antrag?: string | null; genehmigt?: string | null }): boolean {
+  if (pvs !== 'dens') return true
+  return kassenDatum(zeile.genehmigt).length > 0
+}
+
+/**
  * Kontrollbuch aus DS-Win oder DENS: Antrag ohne Zuschuss ist eingereicht,
  * Zuschussdatum ist genehmigt, mit Eingliederung in Behandlung. Abgerechnete
- * Pläne kommen nicht an. Kein Link in den Planer.
+ * Pläne kommen nicht an. DENSoffice-Zeilen ohne Bewilligung filtert kassenZeileZeigen vorher.
+ * Kein Link in den Planer.
  */
 export function hkpOffenKarten(liste: DswinHkpOffen[]): PlanKarte[] {
   const karten: PlanKarte[] = []
