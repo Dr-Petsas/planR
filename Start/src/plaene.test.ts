@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kassenZeileZeigen, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, tagVon,
+  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kassenStand, kassenZeileAusBridge, kassenZeileZeigen, KASSE_ERLEDIGT_FRIST_TAGE, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, tagVon, wnaStand, WNA_MIT_ZUSCHUSS, WNA_OHNE_ZUSCHUSS, WNA_UNBEKANNT,
   type Eingang, type PlanKarte,
 } from './plaene'
 
@@ -182,6 +182,91 @@ describe('Pläne', () => {
     expect(planFiltern(k, '10', '').map((p) => p.nummer)).toEqual(['10'])
   })
 
+  describe('DS-Win: „wird nicht abgerechnet“ in der Liste „Bei der Kasse“', () => {
+    const zeile = (mehr: Record<string, unknown>) => kassenZeileAusBridge({ praxis: 1, patient: '3', number: 7, name: 'Beispiel', vorname: 'Erika', ...mehr })
+    const karte1 = (mehr: Record<string, unknown>) => hkpOffenKarten([zeile(mehr)])[0]
+
+    it('abgelehnt und in DS-Win verarbeitet: rot, nicht genehmigt, und die Zeile bleibt stehen', () => {
+      const k = karte1({ antrag: '2026-09-02', genehmigt: null, wna: 'J', geaendert: '2026-09-15' })
+      expect(k.status).toBe('abgelehnt')
+      expect(ampelStand(k)).toBe('rot')
+      expect(genehmigungText(k.status)).toBe('nicht genehmigt')
+      expect(k.hinweis).toBe(WNA_OHNE_ZUSCHUSS)
+      expect(k.geaendert).toBe('2026-09-02T12:00:00')
+      expect(loeschbar(k)).toBe(false)
+      expect(kassenZeileZeigen('dampsoft', zeile({ antrag: '2026-09-02', wna: 'J' }), KASSE_ERLEDIGT_FRIST_TAGE, new Date('2036-01-01T12:00:00'))).toBe(true)
+    })
+
+    it('fehlerhaft und in DS-Win verarbeitet: dieselben Felder wie abgelehnt, der Hinweis nennt beides', () => {
+      const k = karte1({ antrag: '2026-09-02', wna: 'J' })
+      expect(k.status).toBe('abgelehnt')
+      expect(ampelStand(k)).toBe('rot')
+      expect(k.hinweis).toContain('abgelehnt, fehlerhaft oder zurückgezogen')
+    })
+
+    it('ersetzt mit Zuschussdatum: unklar, Ampel aus, nie grün', () => {
+      for (const eingliederung of [null, '2026-06-01']) {
+        const k = karte1({ antrag: '2026-05-01', genehmigt: '2026-05-10', eingliederung, wna: 'J' })
+        expect(k.status).toBe('unklar')
+        expect(ampelStand(k)).toBe('aus')
+        expect(ampelStand({ ...k, imPvs: 'in DS-Win als Plan 7' })).toBe('aus')
+        expect(genehmigungText(k.status)).toBe('unklar')
+        expect(k.hinweis).toBe(WNA_MIT_ZUSCHUSS)
+      }
+    })
+
+    it('„wird nicht abgerechnet“ ohne Antrags- und Zuschussdatum: keine Zeile', () => {
+      expect(hkpOffenKarten([zeile({ wna: 'J' })])).toEqual([])
+      expect(kassenStand({ wna: 'J' })).toBeNull()
+    })
+
+    it('ein Wert, den PlanR nicht kennt: unklar statt geraten', () => {
+      for (const wna of ['X', '1', 'T', '?']) {
+        for (const genehmigt of [null, '2026-05-10']) {
+          const k = karte1({ antrag: '2026-05-01', genehmigt, wna })
+          expect(k.status).toBe('unklar')
+          expect(ampelStand(k)).toBe('aus')
+          expect(k.hinweis).toBe(WNA_UNBEKANNT)
+        }
+      }
+      expect(wnaStand(' j ')).toBe('ja')
+    })
+
+    it('N, leer oder nicht geliefert (ältere Bridge, DENSoffice, Z1): wie bisher', () => {
+      for (const wna of ['N', 'n', '', null, undefined]) {
+        expect(karte1({ antrag: '2026-05-01', wna }).status).toBe('eingereicht')
+        expect(karte1({ antrag: '2026-05-01', genehmigt: '2026-05-10', wna }).status).toBe('genehmigt')
+        expect(karte1({ antrag: '2026-05-01', genehmigt: '2026-05-10', eingliederung: '2026-06-01', wna }).status).toBe('in Behandlung')
+        expect(karte1({ antrag: '2026-05-01', wna }).hinweis).toBeUndefined()
+      }
+      expect(zeile({ antrag: '2026-05-01' })).not.toHaveProperty('wna')
+      expect(zeile({ antrag: '2026-05-01', wna: null })).not.toHaveProperty('wna')
+    })
+
+    it('die Zeile der Bridge behält nur bekannte Felder', () => {
+      expect(kassenZeileAusBridge({ praxis: 2, patient: '3', number: 7, title: 'Krone 16', name: 'Beispiel', vorname: 'Erika', antrag: '2026-09-02', genehmigt: null, eingliederung: null, wna: 'J', geaendert: '2026-09-15', date: '2026-08-30', fremd: 'x' }))
+        .toEqual({ praxis: 2, patient: '3', number: 7, title: 'Krone 16', name: 'Beispiel', vorname: 'Erika', antrag: '2026-09-02', genehmigt: '', eingliederung: null, wna: 'J', geaendert: '2026-09-15' })
+      expect(zeile({ wna: 'JAWOHL', geaendert: 'gestern' })).toMatchObject({ wna: 'JA' })
+      expect(zeile({ geaendert: 'gestern' })).not.toHaveProperty('geaendert')
+    })
+
+    it('eine Frist lässt nicht genehmigte und unklare Zeilen wegfallen, alle anderen bleiben', () => {
+      expect(KASSE_ERLEDIGT_FRIST_TAGE).toBeNull()
+      const heute = new Date('2026-11-29T12:00:00')
+      const abgelehnt = zeile({ antrag: '2026-09-02', wna: 'J', geaendert: '2026-09-15' })
+      expect(kassenZeileZeigen('dampsoft', abgelehnt, null, heute)).toBe(true)
+      expect(kassenZeileZeigen('dampsoft', abgelehnt, 90, heute)).toBe(true)
+      expect(kassenZeileZeigen('dampsoft', abgelehnt, 60, heute)).toBe(false)
+      // Ohne Änderungsdatum zählt das Zuschuss-, sonst das Antragsdatum.
+      expect(kassenZeileZeigen('dampsoft', zeile({ antrag: '2026-09-02', wna: 'J' }), 60, heute)).toBe(false)
+      expect(kassenZeileZeigen('dampsoft', zeile({ antrag: '2026-05-01', genehmigt: '2026-11-01', wna: 'J' }), 60, heute)).toBe(true)
+      expect(kassenZeileZeigen('dampsoft', zeile({ antrag: '2026-05-01', genehmigt: '2026-05-10', wna: 'J' }), 60, heute)).toBe(false)
+      expect(kassenZeileZeigen('dampsoft', zeile({ antrag: '2024-05-01' }), 60, heute)).toBe(true)
+      expect(kassenZeileZeigen('dampsoft', zeile({ antrag: '2024-05-01', genehmigt: '2024-05-10', wna: 'N' }), 60, heute)).toBe(true)
+      expect(kassenZeileZeigen('dens', zeile({ antrag: '2026-04-02' }), 60, heute)).toBe(false)
+    })
+  })
+
   it('macht aus dem HKP-Register Kacheln', () => {
     const k = hkpKarten([{ id: 'abc', status: 'freigegeben', patient: { label: 'Hans Meier' }, summen: { gesamt: 1200 }, aktualisiert: '2026-10-07T10:00:00.000Z' }, { id: 'weg', status: 'verworfen' }])
     expect(k).toHaveLength(1)
@@ -232,6 +317,9 @@ describe('Pläne', () => {
     expect(genehmigungText('genehmigt')).toBe('genehmigt')
     expect(genehmigungText('in Behandlung')).toBe('genehmigt')
     expect(genehmigungText('abgelehnt')).toBe('nicht genehmigt')
+    expect(ampelStand({ status: 'unklar', imPvs: 'dort' })).toBe('aus')
+    expect(genehmigungText('unklar')).toBe('unklar')
+    expect(freigabeText('unklar')).toBe('freigegeben')
   })
 })
 

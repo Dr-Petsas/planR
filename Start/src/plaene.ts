@@ -37,6 +37,8 @@ export interface PlanKarte {
   /** Gemeinsamer Fall aus Implantation und Prothese */
   fall?: string
   fallTitel?: string
+  /** Was das Praxisprogramm zum Kassenstand gespeichert hat, wenn es mehr sagt als die Ampel (Text an der Ampel) */
+  hinweis?: string
 }
 
 /** Lauf 1 ist A001, 934 ist A934, 1000 ist B001. Clara-Nummern wie C002 bleiben unverändert. */
@@ -154,11 +156,15 @@ export type Ampel = 'aus' | 'gelb' | 'gruen' | 'rot'
 /** Noch nicht freigegeben: weder ins Praxisprogramm noch mit leuchtender Ampel. */
 export const entwurfStatus = (status?: string) => !status || status === 'entwurf' || status === 'wartet_auf_freigabe'
 
-/** Ampel: Kasse übertragen gelb, bis entschieden. Ein freigegebener Privatplan ist grün. Entwürfe leuchten nicht. */
+/**
+ * Ampel: Kasse übertragen gelb, bis entschieden. Ein freigegebener Privatplan ist grün. Entwürfe leuchten nicht.
+ * „unklar“ leuchtet nie: Das Praxisprogramm hat den Plan beendet, ohne dass PlanR den Grund kennt.
+ */
 export function ampelStand(p: { status?: string; imPvs?: string; art?: string }): Ampel {
   const status = p.status || ''
   if (entwurfStatus(status)) return 'aus'
   if (p.art === 'Privat') return 'gruen'
+  if (status === 'unklar') return 'aus'
   if (status === 'abgelehnt') return 'rot'
   if (status === 'genehmigt' || status === 'in Behandlung') return 'gruen'
   if (status === 'eingereicht' || p.imPvs) return 'gelb'
@@ -173,6 +179,7 @@ export function freigabeText(status?: string): 'Entwurf' | 'freigegeben' {
 /** Wort an der Ampel. Leer, solange nichts an die Kasse ging. */
 export function genehmigungText(status?: string): string {
   if (status === 'abgelehnt') return 'nicht genehmigt'
+  if (status === 'unklar') return 'unklar'
   if (status === 'genehmigt' || status === 'in Behandlung') return 'genehmigt'
   if (status === 'eingereicht') return 'gesendet'
   return ''
@@ -412,24 +419,96 @@ export interface DswinHkpOffen {
   antrag?: string | null
   genehmigt?: string | null
   eingliederung?: string | null
+  /**
+   * DS-Win: Kennzeichen „wird nicht abgerechnet“, so wie es im Plan steht (J oder N).
+   * Fehlt bei DENSoffice, Z1 und bei einer Bridge vor 2.0.14.
+   */
+  wna?: string | null
+  /** DS-Win: Tag der letzten Änderung am Plan */
+  geaendert?: string | null
 }
 
 const kassenDatum = (s: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(s ?? '')) ? String(s) : ''
 
+/** Zeile der Bridge für die Liste „Bei der Kasse“. Unbekannte Felder fallen weg. */
+export function kassenZeileAusBridge(h: Record<string, unknown>): DswinHkpOffen {
+  const geaendert = kassenDatum(h.geaendert)
+  return {
+    praxis: Number(h.praxis) || undefined,
+    patient: String(h.patient ?? ''),
+    number: Number(h.number),
+    title: String(h.title ?? '').slice(0, 80),
+    name: String(h.name ?? '').slice(0, 80),
+    vorname: String(h.vorname ?? '').slice(0, 80),
+    antrag: h.antrag ? String(h.antrag) : null,
+    genehmigt: String(h.genehmigt ?? ''),
+    eingliederung: h.eingliederung ? String(h.eingliederung) : null,
+    ...(h.wna === undefined || h.wna === null ? {} : { wna: String(h.wna).slice(0, 2) }),
+    ...(geaendert ? { geaendert } : {}),
+  }
+}
+
+/** „wird nicht abgerechnet“: nein (N, leer oder nicht geliefert), ja (J) oder ein Wert, den PlanR nicht kennt. */
+export function wnaStand(wna: unknown): 'nein' | 'ja' | 'unbekannt' {
+  if (wna === undefined || wna === null) return 'nein'
+  const w = String(wna).trim().toUpperCase()
+  if (w === '' || w === 'N') return 'nein'
+  return w === 'J' ? 'ja' : 'unbekannt'
+}
+
+export const WNA_OHNE_ZUSCHUSS = 'In DS-Win ohne Zuschussdatum auf „wird nicht abgerechnet“ gesetzt: abgelehnt, fehlerhaft oder zurückgezogen.'
+export const WNA_MIT_ZUSCHUSS = 'In DS-Win mit Zuschussdatum auf „wird nicht abgerechnet“ gesetzt: ersetzt, beendet oder zurückgezogen. Den Stand zeigt DS-Win.'
+export const WNA_UNBEKANNT = 'Das Kennzeichen „wird nicht abgerechnet“ hat in DS-Win einen Wert, den PlanR nicht kennt. Den Stand zeigt DS-Win.'
+
+/**
+ * Stand bei der Kasse aus den Feldern des Praxisprogramms. DS-Win setzt „wird nicht abgerechnet“, wenn die Praxis
+ * eine Ablehnung oder einen fehlerhaften Antrag verarbeitet, und am Ursprungsplan eines Änderungsantrags
+ * (Dampsoft, Programmbedienung e-health 5.4, 13.10, 13.11 und 14.12 bis 14.17). Das Kennzeichen lässt sich auch
+ * von Hand setzen. Ohne Zuschussdatum gilt der Plan deshalb als nicht genehmigt; mit Zuschussdatum sagt das
+ * Kennzeichen nicht, ob er ersetzt, beendet oder zurückgezogen ist: unklar, nie grün.
+ * Solange die Praxis eine Ablehnung in DS-Win nicht verarbeitet hat, fehlt das Kennzeichen und der Plan bleibt eingereicht.
+ */
+export function kassenStand(h: Pick<DswinHkpOffen, 'antrag' | 'genehmigt' | 'eingliederung' | 'wna'>): { status: string; hinweis?: string } | null {
+  const genehmigt = kassenDatum(h.genehmigt)
+  if (!genehmigt && !kassenDatum(h.antrag)) return null
+  const wna = wnaStand(h.wna)
+  if (wna === 'unbekannt') return { status: 'unklar', hinweis: WNA_UNBEKANNT }
+  if (wna === 'ja') return genehmigt ? { status: 'unklar', hinweis: WNA_MIT_ZUSCHUSS } : { status: 'abgelehnt', hinweis: WNA_OHNE_ZUSCHUSS }
+  return { status: genehmigt ? (kassenDatum(h.eingliederung) ? 'in Behandlung' : 'genehmigt') : 'eingereicht' }
+}
+
+/**
+ * Tage, nach denen nicht genehmigte und unklare Zeilen aus der Liste „Bei der Kasse“ fallen.
+ * null: Sie bleiben stehen, bis DS-Win sie nicht mehr liefert. Eine Zahl hier genügt für die Frist.
+ */
+export const KASSE_ERLEDIGT_FRIST_TAGE: number | null = null
+
 /**
  * DENSoffice schreibt die Antragsnummer in den Plansatz, auch ohne Telematik und ohne Versand.
  * In der Liste bleiben dort nur Pläne mit Bewilligungsdatum. DS-Win und Z1 behalten ihr Antragsdatum.
+ * Mit einer Frist fallen nicht genehmigte und unklare Zeilen weg, gezählt ab der letzten Änderung im
+ * Praxisprogramm, sonst ab Zuschuss- oder Antragsdatum.
  */
-export function kassenZeileZeigen(pvs: string, zeile: { antrag?: string | null; genehmigt?: string | null }): boolean {
-  if (pvs !== 'dens') return true
-  return kassenDatum(zeile.genehmigt).length > 0
+export function kassenZeileZeigen(
+  pvs: string,
+  zeile: Pick<DswinHkpOffen, 'antrag' | 'genehmigt' | 'eingliederung' | 'wna' | 'geaendert'>,
+  fristTage: number | null = KASSE_ERLEDIGT_FRIST_TAGE,
+  heute: Date = new Date(),
+): boolean {
+  if (pvs === 'dens' && !kassenDatum(zeile.genehmigt)) return false
+  if (fristTage === null) return true
+  const status = kassenStand(zeile)?.status
+  if (status !== 'abgelehnt' && status !== 'unklar') return true
+  const seit = kassenDatum(zeile.geaendert) || kassenDatum(zeile.genehmigt) || kassenDatum(zeile.antrag)
+  const tage = (heute.getTime() - new Date(`${seit}T12:00:00`).getTime()) / 86_400_000
+  return !seit || !Number.isFinite(tage) || tage <= fristTage
 }
 
 /**
  * Kontrollbuch aus DS-Win oder DENS: Antrag ohne Zuschuss ist eingereicht,
  * Zuschussdatum ist genehmigt, mit Eingliederung in Behandlung. Abgerechnete
  * Pläne kommen nicht an. DENSoffice-Zeilen ohne Bewilligung filtert kassenZeileZeigen vorher.
- * Kein Link in den Planer.
+ * „wird nicht abgerechnet“ aus DS-Win: siehe kassenStand. Kein Link in den Planer.
  */
 export function hkpOffenKarten(liste: DswinHkpOffen[]): PlanKarte[] {
   const karten: PlanKarte[] = []
@@ -444,6 +523,7 @@ export function hkpOffenKarten(liste: DswinHkpOffen[]): PlanKarte[] {
     const wer = [name || `Patient ${patientNr}`, patientNr, titel].filter(Boolean).join(' · ')
     const praxis = Number(h.praxis)
     const stand = genehmigt || antrag
+    const kasse = kassenStand(h)!
     karten.push({
       modul: 'dswin-hkp',
       kuerzel: 'HKP',
@@ -452,9 +532,10 @@ export function hkpOffenKarten(liste: DswinHkpOffen[]): PlanKarte[] {
       schein: String(nummer),
       patient: wer.slice(0, 160),
       betrag: 0,
-      status: genehmigt ? (kassenDatum(h.eingliederung) ? 'in Behandlung' : 'genehmigt') : 'eingereicht',
+      status: kasse.status,
       geaendert: `${stand}T12:00:00`,
       kennung: { patient: patientNr },
+      ...(kasse.hinweis ? { hinweis: kasse.hinweis } : {}),
       ...(Number.isInteger(praxis) && praxis >= 1 && praxis <= 9 ? { praxis } : {}),
     })
   }

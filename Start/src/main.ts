@@ -716,7 +716,11 @@ function statusZelle(p: PlanKarte): string {
   const stand = ampelStand(p)
   const privat = p.art === 'Privat' && stand === 'gruen'
   const wort = privat ? 'privat' : genehmigungText(p.status)
-  const titel = privat ? 'Privatplan' : p.status === 'eingereicht' ? 'An die Kasse gesendet' : AMPEL_TITEL[stand]
+  const titel = privat ? 'Privatplan'
+    : p.hinweis ? p.hinweis
+    : p.status === 'eingereicht' ? 'An die Kasse gesendet'
+    : p.status === 'unklar' ? 'Stand bei der Kasse unklar'
+    : AMPEL_TITEL[stand]
   const lichter = (['rot', 'gelb', 'gruen'] as const).map((farbe) => `<i class="${farbe}"></i>`).join('')
   return `<span class="sp-status">${esc(freigabeText(p.status))}</span>${ueber}<span class="sp-genehmigung"><span class="ampel" data-stand="${stand}" title="${esc(titel)}" aria-label="${esc(wort || titel)}">${lichter}</span><span>${esc(wort)}</span></span>`
 }
@@ -724,7 +728,7 @@ function statusZelle(p: PlanKarte): string {
 function planSichtLeiste(zahl: string): string {
   const knopf = (id: string, text: string, kurz: string) =>
     `<button type="button" class="chip${planSicht === id ? ' an' : ''}" data-sicht="${id}"><span class="chip-lang">${esc(text)}</span><span class="chip-kurz">${esc(kurz)}</span></button>`
-  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Kassenpläne: übertragen gelb, gesendet gelb, genehmigt grün, nicht genehmigt rot. Privatpläne leuchten grün, daneben steht privat. Entwürfe bleiben aus. Aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}<span class="listen-zahl">${zahl}</span></div>`
+  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Kassenpläne: übertragen gelb, gesendet gelb, genehmigt grün, nicht genehmigt rot. Steht ein Plan im Praxisprogramm auf „wird nicht abgerechnet“ und der Grund ist offen, bleibt die Ampel aus und daneben steht unklar. Privatpläne leuchten grün, daneben steht privat. Entwürfe bleiben aus. Aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}<span class="listen-zahl">${zahl}</span></div>`
 }
 
 async function offenLaden() {

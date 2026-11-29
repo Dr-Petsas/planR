@@ -45,6 +45,9 @@ public class AgentTests
         Assert.True(Pfade.Erlaubt("GET", "/hkps/offen"));
         Assert.False(Pfade.Erlaubt("GET", "/hkps/offen?alle=1"));
         Assert.False(Pfade.Erlaubt("POST", "/hkps/offen"));
+        Assert.True(Pfade.Erlaubt("GET", "/hkps/zaehlung"));
+        Assert.False(Pfade.Erlaubt("GET", "/hkps/zaehlung?praxis=1"));
+        Assert.False(Pfade.Erlaubt("POST", "/hkps/zaehlung"));
         Assert.False(Pfade.Erlaubt("GET", "/praxis/katalog?alles=1"));
         Assert.False(Pfade.Erlaubt("GET", "/patients/0/../../health"));
         Assert.False(Pfade.Erlaubt("POST", "/patients/0/befunde"));

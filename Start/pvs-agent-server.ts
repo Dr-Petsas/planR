@@ -353,5 +353,7 @@ const PFADE: [Auftrag['method'], RegExp][] = [
   ['GET', /^\/praxen$/],
   // Kontrollbuch: Zuschussdatum gesetzt, Abrechnungsdatum leer
   ['GET', /^\/hkps\/offen$/],
+  // Zählung der Kassenstände, nur Anzahlen (DS-Win, ab Bridge 2.0.14)
+  ['GET', /^\/hkps\/zaehlung$/],
 ]
 export const auftragErlaubt = (method: string, pfad: string) => PFADE.some(([m, re]) => m === method && re.test(pfad))

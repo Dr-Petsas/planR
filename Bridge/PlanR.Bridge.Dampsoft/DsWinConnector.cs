@@ -266,6 +266,17 @@ public sealed class DsWinConnector : IConnector
             { return Fehler(503, "HKP-Daten momentan nicht lesbar. Bitte erneut versuchen."); }
         }
 
+        if (pathPart == "/hkps/zaehlung")
+        {
+            if (queryPart.Length > 0) return Fehler(400, "Keine Query-Parameter erlaubt.");
+            try
+            {
+                return Ok(200, DsWinZaehlung.Zaehlen(_daten, z, _encoding));
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or DbfError)
+            { return Fehler(503, "HKP-Daten momentan nicht lesbar. Bitte erneut versuchen."); }
+        }
+
         if (pathPart == "/praxis/katalog")
         {
             if (queryPart.Length > 0) return Fehler(400, "Keine Query-Parameter erlaubt.");
