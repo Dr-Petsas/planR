@@ -1,7 +1,7 @@
 import { ortStarten, ortVergessen } from './ort'
 import './style.css'
 import './thema'
-import { ausDswin, betraegeUebernehmen, ersetzbar, faelleZusammen, hkpOffenKarten, loeschbar, nummerMitReihe, planDateiLesen, planFiltern, tagVon, type PatientKennung, type PlanDatei, type PlanKarte } from './plaene'
+import { ampelStand, ausDswin, betraegeUebernehmen, ersetzbar, faelleZusammen, hkpOffenKarten, loeschbar, nummerMitReihe, planDateiLesen, planFiltern, tagVon, type Ampel, type PatientKennung, type PlanDatei, type PlanKarte } from './plaene'
 import { BEREICHE, adresse, planerZuModul } from './planer'
 import { LEER, PVS_LISTE, pvsVon, type Einstellungen } from './einstellungen'
 import { PVS_BEFUND, PVS_CONNECTOR, PVS_PLANER, PVS_SUCHE, bridgeFolgtEinstellung, planInsPvsMoeglich } from './pvs'
@@ -89,6 +89,7 @@ let planPunkte: { id: string; text: string }[] = []
 let planAktiv = ''
 let planVersand = false
 let planSpeichern = false
+let planBezeichnung = ''
 let claraLaeuft = false
 /** Nach einem gespeicherten Plan den offenen Planer neu laden, damit die Änderung sichtbar ist. */
 let planFrischen = false
@@ -180,6 +181,7 @@ function planAusAdresse() {
   const alt = planBlick ? `${planBlick.modul}~${planBlick.nummer}` : ''
   planBlick = { url, titel: p.patient, nummer: p.nummer, modul: p.modul }
   if (key !== alt) { planGespraechVergessen(); planLeisteLeeren() }
+  planBezeichnung = p.bezeichnung || ''
 }
 
 function planLeisteLeeren() {
@@ -187,6 +189,7 @@ function planLeisteLeeren() {
   planAktiv = ''
   planVersand = false
   planSpeichern = false
+  planBezeichnung = ''
 }
 
 /** Liste neu holen, sobald ein Plan zu ist. Ein zweites Mal, falls das Speichern noch unterwegs war. */
@@ -429,7 +432,7 @@ function zeile(p: PlanKarte, i: number, imFall = false): string {
     <span class="sp-art"><span class="kuerzel">${esc(p.kuerzel)}</span></span>
     ${url ? `<a class="sp-patient" href="${esc(url)}" data-nummer="${esc(p.nummer)}" data-modul="${esc(p.modul)}">${name}${dreh}</a>` : `<span class="sp-patient">${name}${dreh}</span>`}
     <span class="sp-nr">${esc(planSchein(p))}</span>
-    ${statusZelle(p.status)}
+    ${statusZelle(p)}
     <span class="sp-betrag">${p.betrag ? esc(euro(p.betrag)) : ''}</span>
     <span class="sp-zeit">${esc(wann)}</span>
     <span class="sp-termin">${dswin ? '' : terminZelle(p)}</span>
@@ -692,16 +695,24 @@ const PLAN_SICHT = [
   { id: 'offen', text: 'Bei der Kasse', kurz: 'Kasse' },
 ] as const
 
-/** Gelb: Antrag ohne Zuschuss. Grün: Zuschussdatum, mit Eingliederung in Behandlung. */
-function statusZelle(status: string): string {
-  const ampel = status === 'eingereicht' ? 'ampel-gelb' : status === 'genehmigt' || status === 'in Behandlung' ? 'ampel-gruen' : ''
-  return `<span class="sp-status${ampel ? ` ${ampel}` : ''}">${esc(STATUS[status] || status)}</span>`
+const AMPEL_TITEL: Record<Ampel, string> = {
+  aus: 'Noch nicht ins Praxisprogramm übertragen',
+  gelb: 'Ins Praxisprogramm übertragen, noch nicht genehmigt',
+  gruen: 'Genehmigt',
+  rot: 'Nicht genehmigt',
+}
+
+/** Drei Lichter untereinander. Aus, bis der Plan übertragen ist. */
+function statusZelle(p: PlanKarte): string {
+  const stand = ampelStand(p)
+  const lichter = (['rot', 'gelb', 'gruen'] as const).map((farbe) => `<i class="${farbe}"></i>`).join('')
+  return `<span class="sp-status"><span class="ampel" data-stand="${stand}" title="${esc(AMPEL_TITEL[stand])}" aria-label="${esc(AMPEL_TITEL[stand])}">${lichter}</span><span>${esc(STATUS[p.status] || p.status)}</span></span>`
 }
 
 function planSichtLeiste(zahl: string): string {
   const knopf = (id: string, text: string, kurz: string) =>
     `<button type="button" class="chip${planSicht === id ? ' an' : ''}" data-sicht="${id}"><span class="chip-lang">${esc(text)}</span><span class="chip-kurz">${esc(kurz)}</span></button>`
-  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Gelb: Antrag ohne Zuschuss. Grün: Zuschussdatum. Abgerechnete Pläne bleiben draußen. Aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}<span class="listen-zahl">${zahl}</span></div>`
+  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Ampel aus, bis der Plan übertragen ist. Danach gelb, genehmigt grün, nicht genehmigt rot. Abgerechnete Pläne bleiben draußen. Aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}<span class="listen-zahl">${zahl}</span></div>`
 }
 
 async function offenLaden() {
@@ -1594,6 +1605,7 @@ async function planPerNamenOeffnen(text: string): Promise<string | null> {
   planGespraechVergessen()
   planLeisteLeeren()
   planBlick = { url, titel: p.patient, nummer: p.nummer, modul: p.modul }
+  planBezeichnung = p.bezeichnung || ''
   urlSetzen('push')
   zeichnen()
   return `Ich öffne den Plan von ${p.patient} (${status}).`
@@ -1799,7 +1811,7 @@ function zeichnen() {
   <header class="kopf">
     <div class="marke">
       ${planBlick
-        ? `<button type="button" class="marke-heim" data-start title="Zur Übersicht"><span class="logo">${logo()}</span><h1>${esc(planArt)}</h1></button><span class="plan-patient">${esc(offen?.patient || planBlick.titel || 'ohne Namen')}</span><span class="plan-befehle"><button type="button" class="plan-befehl primaer" data-plan-speichern>Speichern</button><button type="button" class="plan-befehl" data-plan-loeschen>Löschen</button><button type="button" class="plan-befehl" data-plan-freigeben>Freigeben</button></span><button type="button" class="plan-nav" data-nav="zurueck" title="Zurück" aria-label="Zurück">‹</button><button type="button" class="plan-nav" data-nav="vor" title="Vor" aria-label="Vor">›</button>`
+        ? `<button type="button" class="marke-heim" data-start title="Zur Übersicht"><span class="logo">${logo()}</span><h1>${esc(planArt)}</h1></button><span class="plan-patient">${esc(offen?.patient || planBlick.titel || 'ohne Namen')}</span><span class="plan-bezeichnung">${esc(planBezeichnung || offen?.bezeichnung || '')}</span><span class="plan-befehle"><button type="button" class="plan-befehl primaer" data-plan-speichern>Speichern</button><button type="button" class="plan-befehl" data-plan-loeschen>Löschen</button><button type="button" class="plan-befehl" data-plan-freigeben>Freigeben</button></span><button type="button" class="plan-nav" data-nav="zurueck" title="Zurück" aria-label="Zurück">‹</button><button type="button" class="plan-nav" data-nav="vor" title="Vor" aria-label="Vor">›</button>`
         : `<span class="logo">${logo()}</span><div><h1>PlanR</h1><p>Alle gespeicherten Pläne</p></div>`}
       </div>
       <div class="kopf-rechts">
@@ -1882,6 +1894,7 @@ function zeichnen() {
     planGespraechVergessen()
     planLeisteLeeren()
     planBlick = naechster
+    planBezeichnung = plaene.find((p) => p.modul === naechster.modul && p.nummer === naechster.nummer)?.bezeichnung || ''
     urlSetzen('push')
     zeichnen()
   }))
@@ -2512,6 +2525,13 @@ window.addEventListener('message', (ev) => {
     planVersand = versand
     planSpeichern = speichern
     if (!gleich && !planChrome()) zeichnen()
+    return
+  }
+  if (d.type === 'planr-bezeichnung' && planBlick) {
+    planBezeichnung = String((d as { text?: string }).text || '').trim().slice(0, 80)
+    const el = document.querySelector('.plan-bezeichnung')
+    if (el) el.textContent = planBezeichnung
+    else zeichnen()
     return
   }
   if (d.type === 'planr-versendet' && planBlick) {

@@ -65,6 +65,13 @@ function neuerPlan(einstellungen: Einstellungen): HkpPlan {
 
 type Tab = 'teil1' | 'teil2' | 'anlage' | 'eigenlabor' | 'register' | 'preislisten' | 'einstellungen'
 
+/** Bezeichnung in die PlanR-Kopfzeile, ohne die Speicher-Meldung. */
+function bezeichnungSagen(text?: string) {
+  const name = (text ?? '').trim().slice(0, 80)
+  if (!name || window.parent === window) return
+  window.parent.postMessage({ type: 'planr-bezeichnung', text: name }, '*')
+}
+
 export default function App() {
   const [plan, setPlan] = usePlan()
   const alle = usePreislisten()
@@ -160,7 +167,7 @@ export default function App() {
         if (verbunden()) {
           try {
             const h = await register.laden(id)
-            setLinkHinweis(`${h.versorgungText ?? 'HKP'} für ${h.patient.label} geöffnet – Änderungen werden im Register gespeichert.`)
+            bezeichnungSagen(h.versorgungText)
             setTab('teil1')
             return
           } catch { /* Schlüssel falsch o. ä. – weiter mit dem Link */ }
@@ -173,9 +180,7 @@ export default function App() {
         setLinkListen(d.listen ? { listen: d.listen, wahl: listenWahl(p) } : null)
         setPlan(() => p)
         setLinkEintrag(zugang.b ? { zugang, version: h.version, stand: planStand(p) } : null)
-        setLinkHinweis(zugang.b
-          ? `${h.versorgungText ?? 'HKP'} für ${h.patient.label} geöffnet – Änderungen werden im Register gespeichert.`
-          : `${h.versorgungText ?? 'HKP'} für ${h.patient.label} aus dem Link geladen. Mit den Reglern frei probieren – ins Register gespeichert wird nur mit MAS-Schlüssel (Einstellungen).`)
+        bezeichnungSagen(h.versorgungText)
         setTab('teil1')
       } catch (err) {
         const name = `${plan.patient.vorname} ${plan.patient.name}`.trim()

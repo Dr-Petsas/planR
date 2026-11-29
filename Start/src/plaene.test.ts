@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, ersetzbar, faelleZusammen, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, tagVon,
+  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, ersetzbar, faelleZusammen, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, tagVon,
   type Eingang, type PlanKarte,
 } from './plaene'
 
@@ -182,6 +182,17 @@ describe('Pläne', () => {
     expect(hkpKarten([{ ...basis, dateien: [{ id: 'befund', art: 'befund' }] }])[0].befund).toBe('befund')
     expect(hkpKarten([basis])[0].befund).toBeUndefined()
     expect(hkpKarten([{ ...basis, dateien: [{ id: '../x', art: 'befund' }] }])[0].befund).toBeUndefined()
+    expect(hkpKarten([{ ...basis, versorgungText: 'Brücke 14 auf 16' }])[0].bezeichnung).toBe('Brücke 14 auf 16')
+  })
+
+  it('Ampel ist aus, bis der Plan im Praxisprogramm liegt', () => {
+    expect(ampelStand({ status: 'wartet_auf_freigabe' })).toBe('aus')
+    expect(ampelStand({ status: 'freigegeben' })).toBe('aus')
+    expect(ampelStand({ status: 'freigegeben', imPvs: 'in DENSoffice als Plan 3' })).toBe('gelb')
+    expect(ampelStand({ status: 'eingereicht' })).toBe('gelb')
+    expect(ampelStand({ status: 'genehmigt' })).toBe('gruen')
+    expect(ampelStand({ status: 'in Behandlung', imPvs: 'dort' })).toBe('gruen')
+    expect(ampelStand({ status: 'abgelehnt', imPvs: 'dort' })).toBe('rot')
   })
 })
 

@@ -293,20 +293,17 @@ main { min-width: 0; }
 .sp-patient { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kopfzeile .sp-patient { font-weight: 650; }
 .sp-nr, .sp-status { font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sp-status { color: var(--grau); }
-.sp-status.ampel-gelb, .sp-status.ampel-gruen { font-weight: 650; }
-.sp-status.ampel-gelb { color: #8a5a00; }
-.sp-status.ampel-gruen { color: #1d7a34; }
-.sp-status.ampel-gelb::before, .sp-status.ampel-gruen::before {
-  content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px;
-  border-radius: 50%; vertical-align: 1px;
-}
-.sp-status.ampel-gelb::before { background: #e0a100; }
-.sp-status.ampel-gruen::before { background: #1d7a34; }
+.sp-status { display: flex; align-items: center; gap: 8px; color: var(--grau); }
+.sp-status > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ampel { display: inline-flex; flex-direction: column; gap: 2px; flex: 0 0 auto; }
+.ampel i { display: block; width: 9px; height: 9px; border-radius: 2px; background: #d5dbde; }
+.ampel[data-stand="rot"] i.rot { background: #d23b32; }
+.ampel[data-stand="gelb"] i.gelb { background: #e0a100; }
+.ampel[data-stand="gruen"] i.gruen { background: #1d7a34; }
 .kopfzeile .sp-status, .kopfzeile .sp-zeit { color: var(--grau); }
 .zeile.vorgang .sp-art { display: flex; gap: 4px; align-items: center; }
 .kuerzel.befund-icon { min-width: 0; padding: 3px 6px; line-height: 0; background: #fdf1e3; color: #9a5b12; }
-.zeile.vorgang .sp-status { color: #1f2a33; font-weight: 600; white-space: normal; }
+.zeile.vorgang .sp-status { display: block; color: #1f2a33; font-weight: 600; white-space: normal; }
 .zeile.vorgang .sp-status small { display: block; font-weight: 400; color: var(--grau); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zeile.vorgang .sp-status small.vorgang-hinweis { color: #b4231a; }
 .sp-betrag { text-align: right; font-variant-numeric: tabular-nums; }
@@ -738,6 +735,11 @@ body.planr-app.plan-offen .kopf h1 { font-size: 15px; line-height: 22px; white-s
   min-width: 0; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 15px; font-weight: 650; line-height: 22px;
 }
+.plan-bezeichnung {
+  min-width: 0; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13px; font-weight: 650; line-height: 22px; color: var(--grau);
+}
+.plan-bezeichnung:empty { display: none; }
 .plan-befehle { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .plan-befehl {
   flex: 0 0 108px; width: 108px; height: 32px; padding: 0; box-sizing: border-box;
@@ -988,6 +990,7 @@ body.planr-app.plan-offen #clara-spalte.zieht { cursor: grabbing; user-select: n
   body.planr-app.plan-offen .plan-punkt { min-height: 0; padding: 2px 7px; font-size: 12px; }
   body.planr-app.plan-offen .plan-nav { width: 28px; height: 28px; }
   body.planr-app.plan-offen .plan-patient { max-width: 120px; }
+  body.planr-app.plan-offen .plan-bezeichnung { max-width: 140px; }
   body.planr-app.plan-offen main { border-radius: 0; }
   body.planr-app.plan-offen #clara-slot { grid-column: 1; margin: 0; }
   body.planr-app .blase,

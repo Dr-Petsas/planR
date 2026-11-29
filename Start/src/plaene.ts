@@ -18,6 +18,8 @@ export interface PlanKarte {
   befund?: string
   /** HKP liegt schon im Praxisprogramm (Text für die Liste) */
   imPvs?: string
+  /** Bezeichnung des Plans, z. B. „Brücke 14 auf 16“ */
+  bezeichnung?: string
   /** Kostenvoranschlag per E-Mail an den Patienten (Text für die Liste) */
   versendet?: string
   /** Zahl der Behandlungsschritte, die sich aus den Leistungen des Plans ergeben */
@@ -142,7 +144,20 @@ export function kartePrüfen(roh: unknown): PlanKarte | null {
     const titel = String(e.fallTitel ?? '').trim().slice(0, 160)
     if (titel) karte.fallTitel = titel
   }
+  const bezeichnung = String(e.bezeichnung ?? '').trim().slice(0, 80)
+  if (bezeichnung) karte.bezeichnung = bezeichnung
   return karte
+}
+
+export type Ampel = 'aus' | 'gelb' | 'gruen' | 'rot'
+
+/** Aus, bis der Plan im Praxisprogramm liegt. Danach gelb, genehmigt grün, abgelehnt rot. */
+export function ampelStand(p: { status?: string; imPvs?: string }): Ampel {
+  const status = p.status || ''
+  if (status === 'abgelehnt') return 'rot'
+  if (status === 'genehmigt' || status === 'in Behandlung') return 'gruen'
+  if (status === 'eingereicht' || p.imPvs) return 'gelb'
+  return 'aus'
 }
 
 /** Pläne mit derselben Fall-Kennung bleiben ein Block, in der Reihenfolge der Liste. */
@@ -398,6 +413,7 @@ export function hkpKarten(liste: HkpKopf[]): PlanKarte[] {
       art: 'Kasse',
       nummer: id,
       patient: h.patient?.label || h.versorgungText || 'HKP',
+      bezeichnung: String(h.versorgungText ?? '').trim(),
       betrag: Number(h.summen?.gesamt) || 0,
       status: h.status || 'wartet_auf_freigabe',
       geaendert: h.aktualisiert || h.erstellt || new Date(0).toISOString(),
