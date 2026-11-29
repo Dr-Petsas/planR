@@ -15,7 +15,9 @@ import { aboText, fotoZuschneiden, kontoMenu, persoenlichKarte } from './konto'
 import { abmelden, anmeldePopup, anmeldePopupEntfernen, ausPickadoc, benutzerBlock, benutzerLaden, benutzerZuordnen, ichLaden, sitzungBewachen, sitzungHinweis, sitzungHinweisLoeschen, type BenutzerZeile, type Ich, type PraxisZeile } from './anmeldung'
 import { planArbeit, planGespraechVergessen, planKiZug, planNameGesucht } from './arbeitClient'
 import { zuordnungOeffnen } from './zuordnungSeite'
-import { kastenSatz, OK, schemaVon, UK, type Kasten, type KastenGruppe } from './kasten'
+import {
+  dialogBefund, kastenSatz, kuerzelAusText, kuerzelZeilen, type BefundFeld, type Kasten, type KastenGruppe, type KuerzelZeile, type UebersichtSeite,
+} from './kasten'
 import { claraDa, dauerStufen, dauerText, geschlecht, kalenderErlaubt, motivFuerPlan, motivPasst, slotBadge, terminKurz, uhrZeiger, type TerminGrund, type TerminMotiv } from './termin'
 import { trainingOeffnen } from './training'
 import { schritteOeffnen } from './schritteSeite'
@@ -43,6 +45,9 @@ let name = ''
 let tag = ''
 /** Bei der Kasse: DS-Win mit Antrags- oder Zuschussdatum, DENSoffice nur mit Bewilligungsdatum. Abrechnung leer. */
 let planSicht = ''
+/** Zuletzt gezeichnete Übersicht, damit die KI-Zeile dieselbe Liste sieht. */
+let seitenAnzahl = ''
+let seitenPlaene: UebersichtSeite['plaene'] = []
 let sortSpalte: PlanSpalte | '' = ''
 let sortRichtung: 'auf' | 'ab' = 'auf'
 let offenKarten: PlanKarte[] = []
@@ -1052,50 +1057,33 @@ function claraSpalte(): HTMLElement {
 
 let kastenNr = 0
 
-/** Dieselbe Zahnkarte wie der Zahn-Knopf in der Liste, nicht der aus dem Satz nachgebaute Befund. */
-async function befundDerListe(patient: string, ersatz: Record<string, string>) {
-  const r = await apiJson<{ befund?: { zaehne?: Record<string, string> } }>(`/api/befund?patient=${encodeURIComponent(patient)}`)
-  const zaehne = r.befund?.zaehne
-  befundImChat(zaehne && Object.keys(zaehne).length ? zaehne : ersatz)
-}
+/** Kürzel, die neben dem Befundtext stehen – auch die aus dem Praxisprogramm, wenn der Satz selbst keine trägt. */
+const kuerzelAmKasten = new WeakMap<HTMLFormElement, KuerzelZeile[]>()
 
-/** Befund im Chat: dieselbe Karte wie in der Liste, nur zum Ansehen. */
-function befundImChat(schema: Record<string, string>) {
-  document.querySelector('.befund-blick')?.remove()
-  const dlg = document.createElement('div')
-  dlg.className = 'wahl befund-blick'
-  dlg.setAttribute('role', 'dialog')
-  dlg.setAttribute('aria-modal', 'true')
-  dlg.setAttribute('aria-label', 'Befund')
-  const zelle = (z: string) => {
-    const c = schema[z] || ''
-    const klasse = c === 'f' ? 'bz-zahn fehlt' : 'bz-zahn'
-    return `<div class="${klasse}"><b>${esc(c) || '&nbsp;'}</b></div>`
+function kuerzelZeichnen(liste: HTMLElement, zeilen: KuerzelZeile[]) {
+  liste.replaceChildren()
+  if (!zeilen.length) {
+    const leer = document.createElement('p')
+    leer.className = 'kuerzel-leer'
+    leer.textContent = 'In diesem Befund steht kein Kürzel.'
+    liste.append(leer)
+    return
   }
-  const nummern = (zs: string[]) => zs.map((z) => `<span class="bz-nr">${z}</span>`).join('')
-  dlg.innerHTML = `
-    <button type="button" class="wahl-grund" data-zu aria-label="Schließen"></button>
-    <div class="wahl-karte befund-karte">
-      <div class="wahl-kopf">
-        <h2>Befund (01)</h2>
-        <button type="button" data-zu aria-label="Schließen">✕</button>
-      </div>
-      <div class="bz-schema">
-        <div class="bz-reihe">${OK.map(zelle).join('')}</div>
-        <div class="bz-reihe nr">${nummern(OK)}</div>
-        <div class="bz-mitte"></div>
-        <div class="bz-reihe nr">${nummern(UK)}</div>
-        <div class="bz-reihe">${UK.map(zelle).join('')}</div>
-      </div>
-    </div>`
-  const zu = () => {
-    dlg.remove()
-    document.removeEventListener('keydown', taste)
+  const ul = document.createElement('ul')
+  ul.className = 'kuerzel-liste'
+  ul.setAttribute('aria-label', 'Befundkürzel')
+  for (const z of zeilen) {
+    const li = document.createElement('li')
+    const zahn = document.createElement('b')
+    zahn.textContent = z.zahn
+    const code = document.createElement('code')
+    code.textContent = z.code
+    const wort = document.createElement('span')
+    wort.textContent = z.bedeutung
+    li.append(zahn, code, wort)
+    ul.append(li)
   }
-  const taste = (ev: KeyboardEvent) => { if (ev.key === 'Escape') zu() }
-  document.addEventListener('keydown', taste)
-  dlg.querySelectorAll('[data-zu]').forEach((k) => k.addEventListener('click', zu))
-  document.body.append(dlg)
+  liste.append(ul)
 }
 
 function claraKasten(roh: { art?: string; titel?: string; hinweis?: string; text?: string; gruppen?: { frage?: string; punkte?: unknown; mehrere?: boolean }[]; patient?: string }) {
@@ -1121,13 +1109,7 @@ function claraKasten(roh: { art?: string; titel?: string; hinweis?: string; text
     text,
     gruppen,
   }
-  const schema = kasten.art === 'befund' ? schemaVon(kasten.text || '') : {}
   const patient = typeof roh.patient === 'string' && /^\d{1,9}$/.test(roh.patient) ? roh.patient : ''
-  if (Object.keys(schema).length > 0 || patient) {
-    if (patient) void befundDerListe(patient, schema)
-    else befundImChat(schema)
-    return
-  }
   const n = ++kastenNr
   const el = document.createElement('form')
   el.className = 'kasten'
@@ -1141,10 +1123,36 @@ function claraKasten(roh: { art?: string; titel?: string; hinweis?: string; text
   }
   let feld: HTMLTextAreaElement | null = null
   if (kasten.art === 'befund') {
+    const block = document.createElement('div')
+    block.className = 'kasten-befund'
     feld = document.createElement('textarea')
     feld.value = kasten.text || ''
     feld.rows = 4
-    el.append(feld)
+    feld.setAttribute('aria-label', 'Befund')
+    const neben = document.createElement('div')
+    neben.className = 'kuerzel-neben'
+    const ueber = document.createElement('p')
+    ueber.className = 'kuerzel-titel'
+    ueber.textContent = 'Befundkürzel'
+    const liste = document.createElement('div')
+    const zeigen = (zeilen: KuerzelZeile[]) => {
+      kuerzelAmKasten.set(el, zeilen)
+      kuerzelZeichnen(liste, zeilen)
+    }
+    const ausFeld = () => kuerzelAusText(feld?.value || '')
+    feld.addEventListener('input', () => zeigen(ausFeld()))
+    zeigen(ausFeld())
+    if (patient) {
+      void apiJson<{ befund?: { zaehne?: Record<string, string> } }>(`/api/befund?patient=${encodeURIComponent(patient)}`).then((r) => {
+        if (feld !== document.activeElement && !ausFeld().length) {
+          const ausPraxis = kuerzelZeilen(r.befund?.zaehne ?? {})
+          if (ausPraxis.length) zeigen(ausPraxis)
+        }
+      }).catch(() => {})
+    }
+    neben.append(ueber, liste)
+    block.append(feld, neben)
+    el.append(block)
   }
   const wahlen: HTMLInputElement[][] = []
   for (const [i, g] of (kasten.gruppen || []).entries()) {
@@ -1623,6 +1631,33 @@ async function planPerNamenOeffnen(text: string): Promise<string | null> {
   return `Ich öffne den Plan von ${p.patient} (${status}).`
 }
 
+/** Alles, was die Übersicht gerade zeigt: Liste, Filter und der offene, bearbeitbare Befund. */
+function seiteJetzt(): UebersichtSeite {
+  const befunde: BefundFeld[] = []
+  const dialog = dialogBefund()
+  if (dialog) befunde.push(dialog)
+  const formulare = [...document.querySelectorAll<HTMLFormElement>('#clara-verlauf form.kasten')].filter((form) => form.querySelector('textarea')).slice(-2)
+  for (const form of formulare) {
+    const feld = form.querySelector('textarea')
+    if (!feld) continue
+    const ausText = kuerzelAusText(feld.value)
+    const gezeigt = kuerzelAmKasten.get(form) ?? []
+    befunde.push({
+      titel: form.querySelector('h3')?.textContent || 'Befund',
+      text: feld.value,
+      kuerzel: ausText.length ? ausText : gezeigt,
+    })
+  }
+  return {
+    filter: name,
+    monat: tag,
+    sicht: planSicht,
+    anzahl: seitenAnzahl,
+    plaene: seitenPlaene,
+    befunde,
+  }
+}
+
 async function claraSenden(text: string) {
   claraLaeuft = true
   if (planBlick) {
@@ -1662,7 +1697,7 @@ async function claraSenden(text: string) {
     const r = await fetch('/api/clara/text', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, sitzung: claraSitzung(), plan }),
+      body: JSON.stringify({ text, sitzung: claraSitzung(), plan, ...(planBlick ? {} : { seite: seiteJetzt() }) }),
     })
     if (!r.ok || !r.body) throw new Error('weg')
     const reader = r.body.getReader()
@@ -1815,9 +1850,18 @@ function zeichnen() {
   const gefiltert = planFiltern(quelle, name, planSicht === 'offen' ? '' : tag)
   const sichtbar = sortSpalte ? planSortieren(gefiltert, sortSpalte, sortRichtung) : gefiltert
   const gesamt = planSicht === 'offen' ? offenKarten.length : plaene.filter((p) => p.status !== 'verworfen').length
+  seitenPlaene = sichtbar.slice(0, 40).map((p) => ({
+    patient: p.patient || 'Ohne Namen',
+    art: `${p.kuerzel} ${p.art}`.trim(),
+    status: p.vorgang ? (p.vorgang.phase === 'befund' ? STATUS.befund : STATUS.in_planung) : (STATUS[p.status] || p.status),
+    nummer: planSchein(p),
+    betrag: p.betrag ? euro(p.betrag) : '',
+    bezeichnung: p.bezeichnung || p.vorgang?.auftrag || '',
+  }))
   const planZahl = sichtbar.length === gesamt
     ? `${gesamt} ${gesamt === 1 ? 'Plan' : 'Pläne'}`
     : `${sichtbar.length} von ${gesamt}`
+  seitenAnzahl = planZahl
   const app = document.querySelector<HTMLDivElement>('#app')!
   const fokus = document.activeElement === document.getElementById('name')
   const cursor = fokus ? (document.getElementById('name') as HTMLInputElement).selectionStart : null

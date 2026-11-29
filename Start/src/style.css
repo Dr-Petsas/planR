@@ -473,6 +473,13 @@ body.planr-app .aktion.pvs-knopf.aus:hover {
 .befund-karte .pvs-info { margin: 0; }
 .bz-offen-text { color: #b0306a; font-weight: 600; }
 .bz-vorgang { margin: 0; font-size: 13px; }
+.bz-koerper { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.bz-legende { flex: 1 1 220px; min-width: 200px; margin: 0; }
+.kuerzel-titel { margin: 0 0 6px; font-size: 12px; font-weight: 700; }
+.kuerzel-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.kuerzel-liste li { display: grid; grid-template-columns: 2.2em 3.2em minmax(0, 1fr); gap: 6px; align-items: baseline; }
+.kuerzel-liste code { font-family: inherit; font-weight: 700; }
+.kuerzel-leer { margin: 0; font-size: 12.5px; color: var(--grau); }
 .bz-schema { display: flex; flex-direction: column; gap: 2px; align-self: center; padding: 10px 12px; border: 1px solid var(--linie); border-radius: 12px; }
 .bz-reihe { display: grid; grid-template-columns: repeat(16, 40px); gap: 3px; }
 .bz-reihe > :nth-child(8) { margin-right: 8px; }
@@ -489,9 +496,11 @@ body.planr-app .aktion.pvs-knopf.aus:hover {
 .bz-wahl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 10px; border-radius: 10px; background: #f4f7f8; }
 .bz-wahl > span { font-weight: 650; margin-right: 6px; }
 .bz-wahl button {
-  min-width: 36px; height: 32px; font: inherit; font-size: 13px; font-weight: 600; border: 1px solid var(--linie);
-  border-radius: 7px; background: #fff; cursor: pointer; color: var(--text);
+  min-width: 0; height: auto; min-height: 32px; padding: 4px 8px; font: inherit; font-size: 13px; font-weight: 600;
+  border: 1px solid var(--linie); border-radius: 7px; background: #fff; cursor: pointer; color: var(--text);
+  display: inline-flex; gap: 6px; align-items: baseline; text-align: left;
 }
+.bz-wahl button small { font-weight: 500; color: var(--grau); }
 .bz-wahl button:hover, .bz-wahl button.an { border-color: var(--akzent); background: var(--akzent-hell); }
 .bz-wahl input { width: 80px; height: 32px; font: inherit; font-size: 13px; padding: 0 8px; border: 1px solid var(--linie); border-radius: 7px; }
 .bz-hinweis { margin: 0; font-size: 12px; color: var(--grau); }
@@ -665,6 +674,10 @@ body.planr-app .plan-rahmen { flex: 1; width: 100%; min-height: 0; border: 0; bo
   padding: 8px; border: 1px solid var(--linie); border-radius: 8px; background: #fff;
   font: inherit; font-size: 13px; line-height: 1.35;
 }
+.kasten-befund { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(150px, .85fr); gap: 10px; align-items: start; }
+.kuerzel-neben { min-width: 0; }
+.kasten .kuerzel-titel { margin: 0 0 4px; color: var(--text); }
+@media (max-width: 640px) { .kasten-befund { grid-template-columns: 1fr; } }
 .kasten fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 4px; }
 .kasten legend { padding: 0; margin-bottom: 2px; font-size: 12.5px; color: var(--grau); }
 .kasten label { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.3; }

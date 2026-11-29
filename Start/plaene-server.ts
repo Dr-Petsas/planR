@@ -16,6 +16,7 @@ import {
   PVS_BEFUND, PVS_OFFEN, PVS_CONNECTOR, PVS_PLANER, PVS_SUCHE, NACHSTELL_PATIENT, bridgeFolgtEinstellung, bridgeKann, bridgeKannGemeldet, bridgePvsGemeldet, bridgeSollPvs, bridgeWaehlen, nachstellen, planInsPvsMoeglich, pvsFuerBridge, befundAuftrag, befundAusPvs, hkpFuerPvs, patientWaehlen, vermerkText, type PlanPatient, type PvsBefund, type PvsTreffer, type PvsVermerk, type PvsWahl,
 } from './src/pvs.ts'
 import { patientFuerLesen } from './src/pvsLesen.ts'
+import { satzMitSeite, seitePruefen } from './src/kasten.ts'
 import {
   AgentHub, Bremse, accessPruefen, accessSchluessel, auftragErlaubt, cookieWert, neuerSchluessel, neuerSetupCode, nurPruefung, paketSchluesselSetzen, schluesselHash, schluesselPasst,
   setupCodeFinden, setupCodeSetzen, Anwesenheit, neueOrtKennung, ortGueltig, type AccessEinstellung, type AgentListe, type AgentStand,
@@ -2414,9 +2415,9 @@ async function claraEndpunkt(req: IncomingMessage, res: ServerResponse, url: str
 /** Dieselbe Clara wie am Telefon, nur geschrieben. Die Praxis kommt aus der Anmeldung. */
 async function claraText(req: IncomingMessage, res: ServerResponse, w: Wer) {
   if (req.method !== 'POST' || !eigeneSeite(req)) return json(res, 403, { ok: false })
-  let daten: { text?: unknown; sitzung?: unknown; plan?: unknown }
+  let daten: { text?: unknown; sitzung?: unknown; plan?: unknown; seite?: unknown }
   try {
-    daten = JSON.parse(await lesenBody(req, 8000) || '{}')
+    daten = JSON.parse(await lesenBody(req, 20_000) || '{}')
   } catch {
     return json(res, 400, { ok: false })
   }
@@ -2442,7 +2443,12 @@ async function claraText(req: IncomingMessage, res: ServerResponse, w: Wer) {
     const antwort = await fetch(ziel, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clientId: verbund?.praxis ?? w.konto.clientId, sitzung, text, plan }),
+      body: JSON.stringify({
+        clientId: verbund?.praxis ?? w.konto.clientId,
+        sitzung,
+        text: satzMitSeite(text, seitePruefen(daten.seite)),
+        plan,
+      }),
       signal: AbortSignal.timeout(120000),
     })
     if (!antwort.ok || !antwort.body) {

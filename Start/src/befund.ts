@@ -4,6 +4,7 @@
  * Abrechnung) und von hier aus einen neuen Plan für den Patienten anfangen.
  */
 import { apiJson } from './api'
+import { bedeutungVon, befundLesbar, dialogBefundSetzen, kuerzelZeilen } from './kasten'
 import type { PatientKennung } from './plaene'
 import type { Stammdaten } from './patientensuche'
 
@@ -74,6 +75,7 @@ export function befundZeigen(kennung: PatientKennung, titel: string, u: BefundUm
 
   const zu = () => {
     quelle?.close()
+    dialogBefundSetzen(null)
     dlg.remove()
     document.removeEventListener('keydown', taste)
   }
@@ -173,8 +175,18 @@ export function befundZeigen(kennung: PatientKennung, titel: string, u: BefundUm
     </div>`
   }
 
+  function legende(x: Befund): string {
+    const zeilen = kuerzelZeilen(x.zaehne)
+    const liste = zeilen.length
+      ? `<ul class="kuerzel-liste">${zeilen.map((z) => `<li><b>${esc(z.zahn)}</b><code>${esc(z.code)}</code><span>${esc(z.bedeutung)}</span></li>`).join('')}</ul>`
+      : '<p class="kuerzel-leer">Kein Befundkürzel. Zähne ohne Eintrag sind vorhanden.</p>'
+    return `<aside class="bz-legende" aria-label="Befundkürzel"><p class="kuerzel-titel">Befundkürzel</p>${liste}</aside>`
+  }
+
   function zeichnen() {
     const x = b
+    const zeilen = x ? kuerzelZeilen(x.zaehne) : []
+    dialogBefundSetzen(x ? { titel: x.label || `Patient ${x.patient}`, text: befundLesbar(zeilen), kuerzel: zeilen } : null)
     const offen = x ? Object.keys(x.offen).length : 0
     const v = x?.vorgang
     const kopf = x
@@ -191,7 +203,7 @@ export function befundZeigen(kennung: PatientKennung, titel: string, u: BefundUm
     const auswahl = x && wahl
       ? `<div class="bz-wahl" role="group" aria-label="Befund ${wahl}">
           <span>Zahn ${wahl}:</span>
-          ${SCHNELL.map(([c, t]) => `<button type="button" data-code="${c}" title="${esc(t)}"${(x.zaehne[wahl] ?? '') === c ? ' class="an"' : ''}>${c || '–'}</button>`).join('')}
+          ${SCHNELL.map(([c, t]) => `<button type="button" data-code="${c}"${(x.zaehne[wahl] ?? '') === c ? ' class="an"' : ''}><b>${c || '–'}</b><small>${esc(t || bedeutungVon(c))}</small></button>`).join('')}
           <form data-frei><input type="text" maxlength="6" placeholder="Kürzel" aria-label="anderes Kürzel" autocomplete="off" spellcheck="false"></form>
         </div>`
       : ''
@@ -205,7 +217,7 @@ export function befundZeigen(kennung: PatientKennung, titel: string, u: BefundUm
           <h2>Befund (01) · ${kopf}</h2>
           <button type="button" data-zu aria-label="Schließen">✕</button>
         </div>
-        ${x ? `<p class="pvs-info">${herkunft}</p>${vorgang}${schema(x)}${auswahl}
+        ${x ? `<p class="pvs-info">${herkunft}</p>${vorgang}<div class="bz-koerper">${schema(x)}${legende(x)}</div>${auswahl}
           <p class="bz-hinweis">${wahl ? 'Kürzel wählen oder eintippen und Enter.' : `Zahn anklicken zum Ändern. Rosa = noch nicht in ${esc(x.pvs)}; gilt aber schon für den nächsten Plan und für ${esc(u.assistentin)}.`}</p>` : ''}
         <p class="pvs-status" role="status">${laeuft === 'liest' ? 'Befund wird aus dem Praxisprogramm geholt …' : laeuft === 'stamm' ? 'Stammdaten werden geholt …' : esc(meldung)}</p>
         ${x && unbestaetigt ? '<p class="bz-vorgang"><b>Stimmt der Befund so?</b> Zum Ändern einen Zahn anklicken, sonst bestätigen.</p>' : ''}

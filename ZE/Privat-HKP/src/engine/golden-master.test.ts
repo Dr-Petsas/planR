@@ -76,6 +76,50 @@ describe('Golden Master: Privat-HKP Abrechnungsstabilität', () => {
     const k0 = kalkulieren(basis, STANDARD_EINSTELLUNGEN)
     const k1 = kalkulieren(hoch, STANDARD_EINSTELLUNGEN)
     expect(k1.gesamt).toBeGreaterThan(k0.gesamt)
-    expect({ basis: kurz(k0), hoch: kurz(k1) }).toMatchInlineSnapshot()
+    expect({ basis: kurz(k0), hoch: kurz(k1) }).toMatchInlineSnapshot(`
+      {
+        "basis": {
+          "goz": [
+            "0010×1@2.3=12.94",
+            "0030×1@2.3=25.87",
+            "2210@26×1@2.3=217.06",
+            "2270@26×1@2.3=34.93",
+            "2290@26×1@2.3=23.28",
+            "3×1@2.3=20.11",
+            "6×1@2.3=13.41",
+          ],
+          "laborAnzahl": 6,
+          "summen": {
+            "gesamt": 677.55,
+            "honorar": 347.6,
+            "labor": 308.36,
+            "material": 0,
+            "mwst": 21.59,
+          },
+        },
+        "hoch": {
+          "goz": [
+            "0010×1@3.5=19.68",
+            "0030×1@3.5=39.37",
+            "0070×1@3.5=9.84",
+            "0090@26×1@3.5=11.81",
+            "2030@24-28×1@3.5=12.80",
+            "2210@26×1@3.5=330.31",
+            "2270@26×1@3.5=53.15",
+            "2290@26×1@3.5=35.43",
+            "3×1@3.5=30.60",
+            "6×1@3.5=20.40",
+          ],
+          "laborAnzahl": 6,
+          "summen": {
+            "gesamt": 971.81,
+            "honorar": 563.39,
+            "labor": 381.7,
+            "material": 0,
+            "mwst": 26.72,
+          },
+        },
+      }
+    `)
   })
 })
