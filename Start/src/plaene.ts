@@ -37,6 +37,8 @@ export interface PlanKarte {
   /** Gemeinsamer Fall aus Implantation und Prothese */
   fall?: string
   fallTitel?: string
+  /** Was das Praxisprogramm zum Kassenstand gespeichert hat, wenn es mehr sagt als die Ampel (Text an der Ampel) */
+  hinweis?: string
 }
 
 /** Lauf 1 ist A001, 934 ist A934, 1000 ist B001. Clara-Nummern wie C002 bleiben unverändert. */
@@ -154,11 +156,15 @@ export type Ampel = 'aus' | 'gelb' | 'gruen' | 'rot'
 /** Noch nicht freigegeben: weder ins Praxisprogramm noch mit leuchtender Ampel. */
 export const entwurfStatus = (status?: string) => !status || status === 'entwurf' || status === 'wartet_auf_freigabe'
 
-/** Ampel: Kasse übertragen gelb, bis entschieden. Ein freigegebener Privatplan ist grün. Entwürfe leuchten nicht. */
+/**
+ * Ampel: Kasse übertragen gelb, bis entschieden. Ein freigegebener Privatplan ist grün. Entwürfe leuchten nicht.
+ * „unklar“ leuchtet nie: Das Praxisprogramm hat den Plan beendet, ohne dass PlanR den Grund kennt.
+ */
 export function ampelStand(p: { status?: string; imPvs?: string; art?: string }): Ampel {
   const status = p.status || ''
   if (entwurfStatus(status)) return 'aus'
   if (p.art === 'Privat') return 'gruen'
+  if (status === 'unklar') return 'aus'
   if (status === 'abgelehnt') return 'rot'
   if (status === 'genehmigt' || status === 'in Behandlung') return 'gruen'
   if (status === 'eingereicht' || p.imPvs) return 'gelb'
@@ -173,6 +179,7 @@ export function freigabeText(status?: string): 'Entwurf' | 'freigegeben' {
 /** Wort an der Ampel. Leer, solange nichts an die Kasse ging. */
 export function genehmigungText(status?: string): string {
   if (status === 'abgelehnt') return 'nicht genehmigt'
+  if (status === 'unklar') return 'unklar'
   if (status === 'genehmigt' || status === 'in Behandlung') return 'genehmigt'
   if (status === 'eingereicht') return 'gesendet'
   return ''
@@ -369,6 +376,155 @@ export function planFiltern(plaene: PlanKarte[], name: string, tag: string, plan
   })
 }
 
+/**
+ * Die vier Spalten der Übersicht als feste Wörter. Mit ihnen zählt PlanR für die KI-Zeile und filtert die Liste;
+ * dieselben Wörter stehen im Block `uebersicht` an Clara und im Ereignis `uebersicht` zurück.
+ */
+export const SPALTEN_WERTE = {
+  freigabe: ['entwurf', 'freigegeben'],
+  uebertragung: ['uebertragen', 'leer'],
+  // „unklar“ ist ein eigener Wert: nie „genehmigt“ und nie „leer“.
+  genehmigung: ['leer', 'gesendet', 'genehmigt', 'nicht genehmigt', 'privat', 'unklar'],
+  art: ['kasse', 'privat'],
+} as const
+export type Spalte = keyof typeof SPALTEN_WERTE
+export const SPALTEN = Object.keys(SPALTEN_WERTE) as Spalte[]
+export type SpaltenFilter = { -readonly [S in Spalte]?: (typeof SPALTEN_WERTE)[S][number] }
+export type SpaltenWorte = Required<SpaltenFilter>
+
+function wortVon<S extends Spalte>(spalte: S, roh: unknown): SpaltenWorte[S] | undefined {
+  return (SPALTEN_WERTE[spalte] as readonly string[]).includes(roh as string) ? roh as SpaltenWorte[S] : undefined
+}
+
+/** Was die Zeile in den vier Spalten zeigt. Genehmigung ist das Wort an der Ampel, „privat“ beim grünen Privatplan. */
+export function spaltenVon(p: Pick<PlanKarte, 'status' | 'imPvs' | 'art'>): SpaltenWorte {
+  const privat = p.art === 'Privat'
+  const wort = privat && ampelStand(p) === 'gruen' ? 'privat' : genehmigungText(p.status)
+  return {
+    freigabe: freigabeText(p.status) === 'Entwurf' ? 'entwurf' : 'freigegeben',
+    uebertragung: p.imPvs ? 'uebertragen' : 'leer',
+    genehmigung: wortVon('genehmigung', wort) ?? 'leer',
+    art: privat ? 'privat' : 'kasse',
+  }
+}
+
+/** Gezählt und nach Spalten gefiltert werden Pläne: keine verworfenen, keine laufenden Befund-Zeilen ohne Plan. */
+export const istPlanZeile = (p: Pick<PlanKarte, 'status' | 'vorgang'>) => p.status !== 'verworfen' && !p.vorgang
+
+export interface UebersichtZeile extends SpaltenWorte { anzahl: number }
+/** Block `uebersicht` für Clara: nur Zahlen je Kombination der vier Spalten, keine Namen, Nummern oder Beträge. */
+export interface UebersichtBlock { v: 1; gesamt: number; eingegrenzt: boolean; zeilen: UebersichtZeile[] }
+
+const UEBERSICHT_ZEILEN_MAX = 20
+const UEBERSICHT_BYTES_MAX = 3000
+const kombination = (w: SpaltenWorte) => SPALTEN.map((s) => (SPALTEN_WERTE[s] as readonly string[]).indexOf(w[s])).join('.')
+
+/** Zählt die Liste der Übersicht. `eingegrenzt`: auf der Seite steht gerade ein Name oder ein Tag als Filter. */
+export function uebersichtZaehlen(plaene: PlanKarte[], eingegrenzt: boolean): UebersichtBlock {
+  const je = new Map<string, UebersichtZeile>()
+  for (const p of plaene) {
+    if (!istPlanZeile(p)) continue
+    const w = spaltenVon(p)
+    const k = kombination(w)
+    const z = je.get(k)
+    if (z) z.anzahl += 1
+    else je.set(k, { ...w, anzahl: 1 })
+  }
+  const zeilen = [...je.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, z]) => z)
+  return { v: 1, gesamt: zeilen.reduce((s, z) => s + z.anzahl, 0), eingegrenzt, zeilen }
+}
+
+const ganzeZahl = (x: unknown, ab: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= ab && x <= 99999
+
+/**
+ * Block aus dem Browser prüfen und aus den erlaubten Feldern neu aufbauen. Passt ein Wert nicht, entfällt der
+ * ganze Block (null): unbekanntes Wort, Zahl außerhalb, mehr als 20 Zeilen, doppelte Kombination, falsche Summe.
+ */
+export function uebersichtPruefen(roh: unknown): UebersichtBlock | null {
+  if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return null
+  const b = roh as Record<string, unknown>
+  if (b.v !== 1 || !ganzeZahl(b.gesamt, 0)) return null
+  if (b.eingegrenzt !== undefined && typeof b.eingegrenzt !== 'boolean') return null
+  if (!Array.isArray(b.zeilen) || b.zeilen.length > UEBERSICHT_ZEILEN_MAX) return null
+  const gesehen = new Set<string>()
+  const zeilen: UebersichtZeile[] = []
+  let summe = 0
+  for (const z of b.zeilen as unknown[]) {
+    if (!z || typeof z !== 'object') return null
+    const r = z as Record<string, unknown>
+    const freigabe = wortVon('freigabe', r.freigabe)
+    const uebertragung = wortVon('uebertragung', r.uebertragung)
+    const genehmigung = wortVon('genehmigung', r.genehmigung)
+    const art = wortVon('art', r.art)
+    if (!freigabe || !uebertragung || !genehmigung || !art || !ganzeZahl(r.anzahl, 1)) return null
+    const zeile: UebersichtZeile = { freigabe, uebertragung, genehmigung, art, anzahl: r.anzahl }
+    const k = kombination(zeile)
+    if (gesehen.has(k)) return null
+    gesehen.add(k)
+    summe += zeile.anzahl
+    zeilen.push(zeile)
+  }
+  if (summe !== b.gesamt) return null
+  const block: UebersichtBlock = { v: 1, gesamt: summe, eingegrenzt: b.eingegrenzt === true, zeilen }
+  return new TextEncoder().encode(JSON.stringify(block)).length <= UEBERSICHT_BYTES_MAX ? block : null
+}
+
+/** Filter aus dem Ereignis `uebersicht`. Unbekanntes Feld oder unbekannter Wert: das ganze Ereignis gilt nicht (null). */
+export function spaltenFilterLesen(roh: unknown): SpaltenFilter | null {
+  if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return null
+  const filter: SpaltenFilter = {}
+  for (const [feld, wert] of Object.entries(roh as Record<string, unknown>)) {
+    if (!(SPALTEN as string[]).includes(feld)) return null
+    const spalte = feld as Spalte
+    const wort = wortVon(spalte, wert)
+    if (!wort) return null
+    Object.assign(filter, { [spalte]: wort })
+  }
+  return filter
+}
+
+export const spaltenFilterAn = (filter: SpaltenFilter) => SPALTEN.some((s) => filter[s] !== undefined)
+
+/** Spaltenfilter über die Liste. Solange einer gilt, bleiben Befund-Zeilen ohne Plan weg: sonst stimmt die Zahl nicht. */
+export function spaltenFiltern(plaene: PlanKarte[], filter: SpaltenFilter): PlanKarte[] {
+  if (!spaltenFilterAn(filter)) return plaene
+  return plaene.filter((p) => {
+    if (!istPlanZeile(p)) return false
+    const w = spaltenVon(p)
+    return SPALTEN.every((s) => filter[s] === undefined || w[s] === filter[s])
+  })
+}
+
+/** Für die Adresse der Seite: „genehmigung:genehmigt,art:kasse“. Leer ohne Filter. */
+export function spaltenFilterAlsText(filter: SpaltenFilter): string {
+  return SPALTEN.filter((s) => filter[s] !== undefined).map((s) => `${s}:${filter[s]}`).join(',')
+}
+
+/** Gegenstück zu spaltenFilterAlsText. Ein Text, der nicht passt, ergibt keinen Filter. */
+export function spaltenFilterAusText(text: string): SpaltenFilter {
+  if (!text.trim()) return {}
+  const roh: Record<string, string> = {}
+  for (const teil of text.split(',')) {
+    const trenn = teil.indexOf(':')
+    if (trenn < 1 || teil.slice(0, trenn) in roh) return {}
+    roh[teil.slice(0, trenn)] = teil.slice(trenn + 1)
+  }
+  return spaltenFilterLesen(roh) ?? {}
+}
+
+const SPALTEN_WORT: { [S in Spalte]: Record<SpaltenWorte[S], string> } = {
+  freigabe: { entwurf: 'Entwürfe', freigegeben: 'freigegeben' },
+  uebertragung: { uebertragen: 'übertragen', leer: 'nicht übertragen' },
+  genehmigung: { leer: 'ohne Genehmigungsvermerk', gesendet: 'an die Kasse gesendet', genehmigt: 'genehmigt', 'nicht genehmigt': 'nicht genehmigt', privat: 'privat, freigegeben', unklar: 'Stand bei der Kasse unklar' },
+  art: { kasse: 'Kassenpläne', privat: 'Privatpläne' },
+}
+
+/** Die gesetzten Spaltenfilter mit ihrer Beschriftung für die Leiste über der Liste. */
+export function spaltenFilterWorte(filter: SpaltenFilter): { spalte: Spalte; text: string }[] {
+  return SPALTEN.filter((s) => filter[s] !== undefined)
+    .map((s) => ({ spalte: s, text: (SPALTEN_WORT[s] as Record<string, string>)[filter[s] as string] }))
+}
+
 interface HkpKopf {
   id?: string
   status?: string
@@ -412,24 +568,96 @@ export interface DswinHkpOffen {
   antrag?: string | null
   genehmigt?: string | null
   eingliederung?: string | null
+  /**
+   * DS-Win: Kennzeichen „wird nicht abgerechnet“, so wie es im Plan steht (J oder N).
+   * Fehlt bei DENSoffice, Z1 und bei einer Bridge vor 2.0.14.
+   */
+  wna?: string | null
+  /** DS-Win: Tag der letzten Änderung am Plan */
+  geaendert?: string | null
 }
 
 const kassenDatum = (s: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(s ?? '')) ? String(s) : ''
 
+/** Zeile der Bridge für die Liste „Bei der Kasse“. Unbekannte Felder fallen weg. */
+export function kassenZeileAusBridge(h: Record<string, unknown>): DswinHkpOffen {
+  const geaendert = kassenDatum(h.geaendert)
+  return {
+    praxis: Number(h.praxis) || undefined,
+    patient: String(h.patient ?? ''),
+    number: Number(h.number),
+    title: String(h.title ?? '').slice(0, 80),
+    name: String(h.name ?? '').slice(0, 80),
+    vorname: String(h.vorname ?? '').slice(0, 80),
+    antrag: h.antrag ? String(h.antrag) : null,
+    genehmigt: String(h.genehmigt ?? ''),
+    eingliederung: h.eingliederung ? String(h.eingliederung) : null,
+    ...(h.wna === undefined || h.wna === null ? {} : { wna: String(h.wna).slice(0, 2) }),
+    ...(geaendert ? { geaendert } : {}),
+  }
+}
+
+/** „wird nicht abgerechnet“: nein (N, leer oder nicht geliefert), ja (J) oder ein Wert, den PlanR nicht kennt. */
+export function wnaStand(wna: unknown): 'nein' | 'ja' | 'unbekannt' {
+  if (wna === undefined || wna === null) return 'nein'
+  const w = String(wna).trim().toUpperCase()
+  if (w === '' || w === 'N') return 'nein'
+  return w === 'J' ? 'ja' : 'unbekannt'
+}
+
+export const WNA_OHNE_ZUSCHUSS = 'In DS-Win ohne Zuschussdatum auf „wird nicht abgerechnet“ gesetzt: abgelehnt, fehlerhaft oder zurückgezogen.'
+export const WNA_MIT_ZUSCHUSS = 'In DS-Win mit Zuschussdatum auf „wird nicht abgerechnet“ gesetzt: ersetzt, beendet oder zurückgezogen. Den Stand zeigt DS-Win.'
+export const WNA_UNBEKANNT = 'Das Kennzeichen „wird nicht abgerechnet“ hat in DS-Win einen Wert, den PlanR nicht kennt. Den Stand zeigt DS-Win.'
+
+/**
+ * Stand bei der Kasse aus den Feldern des Praxisprogramms. DS-Win setzt „wird nicht abgerechnet“, wenn die Praxis
+ * eine Ablehnung oder einen fehlerhaften Antrag verarbeitet, und am Ursprungsplan eines Änderungsantrags
+ * (Dampsoft, Programmbedienung e-health 5.4, 13.10, 13.11 und 14.12 bis 14.17). Das Kennzeichen lässt sich auch
+ * von Hand setzen. Ohne Zuschussdatum gilt der Plan deshalb als nicht genehmigt; mit Zuschussdatum sagt das
+ * Kennzeichen nicht, ob er ersetzt, beendet oder zurückgezogen ist: unklar, nie grün.
+ * Solange die Praxis eine Ablehnung in DS-Win nicht verarbeitet hat, fehlt das Kennzeichen und der Plan bleibt eingereicht.
+ */
+export function kassenStand(h: Pick<DswinHkpOffen, 'antrag' | 'genehmigt' | 'eingliederung' | 'wna'>): { status: string; hinweis?: string } | null {
+  const genehmigt = kassenDatum(h.genehmigt)
+  if (!genehmigt && !kassenDatum(h.antrag)) return null
+  const wna = wnaStand(h.wna)
+  if (wna === 'unbekannt') return { status: 'unklar', hinweis: WNA_UNBEKANNT }
+  if (wna === 'ja') return genehmigt ? { status: 'unklar', hinweis: WNA_MIT_ZUSCHUSS } : { status: 'abgelehnt', hinweis: WNA_OHNE_ZUSCHUSS }
+  return { status: genehmigt ? (kassenDatum(h.eingliederung) ? 'in Behandlung' : 'genehmigt') : 'eingereicht' }
+}
+
+/**
+ * Tage, nach denen nicht genehmigte und unklare Zeilen aus der Liste „Bei der Kasse“ fallen.
+ * null: Sie bleiben stehen, bis DS-Win sie nicht mehr liefert. Eine Zahl hier genügt für die Frist.
+ */
+export const KASSE_ERLEDIGT_FRIST_TAGE: number | null = null
+
 /**
  * DENSoffice schreibt die Antragsnummer in den Plansatz, auch ohne Telematik und ohne Versand.
  * In der Liste bleiben dort nur Pläne mit Bewilligungsdatum. DS-Win und Z1 behalten ihr Antragsdatum.
+ * Mit einer Frist fallen nicht genehmigte und unklare Zeilen weg, gezählt ab der letzten Änderung im
+ * Praxisprogramm, sonst ab Zuschuss- oder Antragsdatum.
  */
-export function kassenZeileZeigen(pvs: string, zeile: { antrag?: string | null; genehmigt?: string | null }): boolean {
-  if (pvs !== 'dens') return true
-  return kassenDatum(zeile.genehmigt).length > 0
+export function kassenZeileZeigen(
+  pvs: string,
+  zeile: Pick<DswinHkpOffen, 'antrag' | 'genehmigt' | 'eingliederung' | 'wna' | 'geaendert'>,
+  fristTage: number | null = KASSE_ERLEDIGT_FRIST_TAGE,
+  heute: Date = new Date(),
+): boolean {
+  if (pvs === 'dens' && !kassenDatum(zeile.genehmigt)) return false
+  if (fristTage === null) return true
+  const status = kassenStand(zeile)?.status
+  if (status !== 'abgelehnt' && status !== 'unklar') return true
+  const seit = kassenDatum(zeile.geaendert) || kassenDatum(zeile.genehmigt) || kassenDatum(zeile.antrag)
+  const tage = (heute.getTime() - new Date(`${seit}T12:00:00`).getTime()) / 86_400_000
+  return !seit || !Number.isFinite(tage) || tage <= fristTage
 }
 
 /**
  * Kontrollbuch aus DS-Win oder DENS: Antrag ohne Zuschuss ist eingereicht,
  * Zuschussdatum ist genehmigt, mit Eingliederung in Behandlung. Abgerechnete
  * Pläne kommen nicht an. DENSoffice-Zeilen ohne Bewilligung filtert kassenZeileZeigen vorher.
- * Kein Link in den Planer.
+ * „wird nicht abgerechnet“ aus DS-Win: siehe kassenStand. Kein Link in den Planer.
  */
 export function hkpOffenKarten(liste: DswinHkpOffen[]): PlanKarte[] {
   const karten: PlanKarte[] = []
@@ -444,6 +672,7 @@ export function hkpOffenKarten(liste: DswinHkpOffen[]): PlanKarte[] {
     const wer = [name || `Patient ${patientNr}`, patientNr, titel].filter(Boolean).join(' · ')
     const praxis = Number(h.praxis)
     const stand = genehmigt || antrag
+    const kasse = kassenStand(h)!
     karten.push({
       modul: 'dswin-hkp',
       kuerzel: 'HKP',
@@ -452,9 +681,10 @@ export function hkpOffenKarten(liste: DswinHkpOffen[]): PlanKarte[] {
       schein: String(nummer),
       patient: wer.slice(0, 160),
       betrag: 0,
-      status: genehmigt ? (kassenDatum(h.eingliederung) ? 'in Behandlung' : 'genehmigt') : 'eingereicht',
+      status: kasse.status,
       geaendert: `${stand}T12:00:00`,
       kennung: { patient: patientNr },
+      ...(kasse.hinweis ? { hinweis: kasse.hinweis } : {}),
       ...(Number.isInteger(praxis) && praxis >= 1 && praxis <= 9 ? { praxis } : {}),
     })
   }

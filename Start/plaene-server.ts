@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import {
-  befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, kassenZeileZeigen, kennungVon, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planNummer,
+  befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, kassenZeileAusBridge, kassenZeileZeigen, kennungVon, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planNummer, uebersichtPruefen,
   type Eingang, type Grab, type PlanKarte,
 } from './src/plaene.ts'
 import { planerZuModul } from './src/planer.ts'
@@ -16,6 +16,7 @@ import {
   PVS_BEFUND, PVS_OFFEN, PVS_CONNECTOR, PVS_PLANER, PVS_SUCHE, NACHSTELL_PATIENT, bridgeFolgtEinstellung, bridgeKann, bridgeKannGemeldet, bridgePvsGemeldet, bridgeSollPvs, bridgeWaehlen, nachstellen, planInsPvsMoeglich, pvsFuerBridge, befundAuftrag, befundAusPvs, hkpFuerPvs, patientWaehlen, vermerkText, type PlanPatient, type PvsBefund, type PvsTreffer, type PvsVermerk, type PvsWahl,
 } from './src/pvs.ts'
 import { patientFuerLesen } from './src/pvsLesen.ts'
+import { zaehlungSicher } from './src/pvsZaehlung.ts'
 import {
   AgentHub, Bremse, accessPruefen, accessSchluessel, auftragErlaubt, cookieWert, neuerSchluessel, neuerSetupCode, nurPruefung, paketSchluesselSetzen, schluesselHash, schluesselPasst,
   setupCodeFinden, setupCodeSetzen, Anwesenheit, neueOrtKennung, ortGueltig, type AccessEinstellung, type AgentListe, type AgentStand,
@@ -1224,17 +1225,7 @@ async function pvsLesen(req: IncomingMessage, w: Wer, art: string, q: URLSearchP
             : `${c.name}: ${String(r.daten.error ?? `HTTP ${r.status}`)}`,
         })
       }
-      const plaene = (r.daten.items ?? []).slice(0, 2000).map((h) => ({
-        praxis: Number(h.praxis) || undefined,
-        patient: String(h.patient ?? ''),
-        number: Number(h.number),
-        title: String(h.title ?? '').slice(0, 80),
-        name: String(h.name ?? '').slice(0, 80),
-        vorname: String(h.vorname ?? '').slice(0, 80),
-        antrag: h.antrag ? String(h.antrag) : null,
-        genehmigt: String(h.genehmigt ?? ''),
-        eingliederung: h.eingliederung ? String(h.eingliederung) : null,
-      })).filter((h) => kassenZeileZeigen(c.id!, h))
+      const plaene = (r.daten.items ?? []).slice(0, 2000).map(kassenZeileAusBridge).filter((h) => kassenZeileZeigen(c.id!, h))
       return json(res, 200, { ok: true, plaene })
     }
     const id = q.get('patient') ?? ''
@@ -2414,7 +2405,7 @@ async function claraEndpunkt(req: IncomingMessage, res: ServerResponse, url: str
 /** Dieselbe Clara wie am Telefon, nur geschrieben. Die Praxis kommt aus der Anmeldung. */
 async function claraText(req: IncomingMessage, res: ServerResponse, w: Wer) {
   if (req.method !== 'POST' || !eigeneSeite(req)) return json(res, 403, { ok: false })
-  let daten: { text?: unknown; sitzung?: unknown; plan?: unknown }
+  let daten: { text?: unknown; sitzung?: unknown; plan?: unknown; uebersicht?: unknown }
   try {
     daten = JSON.parse(await lesenBody(req, 8000) || '{}')
   } catch {
@@ -2431,6 +2422,9 @@ async function claraText(req: IncomingMessage, res: ServerResponse, w: Wer) {
     nummer: String(roh.nummer ?? '').slice(0, 40),
     modul: String(roh.modul ?? '').slice(0, 20),
   } : undefined
+  // Zahlen der Übersicht für Fragen zur Liste: nur ohne offenen Plan, aus den erlaubten Feldern neu aufgebaut.
+  // Passt ein Wert nicht, geht der Block nicht mit; der Satz selbst geht trotzdem an Clara.
+  const uebersicht = plan ? null : uebersichtPruefen(daten.uebersicht)
   // Gekoppelte Konten: geschrieben wird mit der Clara des Kontos, das MAS dafür meldet.
   const verbund = claraImVerbund(await zugaengeLesen(), w.konto.clientId, (await berechtigung(w.konto.clientId))?.claraVerbund)
   const ziel = process.env.CLARA_TEXT_URL?.trim() || 'http://127.0.0.1:8124/zug'
@@ -2442,7 +2436,7 @@ async function claraText(req: IncomingMessage, res: ServerResponse, w: Wer) {
     const antwort = await fetch(ziel, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clientId: verbund?.praxis ?? w.konto.clientId, sitzung, text, plan }),
+      body: JSON.stringify({ clientId: verbund?.praxis ?? w.konto.clientId, sitzung, text, plan, ...(uebersicht ? { uebersicht } : {}) }),
       signal: AbortSignal.timeout(120000),
     })
     if (!antwort.ok || !antwort.body) {
@@ -2800,6 +2794,7 @@ if (process.env.PLANR_RECHNUNGEN === '1') {
  * GET /api/intern/pvs/patienten?clientId=&q= · /api/intern/pvs/patient?clientId=&patient=
  * Für Clara (MAS) bei PlanR-Praxen ohne MAS: Patienten aus dem PVS der Praxis, nur über ihre verbundene Bridge.
  * GET /api/intern/praxiskatalog?clientId=: Preise & Positionen, die PlanR aus dem PVS übernommen hat (für Claras HKP).
+ * GET /api/intern/pvs/hkp-zaehlung?clientId=: Anzahl je Kassenstand und Feldbelegung in DS-Win (internHkpZaehlung).
  * Schlüssel wie MAS→PlanR-Gegenrichtung (PLANR_HKP_KEY), nie mit Sitzungs-Cookie.
  */
 async function internPvs(req: IncomingMessage, res: ServerResponse, url: string, query: string) {
@@ -2821,6 +2816,7 @@ async function internPvs(req: IncomingMessage, res: ServerResponse, url: string,
   if (url === '/api/intern/pvs/patienten') return internPatienten(req, w, q, res)
   if (url === '/api/intern/pvs/befund') return internBefund(req, w, q, res)
   if (url === '/api/intern/pvs/leistungen') return internLeistungen(req, w, q, res)
+  if (url === '/api/intern/pvs/hkp-zaehlung') return internHkpZaehlung(req, w, q, res)
   if (url === '/api/intern/pvs/doku') return internDoku(req, w, res)
   if (url.startsWith('/api/intern/befund/')) return internBefundAendern(req, w, url, res)
   await pvsLesen(req, w, url.slice('/api/intern/pvs/'.length), q, res)
@@ -2973,6 +2969,33 @@ async function internLeistungen(req: IncomingMessage, w: Wer, q: URLSearchParams
       zahn: String(e.zahn ?? '').slice(0, 2), anzahl: Number(e.anzahl) || 0,
     }))
     return json(res, 200, { ok: true, pvs: c.name, leistungen })
+  } catch (e) {
+    return json(res, 503, { ok: false, pvs: c.name, meldung: stumm(c, e) })
+  }
+}
+
+/** Praxen, für die die Zählabfrage der Kassenstände freigegeben ist: nur das Medical Center. */
+const ZAEHLUNG_PRAXEN = new Set(['MEe4ZQHEzOPzLcexyhdT'])
+
+/**
+ * GET /api/intern/pvs/hkp-zaehlung?clientId=: Wie DS-Win die Kassenstände der Pläne speichert, als Anzahl je Stand und
+ * je Feldbelegung. Nur lesen, nur für freigegebene Praxen, nur mit dem MAS-Schlüssel. Die Antwort der Bridge geht nur
+ * weiter, wenn sie nichts als Anzahlen und Kennzeichen enthält (zaehlungSicher): kein Name, keine Nummer, kein Datum.
+ */
+async function internHkpZaehlung(req: IncomingMessage, w: Wer, q: URLSearchParams, res: ServerResponse) {
+  if (req.method !== 'GET') return json(res, 405, { ok: false })
+  if (!ZAEHLUNG_PRAXEN.has(q.get('clientId') ?? '')) return json(res, 403, { ok: false, meldung: 'Für diese Praxis ist die Abfrage nicht freigegeben.' })
+  const c = await pvsConnector(req, w, 'suche')
+  if (!c.rufen) return wegFehler(res, c)
+  if (c.id !== 'dampsoft') return json(res, 501, { ok: false, pvs: c.name, meldung: `Die Kassenstände zählt PlanR in ${c.name} noch nicht.` })
+  try {
+    const r = await c.rufen<Record<string, unknown>>('/hkps/zaehlung', { ms: 120_000 })
+    if (!r.ok) {
+      const alt = r.status === 403 || r.status === 404
+      return json(res, 502, { ok: false, pvs: c.name, meldung: alt ? 'Die PlanR-Bridge in der Praxis kennt diese Abfrage noch nicht (Update nötig).' : `${c.name}: HTTP ${r.status}` })
+    }
+    if (!zaehlungSicher(r.daten)) return json(res, 502, { ok: false, pvs: c.name, meldung: 'Die Antwort der Bridge enthält mehr als Anzahlen und Kennzeichen. PlanR gibt sie nicht weiter.' })
+    return json(res, 200, { ok: true, pvs: c.name, zaehlung: r.daten })
   } catch (e) {
     return json(res, 503, { ok: false, pvs: c.name, meldung: stumm(c, e) })
   }
@@ -4381,7 +4404,7 @@ export function plaeneMiddleware(req: IncomingMessage, res: ServerResponse, next
   if (url === '/probe-eingang') return void probeEingangSeite(req, res).catch(fehler500(res))
   if (url.startsWith('/probe-eingang/')) return void probeEingangSeite(req, res, url.slice('/probe-eingang/'.length)).catch(fehler500(res))
   if (url === '/api/intern/pvs/patienten' || url === '/api/intern/pvs/patient' || url === '/api/intern/pvs/befund' || url === '/api/intern/pvs/leistungen' || url === '/api/intern/praxiskatalog'
-    || url === '/api/intern/pvs/doku' || url === '/api/intern/befund/aenderung' || url === '/api/intern/befund/verwerfen' || url === '/api/intern/befund/vorgang') {
+    || url === '/api/intern/pvs/hkp-zaehlung' || url === '/api/intern/pvs/doku' || url === '/api/intern/befund/aenderung' || url === '/api/intern/befund/verwerfen' || url === '/api/intern/befund/vorgang') {
     return void internPvs(req, res, url, query).catch(fehler500(res))
   }
   if (url === '/api/intern/plaene' || url === '/api/intern/plan' || url === '/api/intern/plan/loeschen' || url === '/api/intern/plan/zurueck') {

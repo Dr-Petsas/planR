@@ -75,6 +75,7 @@ main { min-width: 0; }
 .listen-leiste .filter-gruppe { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; }
 .listen-leiste .filter-titel { margin: 0; }
 .plan-sicht .chip { font-size: 12px; padding: 4px 8px; }
+.plan-sicht .chip.spalte { white-space: nowrap; }
 .listen-zahl { margin-left: auto; color: var(--grau); font-size: 13px; white-space: nowrap; }
 .filter-titel { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--grau); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }

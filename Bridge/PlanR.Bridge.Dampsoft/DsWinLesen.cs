@@ -583,6 +583,12 @@ public static class DsWinHkp
         return DbfTabelle.Value(row, fields, name, encoding) is string s && s.Length == 10 ? s : null;
     }
 
+    /// <summary>
+    /// Kontrollbuch: Pläne mit Antrags- oder Zuschussdatum und ohne Abrechnungsdatum.
+    /// "wna" ist das Kennzeichen "wird nicht abgerechnet" so, wie es in DS-Win steht (null: die Tabelle hat das Feld nicht).
+    /// DS-Win setzt es beim Verarbeiten einer Ablehnung oder eines fehlerhaften Antrags und am Ursprungsplan eines
+    /// Änderungsantrags. Was daraus in der Liste wird, entscheidet PlanR; hier wird nichts gedeutet und nichts weggelassen.
+    /// </summary>
     public static List<Dictionary<string, object?>> GenehmigtOffen(string dataRoot, HashSet<int>? praxen, string encoding)
     {
         var namen = new Dictionary<(int, string), (string Vor, string Nach)>();
@@ -628,6 +634,12 @@ public static class DsWinHkp
                     vor = f.ContainsKey("VORNAME") ? (Convert.ToString(DbfTabelle.Value(r, f, "VORNAME", encoding)) ?? "").Trim() : "";
                 }
                 var titel = PlanTitle(r, f, encoding);
+                string? wna = null;
+                if (f.TryGetValue("WNA", out var wnaFeld) && wnaFeld.Kind == 'C')
+                {
+                    wna = (Convert.ToString(DbfTabelle.Value(r, f, "WNA", encoding)) ?? "").Trim().ToUpperInvariant();
+                    if (wna.Length > 2) wna = wna[..2];
+                }
                 treffer.Add(new Dictionary<string, object?>
                 {
                     ["praxis"] = n, ["patient"] = pat,
@@ -638,6 +650,8 @@ public static class DsWinHkp
                     ["antrag"] = antrag,
                     ["genehmigt"] = genehmigt,
                     ["eingliederung"] = Datum(r, f, "EINGLIED", encoding),
+                    ["wna"] = wna,
+                    ["geaendert"] = Datum(r, f, "LETZTEAEND", encoding),
                 });
             }
         }
