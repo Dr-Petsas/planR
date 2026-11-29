@@ -728,6 +728,11 @@ body.planr-app.plan-offen .plan-punkte { flex: 1 1 auto; }
 body.planr-app.plan-offen .kopf-rechts > .plan-mail { margin-left: auto; flex: 0 0 auto; }
 body.planr-app.plan-offen .kopf-rechts > .konto { margin-left: auto; flex: 0 0 auto; }
 body.planr-app.plan-offen .kopf-rechts > .plan-mail + .konto { margin-left: 0; }
+/* Übersicht: dasselbe Eck wie im offenen Plan (48px-Zeile, 12px vom rechten Rand). */
+body.planr-app:not(.plan-offen) .kopf-rechts { margin-right: 64px; }
+body.planr-app:not(.plan-offen) .kopf-rechts > .konto {
+  position: absolute; top: 4px; right: 12px; z-index: 6; margin: 0;
+}
 body.planr-app.plan-offen .logo { width: 22px; height: 22px; }
 body.planr-app.plan-offen .kopf h1 { font-size: 15px; line-height: 22px; white-space: nowrap; }
 .marke-heim {
@@ -830,6 +835,8 @@ body.planr-app.plan-offen #clara-spalte.zieht { cursor: grabbing; user-select: n
     padding: max(6px, env(safe-area-inset-top)) 10px 4px;
   }
   body.planr-app .kopf-rechts { display: contents; }
+  body.planr-app:not(.plan-offen) .kopf-rechts { margin-right: 0; }
+  body.planr-app:not(.plan-offen) .kopf-rechts > .konto { position: relative; top: auto; right: auto; }
   body.planr-app .marke { order: 1; flex: 1 1 auto; gap: 8px; min-width: 0; }
   body.planr-app .konto { order: 3; }
   body.planr-app .plan-mail { order: 2; }
