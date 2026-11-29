@@ -383,7 +383,8 @@ export function planFiltern(plaene: PlanKarte[], name: string, tag: string, plan
 export const SPALTEN_WERTE = {
   freigabe: ['entwurf', 'freigegeben'],
   uebertragung: ['uebertragen', 'leer'],
-  genehmigung: ['leer', 'gesendet', 'genehmigt', 'nicht genehmigt', 'privat'],
+  // „unklar“ ist ein eigener Wert: nie „genehmigt“ und nie „leer“.
+  genehmigung: ['leer', 'gesendet', 'genehmigt', 'nicht genehmigt', 'privat', 'unklar'],
   art: ['kasse', 'privat'],
 } as const
 export type Spalte = keyof typeof SPALTEN_WERTE
@@ -514,7 +515,7 @@ export function spaltenFilterAusText(text: string): SpaltenFilter {
 const SPALTEN_WORT: { [S in Spalte]: Record<SpaltenWorte[S], string> } = {
   freigabe: { entwurf: 'Entwürfe', freigegeben: 'freigegeben' },
   uebertragung: { uebertragen: 'übertragen', leer: 'nicht übertragen' },
-  genehmigung: { leer: 'ohne Genehmigungsvermerk', gesendet: 'an die Kasse gesendet', genehmigt: 'genehmigt', 'nicht genehmigt': 'nicht genehmigt', privat: 'privat, freigegeben' },
+  genehmigung: { leer: 'ohne Genehmigungsvermerk', gesendet: 'an die Kasse gesendet', genehmigt: 'genehmigt', 'nicht genehmigt': 'nicht genehmigt', privat: 'privat, freigegeben', unklar: 'Stand bei der Kasse unklar' },
   art: { kasse: 'Kassenpläne', privat: 'Privatpläne' },
 }
 

@@ -113,6 +113,13 @@ describe('KI-Zeile auf der Übersicht: Zahlen der Liste gehen geprüft an die Te
     expect(JSON.stringify(angekommen[0])).not.toMatch(/Meier|A017|4711/)
   })
 
+  it('der Stand „unklar“ geht als eigener Wert mit', async () => {
+    const unklar = { freigabe: 'freigegeben', uebertragung: 'uebertragen', genehmigung: 'unklar', art: 'kasse', anzahl: 2 }
+    const mit = { ...BLOCK, gesamt: BLOCK.gesamt + 2, zeilen: [...BLOCK.zeilen, unklar] }
+    await (await senden({ uebersicht: mit })).text()
+    expect(angekommen[0].uebersicht).toEqual(mit)
+  })
+
   it('fehlt „eingegrenzt“, gilt nein; steht es, geht es mit', async () => {
     const { eingegrenzt: _weg, ...ohne } = BLOCK
     await (await senden({ uebersicht: ohne })).text()

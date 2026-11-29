@@ -390,6 +390,31 @@ describe('Übersicht für die KI-Zeile: zählen und nach Spalten filtern', () =>
     expect(spaltenVon({ status: 'abgerechnet', art: 'Kasse' })).toMatchObject({ freigabe: 'freigegeben', genehmigung: 'leer' })
   })
 
+  it('„unklar“ ist ein eigener Wert: nie als genehmigt und nie als leer gezählt oder gefiltert', () => {
+    expect(spaltenVon({ status: 'unklar', art: 'Kasse', imPvs: 'dort' })).toEqual({ freigabe: 'freigegeben', uebertragung: 'uebertragen', genehmigung: 'unklar', art: 'kasse' })
+    const mit = [...liste, karte({ nummer: '14', status: 'unklar', imPvs: 'dort' }), karte({ nummer: '15', status: 'unklar' })]
+    const block = uebersichtZaehlen(mit, false)
+    expect(block.gesamt).toBe(13)
+    expect(block.zeilen.filter((z) => z.genehmigung === 'unklar')).toEqual([
+      { freigabe: 'freigegeben', uebertragung: 'uebertragen', genehmigung: 'unklar', art: 'kasse', anzahl: 1 },
+      { freigabe: 'freigegeben', uebertragung: 'leer', genehmigung: 'unklar', art: 'kasse', anzahl: 1 },
+    ])
+    const ohne = uebersichtZaehlen(liste, false)
+    for (const wort of ['genehmigt', 'leer'] as const) {
+      const zahl = (b: typeof block) => b.zeilen.filter((z) => z.genehmigung === wort).reduce((n, z) => n + z.anzahl, 0)
+      expect(zahl(block), wort).toBe(zahl(ohne))
+    }
+    expect(uebersichtPruefen(JSON.parse(JSON.stringify(block)))).toEqual(block)
+    const nummern = (f: SpaltenFilter) => spaltenFiltern(mit, f).map((p) => p.nummer)
+    expect(nummern({ genehmigung: 'unklar' })).toEqual(['14', '15'])
+    expect(nummern({ genehmigung: 'genehmigt' })).toEqual(['7', '8'])
+    expect(nummern({ genehmigung: 'leer' })).not.toContain('14')
+    expect(nummern({ genehmigung: 'leer' })).not.toContain('15')
+    expect(spaltenFilterLesen({ genehmigung: 'unklar' })).toEqual({ genehmigung: 'unklar' })
+    expect(spaltenFilterAusText(spaltenFilterAlsText({ genehmigung: 'unklar' }))).toEqual({ genehmigung: 'unklar' })
+    expect(spaltenFilterWorte({ genehmigung: 'unklar' })).toEqual([{ spalte: 'genehmigung', text: 'Stand bei der Kasse unklar' }])
+  })
+
   it('Privatplan: freigegeben steht „privat“ an der Ampel, als Entwurf nichts', () => {
     expect(spaltenVon({ status: 'freigegeben', art: 'Privat' })).toEqual({ freigabe: 'freigegeben', uebertragung: 'leer', genehmigung: 'privat', art: 'privat' })
     expect(spaltenVon({ status: 'entwurf', art: 'Privat' })).toEqual({ freigabe: 'entwurf', uebertragung: 'leer', genehmigung: 'leer', art: 'privat' })
@@ -424,13 +449,13 @@ describe('Übersicht für die KI-Zeile: zählen und nach Spalten filtern', () =>
     expect(Object.keys(JSON.parse(text).zeilen[0]).sort()).toEqual(['anzahl', 'art', 'freigabe', 'genehmigung', 'uebertragung'])
   })
 
-  it('mehr als 14 Kombinationen gibt es fachlich nicht, der volle Block bleibt unter 3.000 Bytes', () => {
+  it('mehr als 16 Kombinationen gibt es fachlich nicht, der volle Block bleibt unter 3.000 Bytes', () => {
     const alle: PlanKarte[] = []
-    for (const status of ['entwurf', 'wartet_auf_freigabe', 'freigegeben', 'eingereicht', 'genehmigt', 'in Behandlung', 'abgelehnt', 'abgerechnet'])
+    for (const status of ['entwurf', 'wartet_auf_freigabe', 'freigegeben', 'eingereicht', 'genehmigt', 'in Behandlung', 'abgelehnt', 'unklar', 'abgerechnet'])
       for (const art of ['Kasse', 'Privat'] as const)
         for (const imPvs of [undefined, 'dort']) alle.push(karte({ status, art, imPvs }))
     const block = uebersichtZaehlen(alle, true)
-    expect(block.zeilen).toHaveLength(14)
+    expect(block.zeilen).toHaveLength(16)
     expect(block.gesamt).toBe(alle.length)
     expect(uebersichtPruefen(block)).toEqual(block)
     expect(new TextEncoder().encode(JSON.stringify({ ...block, zeilen: block.zeilen.map((z) => ({ ...z, anzahl: 99999 })), gesamt: 99999 })).length).toBeLessThan(3000)
