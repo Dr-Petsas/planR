@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import {
-  befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, kassenZeileAusBridge, kassenZeileZeigen, kennungVon, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planNummer, uebersichtPruefen,
+  befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, KASSE_HOECHSTENS, kassenListeGekuerzt, kassenZeileAusBridge, kassenZeileZeigen, kennungVon, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planNummer, uebersichtPruefen,
   type Eingang, type Grab, type PlanKarte,
 } from './src/plaene.ts'
 import { planerZuModul } from './src/planer.ts'
@@ -1215,7 +1215,7 @@ async function pvsLesen(req: IncomingMessage, w: Wer, art: string, q: URLSearchP
     }
     if (art === 'hkps-offen') {
       if (!PVS_OFFEN.has(c.id!)) return json(res, 422, { ok: false, meldung: `Diese Liste liest PlanR aus ${c.name} noch nicht.` })
-      const r = await c.rufen<{ items?: Record<string, unknown>[] }>('/hkps/offen', { ms: 60_000 })
+      const r = await c.rufen<{ items?: Record<string, unknown>[]; total?: unknown }>('/hkps/offen', { ms: 60_000 })
       if (!r.ok) {
         const alt = r.status === 403 || r.status === 404
         return json(res, 502, {
@@ -1225,8 +1225,10 @@ async function pvsLesen(req: IncomingMessage, w: Wer, art: string, q: URLSearchP
             : `${c.name}: ${String(r.daten.error ?? `HTTP ${r.status}`)}`,
         })
       }
-      const plaene = (r.daten.items ?? []).slice(0, 2000).map(kassenZeileAusBridge).filter((h) => kassenZeileZeigen(c.id!, h))
-      return json(res, 200, { ok: true, plaene })
+      const zeilen = Array.isArray(r.daten.items) ? r.daten.items : []
+      const plaene = zeilen.slice(0, KASSE_HOECHSTENS).map(kassenZeileAusBridge).filter((h) => kassenZeileZeigen(c.id!, h))
+      const gekuerzt = kassenListeGekuerzt(Math.min(zeilen.length, KASSE_HOECHSTENS), r.daten.total)
+      return json(res, 200, gekuerzt ? { ok: true, plaene, gekuerzt: true } : { ok: true, plaene })
     }
     const id = q.get('patient') ?? ''
     if (!(dampsoft ? /^\d{1,5}$/ : /^\d{1,9}$/).test(id)) return json(res, 400, { ok: false })

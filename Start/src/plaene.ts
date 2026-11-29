@@ -653,6 +653,31 @@ export function kassenZeileZeigen(
   return !seit || !Number.isFinite(tage) || tage <= fristTage
 }
 
+/** So viele Zeilen der Liste „Bei der Kasse“ reicht PlanR höchstens durch. Die Bridge für DS-Win liefert bis zu dieser Zahl. */
+export const KASSE_HOECHSTENS = 20_000
+
+/** Bis Bridge 2.0.14, und in DENSoffice weiterhin, endet die Liste nach 2.000 Zeilen, ohne die Gesamtzahl zu nennen. */
+const KASSE_ALTE_GRENZE = 2000
+
+/**
+ * Fehlen in der Liste „Bei der Kasse“ Pläne? Ja, wenn das Praxisprogramm mehr Pläne meldet, als angekommen sind.
+ * Meldet es keine Gesamtzahl und kamen genau so viele Zeilen an, wie die alte Grenze erlaubt, ist die Liste
+ * vermutlich gekürzt: Dann sagt PlanR das, statt eine volle Liste zu behaupten.
+ */
+export function kassenListeGekuerzt(angekommen: number, gesamt: unknown): boolean {
+  if (typeof gesamt === 'number' && Number.isInteger(gesamt) && gesamt >= 0) return gesamt > angekommen
+  return angekommen >= KASSE_ALTE_GRENZE
+}
+
+/** So viele Zeilen zeichnet die Liste „Bei der Kasse“ zuerst und je Nachladen mehr. Suche, Sortierung und Zahl gelten immer für alle. */
+export const KASSE_ZEILEN_SCHRITT = 300
+
+/** Der Teil der Liste, der gezeichnet wird, und wie viele Zeilen noch folgen. */
+export function kassenAusschnitt<T>(zeilen: T[], grenze: number): { gezeigt: T[]; rest: number } {
+  const n = Math.max(KASSE_ZEILEN_SCHRITT, Math.trunc(grenze) || 0)
+  return zeilen.length <= n ? { gezeigt: zeilen, rest: 0 } : { gezeigt: zeilen.slice(0, n), rest: zeilen.length - n }
+}
+
 /**
  * Kontrollbuch aus DS-Win oder DENS: Antrag ohne Zuschuss ist eingereicht,
  * Zuschussdatum ist genehmigt, mit Eingliederung in Behandlung. Abgerechnete
