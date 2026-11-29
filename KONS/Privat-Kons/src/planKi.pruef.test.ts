@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { freiAnwenden, hinweiseMitPruef, listeAnwenden, pruefMerken, type FreiPlan, type KiSchritt, type KiPosition, type ListenPos } from './planKi'
+import { planPruefen } from './pruefung'
 
 describe('Prüfmodul-Hinweise für die KI-Zeile', () => {
   it('lässt unvollständige Planer-Hinweise das Prüfmodul nicht verdrängen', () => {
@@ -46,5 +47,40 @@ describe('Begründung im Korrekturlauf', () => {
     expect(r.nicht).toEqual([])
     expect(r.getan[0]).toContain('Begründung eingetragen')
     expect(r.plan.anpassungen.p1.begruendung).toBe('Hoher Zeitaufwand.')
+  })
+})
+
+describe('Hinweise der Rechnung im Prüfmodul', () => {
+  const zeilen: KiPosition[] = [
+    { id: 'a', ebene: 'GOZ', nr: '2197', zahn: '16', anzahl: 1, faktor: 0.8, betrag: 20, text: 'Adhäsive Befestigung' },
+    { id: 'b', ebene: 'BEB', nr: '0009', zahn: '', anzahl: 1, betrag: 20, text: 'Gedrucktes Modell' },
+  ]
+
+  it('als Text bleibt ein Hinweis Info; mit Stufe bleibt ein Fehler ein Fehler und steht vorn', () => {
+    const m = planPruefen([zeilen[1]], { hinweise: ['nur Text', { stufe: 'fehler', text: 'Antrag ohne Befund' }, { stufe: 'warnung', text: 'Herstellungsort fehlt' }, 'nur Text'] })
+    expect(m.map((x) => [x.stufe, x.art, x.text])).toEqual([
+      ['fehler', 'rechnung', 'Antrag ohne Befund'],
+      ['warnung', 'rechnung', 'Herstellungsort fehlt'],
+      ['info', 'rechnung', 'nur Text'],
+    ])
+  })
+
+  it('Zeilen gehen mit, soweit es sie im Plan gibt; Art nur, wenn die Rechnung sie nennt', () => {
+    const m = planPruefen([zeilen[1]], { hinweise: [{ stufe: 'fehler', art: 'ausschluss', ids: ['b', 'gibt-es-nicht'], text: 'zwei Modelle' }] })
+    expect(m.find((x) => x.text === 'zwei Modelle')).toEqual({ stufe: 'fehler', art: 'ausschluss', ids: ['b'], text: 'zwei Modelle' })
+  })
+
+  it('meldet die Zeilenprüfung dasselbe an derselben Zeile, steht es einmal da, mit der strengeren Stufe', () => {
+    const m = planPruefen([zeilen[0]], { hinweise: [{ stufe: 'fehler', art: 'faktor_unter_1', ids: ['a'], text: 'GOZ 2197: Faktor unter 1,0 ist nicht zulässig.' }] })
+    const faktor = m.filter((x) => x.art === 'faktor_unter_1')
+    expect(faktor).toHaveLength(1)
+    expect(faktor[0].stufe).toBe('fehler')
+    expect(faktor[0].ids).toEqual(['a'])
+  })
+
+  it('Abhilfe nennt nie einen Schalter, den der Korrekturlauf nicht stellt', () => {
+    const m = planPruefen([zeilen[1]], { hinweise: [{ stufe: 'warnung', text: 'Abformung fehlt', abhilfe: ['abformung', 'bonus', 'versorgungsart', 'reparatur.art'] }, { stufe: 'warnung', text: 'Bonus prüfen', abhilfe: ['bonus', 'haertefall'] }] })
+    expect(m.find((x) => x.text === 'Abformung fehlt')?.abhilfe).toEqual(['abformung'])
+    expect(m.find((x) => x.text === 'Bonus prüfen')?.abhilfe).toBeUndefined()
   })
 })

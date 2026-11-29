@@ -349,7 +349,8 @@ export function hkpKi(lesen: () => { plan: HkpPlan; ergebnis: Ergebnis; listen: 
       },
       schalter: schalter(plan, lesen().praxis), zahnfelder: ZAHNFELDER,
       // Mit Art und ids, damit die KI-Zeile Prüfmodul-Fehler korrigieren kann (dieser Planer hat kein Pruefmodul-Widget).
-      hinweise: planPruefen(positionen, { begruendung: true, hinweise: e.hinweise.map((h) => h.text) }),
+      // Die Hinweise der Rechnung behalten ihre Stufe: Ein Fehler der Rechnung bleibt für die KI-Zeile ein Fehler.
+      hinweise: planPruefen(positionen, { begruendung: true, hinweise: e.hinweise }),
     }
     },
   })
