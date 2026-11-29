@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kassenStand, kassenZeileAusBridge, kassenZeileZeigen, KASSE_ERLEDIGT_FRIST_TAGE, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, tagVon, wnaStand, WNA_MIT_ZUSCHUSS, WNA_OHNE_ZUSCHUSS, WNA_UNBEKANNT,
-  type Eingang, type PlanKarte,
+  spaltenFilterAlsText, spaltenFilterAusText, spaltenFilterLesen, spaltenFiltern, spaltenFilterWorte, spaltenVon, uebersichtPruefen, uebersichtZaehlen,
+  type Eingang, type PlanKarte, type SpaltenFilter,
 } from './plaene'
 
 describe('Patient der Zeile im Praxisprogramm (Befund)', () => {
@@ -355,5 +356,179 @@ describe('Eingang', () => {
     expect(ersetzbar(karte({}))).toBe(true)
     expect(ersetzbar(karte({ modul: 'hkp', status: 'wartet_auf_freigabe' }))).toBe(true)
     expect(ersetzbar(karte({ modul: 'hkp', status: 'freigegeben' }))).toBe(false)
+  })
+})
+
+// Fragen an die KI-Zeile wie „zeig mir die genehmigten Pläne nur“ oder „wieviele Pläne habe ich“:
+// PlanR zählt und filtert selbst, Clara bekommt nur Zahlen (internal/ki-zeile-uebersicht-schnittstelle.md, Fassung 1).
+describe('Übersicht für die KI-Zeile: zählen und nach Spalten filtern', () => {
+  const vorgang = { vorgang: {} as NonNullable<PlanKarte['vorgang']>, status: 'befund' }
+  const liste: PlanKarte[] = [
+    karte({ nummer: '1', status: 'entwurf' }),
+    karte({ nummer: '2', status: 'wartet_auf_freigabe' }),
+    karte({ nummer: '3', status: 'entwurf', art: 'Privat' }),
+    karte({ nummer: '4', status: 'freigegeben' }),
+    karte({ nummer: '5', status: 'freigegeben', imPvs: 'in DENSoffice als Plan 3' }),
+    karte({ nummer: '6', status: 'eingereicht', imPvs: 'dort' }),
+    karte({ nummer: '7', status: 'genehmigt', imPvs: 'dort' }),
+    karte({ nummer: '8', status: 'in Behandlung', imPvs: 'dort' }),
+    karte({ nummer: '9', status: 'abgelehnt', imPvs: 'dort' }),
+    karte({ nummer: '10', status: 'freigegeben', art: 'Privat' }),
+    karte({ nummer: '11', status: 'freigegeben', art: 'Privat', imPvs: 'dort' }),
+    karte({ nummer: '12', status: 'verworfen' }),
+    karte({ nummer: '13', ...vorgang }),
+  ]
+
+  it('liest die vier Spalten so, wie die Zeile sie zeigt', () => {
+    expect(spaltenVon({ status: 'entwurf', art: 'Kasse' })).toEqual({ freigabe: 'entwurf', uebertragung: 'leer', genehmigung: 'leer', art: 'kasse' })
+    expect(spaltenVon({ status: 'wartet_auf_freigabe', art: 'Kasse', imPvs: 'dort' })).toEqual({ freigabe: 'entwurf', uebertragung: 'uebertragen', genehmigung: 'leer', art: 'kasse' })
+    expect(spaltenVon({ status: 'freigegeben', art: 'Kasse', imPvs: 'dort' })).toEqual({ freigabe: 'freigegeben', uebertragung: 'uebertragen', genehmigung: 'leer', art: 'kasse' })
+    expect(spaltenVon({ status: 'eingereicht', art: 'Kasse' }).genehmigung).toBe('gesendet')
+    expect(spaltenVon({ status: 'genehmigt', art: 'Kasse' }).genehmigung).toBe('genehmigt')
+    expect(spaltenVon({ status: 'in Behandlung', art: 'Kasse' }).genehmigung).toBe('genehmigt')
+    expect(spaltenVon({ status: 'abgelehnt', art: 'Kasse' }).genehmigung).toBe('nicht genehmigt')
+    expect(spaltenVon({ status: 'abgerechnet', art: 'Kasse' })).toMatchObject({ freigabe: 'freigegeben', genehmigung: 'leer' })
+  })
+
+  it('Privatplan: freigegeben steht „privat“ an der Ampel, als Entwurf nichts', () => {
+    expect(spaltenVon({ status: 'freigegeben', art: 'Privat' })).toEqual({ freigabe: 'freigegeben', uebertragung: 'leer', genehmigung: 'privat', art: 'privat' })
+    expect(spaltenVon({ status: 'entwurf', art: 'Privat' })).toEqual({ freigabe: 'entwurf', uebertragung: 'leer', genehmigung: 'leer', art: 'privat' })
+  })
+
+  it('zählt je Kombination, ohne Verworfenes und ohne laufende Befund-Zeilen', () => {
+    const block = uebersichtZaehlen(liste, false)
+    expect(block).toEqual({
+      v: 1,
+      gesamt: 11,
+      eingegrenzt: false,
+      zeilen: [
+        { freigabe: 'entwurf', uebertragung: 'leer', genehmigung: 'leer', art: 'kasse', anzahl: 2 },
+        { freigabe: 'entwurf', uebertragung: 'leer', genehmigung: 'leer', art: 'privat', anzahl: 1 },
+        { freigabe: 'freigegeben', uebertragung: 'uebertragen', genehmigung: 'leer', art: 'kasse', anzahl: 1 },
+        { freigabe: 'freigegeben', uebertragung: 'uebertragen', genehmigung: 'gesendet', art: 'kasse', anzahl: 1 },
+        { freigabe: 'freigegeben', uebertragung: 'uebertragen', genehmigung: 'genehmigt', art: 'kasse', anzahl: 2 },
+        { freigabe: 'freigegeben', uebertragung: 'uebertragen', genehmigung: 'nicht genehmigt', art: 'kasse', anzahl: 1 },
+        { freigabe: 'freigegeben', uebertragung: 'uebertragen', genehmigung: 'privat', art: 'privat', anzahl: 1 },
+        { freigabe: 'freigegeben', uebertragung: 'leer', genehmigung: 'leer', art: 'kasse', anzahl: 1 },
+        { freigabe: 'freigegeben', uebertragung: 'leer', genehmigung: 'privat', art: 'privat', anzahl: 1 },
+      ],
+    })
+    expect(uebersichtZaehlen(liste, true).eingegrenzt).toBe(true)
+    expect(uebersichtZaehlen([], false)).toEqual({ v: 1, gesamt: 0, eingegrenzt: false, zeilen: [] })
+  })
+
+  it('der Block trägt nur Zahlen und die festen Wörter: keinen Namen, keine Nummer, keinen Betrag', () => {
+    const geheim = [karte({ nummer: 'PAR-2026-A017', patient: 'Zacharias Übelhör', betrag: 4711.5, status: 'genehmigt', imPvs: 'in DENSoffice als Plan 88', termin: '2026-12-01T09:00:00Z', behandler: 'Dr. Petsas', bezeichnung: 'Brücke 14 auf 16' })]
+    const text = JSON.stringify(uebersichtZaehlen(geheim, false))
+    for (const wort of ['Zacharias', 'Übelhör', 'A017', '4711', 'DENSoffice', '88', '2026', 'Petsas', 'Brücke']) expect(text, wort).not.toContain(wort)
+    expect(Object.keys(JSON.parse(text).zeilen[0]).sort()).toEqual(['anzahl', 'art', 'freigabe', 'genehmigung', 'uebertragung'])
+  })
+
+  it('mehr als 14 Kombinationen gibt es fachlich nicht, der volle Block bleibt unter 3.000 Bytes', () => {
+    const alle: PlanKarte[] = []
+    for (const status of ['entwurf', 'wartet_auf_freigabe', 'freigegeben', 'eingereicht', 'genehmigt', 'in Behandlung', 'abgelehnt', 'abgerechnet'])
+      for (const art of ['Kasse', 'Privat'] as const)
+        for (const imPvs of [undefined, 'dort']) alle.push(karte({ status, art, imPvs }))
+    const block = uebersichtZaehlen(alle, true)
+    expect(block.zeilen).toHaveLength(14)
+    expect(block.gesamt).toBe(alle.length)
+    expect(uebersichtPruefen(block)).toEqual(block)
+    expect(new TextEncoder().encode(JSON.stringify({ ...block, zeilen: block.zeilen.map((z) => ({ ...z, anzahl: 99999 })), gesamt: 99999 })).length).toBeLessThan(3000)
+  })
+
+  it('prüft den Block und baut ihn aus den erlaubten Feldern neu auf', () => {
+    const gut = uebersichtZaehlen(liste, false)
+    expect(uebersichtPruefen(JSON.parse(JSON.stringify(gut)))).toEqual(gut)
+    const mitFremdem = { ...gut, patient: 'Anna Meier', zeilen: gut.zeilen.map((z) => ({ ...z, name: 'Anna Meier', betrag: 12 })) }
+    expect(uebersichtPruefen(mitFremdem)).toEqual(gut)
+    const ohneFeld = { v: 1, gesamt: gut.gesamt, zeilen: gut.zeilen }
+    expect(uebersichtPruefen(ohneFeld)?.eingegrenzt).toBe(false)
+  })
+
+  it('passt ein Wert nicht, entfällt der ganze Block', () => {
+    const gut = uebersichtZaehlen(liste, false)
+    const mit = (aendern: (b: Record<string, unknown> & { zeilen: Record<string, unknown>[] }) => void) => {
+      const b = JSON.parse(JSON.stringify(gut))
+      aendern(b)
+      return uebersichtPruefen(b)
+    }
+    expect(mit(() => {})).not.toBeNull()
+    expect(mit((b) => { b.v = 2 }), 'andere Fassung').toBeNull()
+    expect(mit((b) => { b.zeilen[0].genehmigung = 'bewilligt' }), 'unbekanntes Wort').toBeNull()
+    expect(mit((b) => { b.zeilen[0].art = 'Kasse' }), 'Großschreibung').toBeNull()
+    expect(mit((b) => { delete b.zeilen[0].freigabe }), 'Feld fehlt').toBeNull()
+    expect(mit((b) => { b.zeilen[0].anzahl = 0; b.gesamt = 9 }), 'Anzahl null').toBeNull()
+    expect(mit((b) => { b.zeilen[0].anzahl = 1.5 }), 'keine ganze Zahl').toBeNull()
+    expect(mit((b) => { b.zeilen[0].anzahl = '2' }), 'Zahl als Text').toBeNull()
+    expect(mit((b) => { b.zeilen[0].anzahl = 100000; b.gesamt = 100009 }), 'Zahl zu groß').toBeNull()
+    expect(mit((b) => { b.gesamt = 12 }), 'Summe stimmt nicht').toBeNull()
+    expect(mit((b) => { b.zeilen.push({ ...b.zeilen[0] }); b.gesamt = 13 }), 'doppelte Kombination').toBeNull()
+    expect(mit((b) => { b.eingegrenzt = 'ja' }), 'eingegrenzt kein Wahrheitswert').toBeNull()
+    expect(mit((b) => { b.zeilen = 'viele' as unknown as [] }), 'keine Liste').toBeNull()
+    const viele = []
+    for (const freigabe of ['entwurf', 'freigegeben'])
+      for (const uebertragung of ['uebertragen', 'leer'])
+        for (const genehmigung of ['leer', 'gesendet', 'genehmigt', 'nicht genehmigt', 'privat'])
+          for (const art of ['kasse', 'privat']) viele.push({ freigabe, uebertragung, genehmigung, art, anzahl: 1 })
+    expect(uebersichtPruefen({ v: 1, gesamt: 20, zeilen: viele.slice(0, 20) })).not.toBeNull()
+    expect(uebersichtPruefen({ v: 1, gesamt: 21, zeilen: viele.slice(0, 21) }), 'mehr als 20 Zeilen').toBeNull()
+    for (const roh of [null, undefined, 'x', 7, [], [gut]]) expect(uebersichtPruefen(roh)).toBeNull()
+  })
+
+  it('liest den Filter aus dem Ereignis: jedes Feld darf fehlen, Fremdes macht das Ereignis ungültig', () => {
+    expect(spaltenFilterLesen({})).toEqual({})
+    expect(spaltenFilterLesen({ genehmigung: 'genehmigt' })).toEqual({ genehmigung: 'genehmigt' })
+    expect(spaltenFilterLesen({ freigabe: 'freigegeben', uebertragung: 'uebertragen', genehmigung: 'gesendet', art: 'kasse' }))
+      .toEqual({ freigabe: 'freigegeben', uebertragung: 'uebertragen', genehmigung: 'gesendet', art: 'kasse' })
+    expect(spaltenFilterLesen({ genehmigung: 'genehmigt', patient: 'Meier' }), 'unbekanntes Feld').toBeNull()
+    expect(spaltenFilterLesen({ genehmigung: 'Genehmigt' }), 'unbekannter Wert').toBeNull()
+    expect(spaltenFilterLesen({ uebertragung: 'privat' }), 'Wort einer anderen Spalte').toBeNull()
+    expect(spaltenFilterLesen({ art: ['kasse'] }), 'Liste statt Wort').toBeNull()
+    for (const roh of [null, undefined, 'genehmigt', 3, []]) expect(spaltenFilterLesen(roh)).toBeNull()
+  })
+
+  it('filtert zusätzlich zur Liste; ohne Spaltenfilter bleibt sie, wie sie ist', () => {
+    expect(spaltenFiltern(liste, {})).toBe(liste)
+    const nummern = (f: SpaltenFilter) => spaltenFiltern(liste, f).map((p) => p.nummer)
+    expect(nummern({ uebertragung: 'uebertragen' })).toEqual(['5', '6', '7', '8', '9', '11'])
+    expect(nummern({ freigabe: 'entwurf' })).toEqual(['1', '2', '3'])
+    expect(nummern({ art: 'privat' })).toEqual(['3', '10', '11'])
+    expect(nummern({ freigabe: 'freigegeben', uebertragung: 'leer', art: 'kasse' })).toEqual(['4'])
+    expect(nummern({ genehmigung: 'nicht genehmigt' })).toEqual(['9'])
+  })
+
+  it('„genehmigt“ zeigt nur Kassenpläne mit diesem Wort, Privatpläne sind nicht dabei', () => {
+    expect(spaltenFiltern(liste, { genehmigung: 'genehmigt' }).map((p) => p.nummer)).toEqual(['7', '8'])
+    expect(spaltenFiltern(liste, { genehmigung: 'privat' }).map((p) => p.nummer)).toEqual(['10', '11'])
+  })
+
+  it('mit Spaltenfilter fehlen Befund-Zeilen ohne Plan, auch wenn die Wörter zufällig passen', () => {
+    expect(spaltenFiltern(liste, { freigabe: 'freigegeben' }).map((p) => p.nummer)).not.toContain('13')
+    expect(spaltenFiltern(liste, { art: 'kasse' }).map((p) => p.nummer)).not.toContain('12')
+  })
+
+  it('die gefilterte Liste hat so viele Zeilen, wie der Block für diese Kombination zählt', () => {
+    const block = uebersichtZaehlen(liste, false)
+    for (const { anzahl, ...filter } of block.zeilen) expect(spaltenFiltern(liste, filter), JSON.stringify(filter)).toHaveLength(anzahl)
+    const summe = (f: SpaltenFilter) => block.zeilen.filter((z) => Object.entries(f).every(([s, w]) => z[s as keyof SpaltenFilter] === w)).reduce((n, z) => n + z.anzahl, 0)
+    for (const f of [{ uebertragung: 'uebertragen' }, { genehmigung: 'genehmigt' }, { freigabe: 'freigegeben', art: 'kasse' }] as SpaltenFilter[])
+      expect(spaltenFiltern(liste, f), JSON.stringify(f)).toHaveLength(summe(f))
+  })
+
+  it('steht in der Adresse und kommt von dort unverändert zurück', () => {
+    const f: SpaltenFilter = { freigabe: 'freigegeben', genehmigung: 'nicht genehmigt', art: 'kasse' }
+    expect(spaltenFilterAlsText(f)).toBe('freigabe:freigegeben,genehmigung:nicht genehmigt,art:kasse')
+    expect(spaltenFilterAusText(spaltenFilterAlsText(f))).toEqual(f)
+    expect(spaltenFilterAlsText({})).toBe('')
+    expect(spaltenFilterAusText('')).toEqual({})
+    const ueberUrl = new URLSearchParams(`spalten=${encodeURIComponent(spaltenFilterAlsText(f))}`).get('spalten') || ''
+    expect(spaltenFilterAusText(ueberUrl)).toEqual(f)
+    for (const kaputt of ['genehmigt', 'genehmigung:bewilligt', 'art:kasse,art:privat', 'patient:Meier', 'art:kasse,,', ':kasse']) expect(spaltenFilterAusText(kaputt), kaputt).toEqual({})
+  })
+
+  it('beschriftet die gesetzten Filter für die Leiste, in der Reihenfolge der Spalten', () => {
+    expect(spaltenFilterWorte({})).toEqual([])
+    expect(spaltenFilterWorte({ art: 'kasse', genehmigung: 'genehmigt' })).toEqual([{ spalte: 'genehmigung', text: 'genehmigt' }, { spalte: 'art', text: 'Kassenpläne' }])
+    expect(spaltenFilterWorte({ uebertragung: 'leer', freigabe: 'entwurf' }).map((w) => w.text)).toEqual(['Entwürfe', 'nicht übertragen'])
   })
 })

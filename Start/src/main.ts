@@ -1,7 +1,7 @@
 import { ortStarten, ortVergessen } from './ort'
 import './style.css'
 import './thema'
-import { ampelStand, ausDswin, betraegeUebernehmen, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, hkpOffenKarten, loeschbar, nummerMitReihe, planDateiLesen, planFiltern, planSortieren, tagVon, type Ampel, type PatientKennung, type PlanDatei, type PlanKarte, type PlanSpalte } from './plaene'
+import { ampelStand, ausDswin, betraegeUebernehmen, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, hkpOffenKarten, loeschbar, nummerMitReihe, planDateiLesen, planFiltern, planSortieren, istPlanZeile, spaltenFilterAlsText, spaltenFilterAn, spaltenFilterAusText, spaltenFilterLesen, spaltenFiltern, spaltenFilterWorte, tagVon, uebersichtPruefen, uebersichtZaehlen, type Ampel, type PatientKennung, type PlanDatei, type PlanKarte, type PlanSpalte, type Spalte, type SpaltenFilter } from './plaene'
 import { BEREICHE, adresse, planerZuModul } from './planer'
 import { LEER, PVS_LISTE, pvsVon, type Einstellungen } from './einstellungen'
 import { PVS_BEFUND, PVS_CONNECTOR, PVS_PLANER, PVS_SUCHE, bridgeFolgtEinstellung, planInsPvsMoeglich } from './pvs'
@@ -43,6 +43,8 @@ let name = ''
 let tag = ''
 /** Bei der Kasse: DS-Win mit Antrags- oder Zuschussdatum, DENSoffice nur mit Bewilligungsdatum. Abrechnung leer. */
 let planSicht = ''
+/** Filter nach Freigabe, Übertragung, Genehmigung und Art. Ihn setzt die KI-Zeile, entfernen kann man ihn in der Leiste über der Liste. */
+let spaltenFilter: SpaltenFilter = {}
 let sortSpalte: PlanSpalte | '' = ''
 let sortRichtung: 'auf' | 'ab' = 'auf'
 let offenKarten: PlanKarte[] = []
@@ -109,6 +111,7 @@ function ausUrl() {
   tag = q.get('tag') || ''
   const sicht = q.get('sicht') || ''
   planSicht = sicht === 'offen' || ['genehmigt', 'nicht-genehmigt', 'abgerechnet', 'nicht-abgerechnet'].includes(sicht) ? 'offen' : ''
+  spaltenFilter = spaltenFilterAusText(q.get('spalten') || '')
   auswahl = q.get('neu') === '1' && !!neuFuer
   const warAuf = einstellungAuf
   einstellungAuf = q.get('einstellungen') === '1' && !auswahl
@@ -134,6 +137,9 @@ function urlSetzen(art: 'push' | 'replace') {
   u.searchParams.delete('behandler')
   if (planSicht) u.searchParams.set('sicht', planSicht)
   else u.searchParams.delete('sicht')
+  const spalten = spaltenFilterAlsText(spaltenFilter)
+  if (spalten) u.searchParams.set('spalten', spalten)
+  else u.searchParams.delete('spalten')
   if (auswahl) u.searchParams.set('neu', '1')
   else u.searchParams.delete('neu')
   if (einstellungAuf) u.searchParams.set('einstellungen', '1')
@@ -216,6 +222,13 @@ function filterSetzen() {
     urlSetzen('replace')
     zeichnen()
   }
+}
+
+/** Spaltenfilter der Liste neu setzen. Name, Tag und Sortierung bleiben, wie sie sind. */
+function spaltenFilterSetzen(filter: SpaltenFilter) {
+  spaltenFilter = filter
+  urlSetzen('replace')
+  zeichnen()
 }
 
 function auswahlSchliessen() {
@@ -725,10 +738,17 @@ function statusZelle(p: PlanKarte): string {
   return `<span class="sp-status">${esc(freigabeText(p.status))}</span>${ueber}<span class="sp-genehmigung"><span class="ampel" data-stand="${stand}" title="${esc(titel)}" aria-label="${esc(wort || titel)}">${lichter}</span><span>${esc(wort)}</span></span>`
 }
 
+/** Gesetzte Spaltenfilter als Knöpfe: ein Klick nimmt den Filter dieser Spalte wieder weg. In „Bei der Kasse“ gelten sie nicht. */
+function spaltenFilterKnoepfe(): string {
+  if (planSicht === 'offen') return ''
+  return spaltenFilterWorte(spaltenFilter).map(({ spalte, text }) =>
+    `<button type="button" class="chip an spalte" data-spalte-weg="${spalte}" title="Filter entfernen" aria-label="Filter ${esc(text)} entfernen">${esc(text)} <span aria-hidden="true">×</span></button>`).join('')
+}
+
 function planSichtLeiste(zahl: string): string {
   const knopf = (id: string, text: string, kurz: string) =>
     `<button type="button" class="chip${planSicht === id ? ' an' : ''}" data-sicht="${id}"><span class="chip-lang">${esc(text)}</span><span class="chip-kurz">${esc(kurz)}</span></button>`
-  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Kassenpläne: übertragen gelb, gesendet gelb, genehmigt grün, nicht genehmigt rot. Steht ein Plan im Praxisprogramm auf „wird nicht abgerechnet“ und der Grund ist offen, bleibt die Ampel aus und daneben steht unklar. Privatpläne leuchten grün, daneben steht privat. Entwürfe bleiben aus. Aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}<span class="listen-zahl">${zahl}</span></div>`
+  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Kassenpläne: übertragen gelb, gesendet gelb, genehmigt grün, nicht genehmigt rot. Steht ein Plan im Praxisprogramm auf „wird nicht abgerechnet“ und der Grund ist offen, bleibt die Ampel aus und daneben steht unklar. Privatpläne leuchten grün, daneben steht privat. Entwürfe bleiben aus. Aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}${spaltenFilterKnoepfe()}<span class="listen-zahl">${zahl}</span></div>`
 }
 
 async function offenLaden() {
@@ -1003,6 +1023,7 @@ const CLARA_WERKZEUG: Record<string, string> = {
   hkp_fall_rechnen: 'Rechnung rechnen',
   hkp_plan_ablegen: 'Plan ablegen',
   hkp_overview: 'Pläne lesen',
+  plan_uebersicht: 'Übersicht',
   hkp_details: 'Plan lesen',
   hkp_position_check: 'Position prüfen',
   hkp_position_change: 'Position ändern',
@@ -1663,10 +1684,13 @@ async function claraSenden(text: string) {
         return
       }
     }
+    // Nur auf der Übersicht: Zahlen je Spaltenkombination, damit Clara Fragen zur Liste beantworten und sie filtern kann.
+    const aufUebersicht = !planBlick && planSicht !== 'offen'
+    const uebersicht = aufUebersicht ? uebersichtPruefen(uebersichtZaehlen(plaene, !!(name.trim() || tag))) : null
     const r = await fetch('/api/clara/text', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, sitzung: claraSitzung(), plan }),
+      body: JSON.stringify({ text, sitzung: claraSitzung(), plan, ...(uebersicht ? { uebersicht } : {}) }),
     })
     if (!r.ok || !r.body) throw new Error('weg')
     const reader = r.body.getReader()
@@ -1679,6 +1703,7 @@ async function claraSenden(text: string) {
         art?: string; titel?: string; hinweis?: string
         gruppen?: { frage?: string; punkte?: unknown; mehrere?: boolean }[]
         tag?: string; untertitel?: string; zeilen?: unknown; fuss?: string
+        filter?: unknown
       }
       const titel = CLARA_WERKZEUG[ev.werkzeug || ''] || ev.werkzeug || 'Clara'
       if (ev.type === 'agent' && ev.stand === 'wartet') claraAgent('wartet', titel, 'wartet')
@@ -1689,6 +1714,10 @@ async function claraSenden(text: string) {
         claraKasten(ev)
       } else if (ev.type === 'rechnung') {
         claraRechnung(ev)
+      } else if (ev.type === 'uebersicht') {
+        // Gilt nur für die Liste, zu der die Zahlen gehörten. Ein Ereignis mit unbekanntem Feld oder Wert gilt nicht.
+        const filter = spaltenFilterLesen(ev.filter)
+        if (filter && uebersicht && !planBlick && planSicht !== 'offen') spaltenFilterSetzen(filter)
       } else if (ev.type === 'sage' && ev.text) {
         gesagt = ev.text
         claraBlase('clara', gesagt, true)
@@ -1816,9 +1845,12 @@ function zeichnen() {
   const rahmenBleibt = !frisch && alterRahmen && planBlick && alterRahmen.dataset.url === planBlick.url ? alterRahmen : null
   if (rahmenBleibt) document.body.append(rahmenBleibt)
   const quelle = planSicht === 'offen' ? offenKarten : plaene
-  const gefiltert = planFiltern(quelle, name, planSicht === 'offen' ? '' : tag)
+  const nachSpalten = planSicht !== 'offen' && spaltenFilterAn(spaltenFilter)
+  const nachNameUndTag = planFiltern(quelle, name, planSicht === 'offen' ? '' : tag)
+  const gefiltert = nachSpalten ? spaltenFiltern(nachNameUndTag, spaltenFilter) : nachNameUndTag
   const sichtbar = sortSpalte ? planSortieren(gefiltert, sortSpalte, sortRichtung) : gefiltert
-  const gesamt = planSicht === 'offen' ? offenKarten.length : plaene.filter((p) => p.status !== 'verworfen').length
+  // Mit Spaltenfilter zählt die Liste wie die KI-Zeile: nur Pläne, keine laufenden Befund-Zeilen.
+  const gesamt = planSicht === 'offen' ? offenKarten.length : plaene.filter((p) => (nachSpalten ? istPlanZeile(p) : p.status !== 'verworfen')).length
   const planZahl = sichtbar.length === gesamt
     ? `${gesamt} ${gesamt === 1 ? 'Plan' : 'Pläne'}`
     : `${sichtbar.length} von ${gesamt}`
@@ -2134,6 +2166,11 @@ function zeichnen() {
     urlSetzen('replace')
     if (planSicht === 'offen') void offenLaden()
     else zeichnen()
+  }))
+  app.querySelectorAll<HTMLButtonElement>('[data-spalte-weg]').forEach((b) => b.addEventListener('click', () => {
+    const rest: SpaltenFilter = { ...spaltenFilter }
+    delete rest[b.dataset.spalteWeg as Spalte]
+    spaltenFilterSetzen(rest)
   }))
   app.querySelectorAll<HTMLButtonElement>('[data-termin]').forEach((b) => b.addEventListener('click', (ev) => {
     ev.preventDefault()
