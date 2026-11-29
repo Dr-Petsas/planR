@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import {
-  befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, kassenZeileZeigen, kennungVon, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planNummer,
+  befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, kassenZeileZeigen, kennungVon, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planNummer, uebersichtPruefen,
   type Eingang, type Grab, type PlanKarte,
 } from './src/plaene.ts'
 import { planerZuModul } from './src/planer.ts'
@@ -2414,7 +2414,7 @@ async function claraEndpunkt(req: IncomingMessage, res: ServerResponse, url: str
 /** Dieselbe Clara wie am Telefon, nur geschrieben. Die Praxis kommt aus der Anmeldung. */
 async function claraText(req: IncomingMessage, res: ServerResponse, w: Wer) {
   if (req.method !== 'POST' || !eigeneSeite(req)) return json(res, 403, { ok: false })
-  let daten: { text?: unknown; sitzung?: unknown; plan?: unknown }
+  let daten: { text?: unknown; sitzung?: unknown; plan?: unknown; uebersicht?: unknown }
   try {
     daten = JSON.parse(await lesenBody(req, 8000) || '{}')
   } catch {
@@ -2431,6 +2431,9 @@ async function claraText(req: IncomingMessage, res: ServerResponse, w: Wer) {
     nummer: String(roh.nummer ?? '').slice(0, 40),
     modul: String(roh.modul ?? '').slice(0, 20),
   } : undefined
+  // Zahlen der Übersicht für Fragen zur Liste: nur ohne offenen Plan, aus den erlaubten Feldern neu aufgebaut.
+  // Passt ein Wert nicht, geht der Block nicht mit; der Satz selbst geht trotzdem an Clara.
+  const uebersicht = plan ? null : uebersichtPruefen(daten.uebersicht)
   // Gekoppelte Konten: geschrieben wird mit der Clara des Kontos, das MAS dafür meldet.
   const verbund = claraImVerbund(await zugaengeLesen(), w.konto.clientId, (await berechtigung(w.konto.clientId))?.claraVerbund)
   const ziel = process.env.CLARA_TEXT_URL?.trim() || 'http://127.0.0.1:8124/zug'
@@ -2442,7 +2445,7 @@ async function claraText(req: IncomingMessage, res: ServerResponse, w: Wer) {
     const antwort = await fetch(ziel, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clientId: verbund?.praxis ?? w.konto.clientId, sitzung, text, plan }),
+      body: JSON.stringify({ clientId: verbund?.praxis ?? w.konto.clientId, sitzung, text, plan, ...(uebersicht ? { uebersicht } : {}) }),
       signal: AbortSignal.timeout(120000),
     })
     if (!antwort.ok || !antwort.body) {

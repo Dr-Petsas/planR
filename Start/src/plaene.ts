@@ -369,6 +369,154 @@ export function planFiltern(plaene: PlanKarte[], name: string, tag: string, plan
   })
 }
 
+/**
+ * Die vier Spalten der Übersicht als feste Wörter. Mit ihnen zählt PlanR für die KI-Zeile und filtert die Liste;
+ * dieselben Wörter stehen im Block `uebersicht` an Clara und im Ereignis `uebersicht` zurück.
+ */
+export const SPALTEN_WERTE = {
+  freigabe: ['entwurf', 'freigegeben'],
+  uebertragung: ['uebertragen', 'leer'],
+  genehmigung: ['leer', 'gesendet', 'genehmigt', 'nicht genehmigt', 'privat'],
+  art: ['kasse', 'privat'],
+} as const
+export type Spalte = keyof typeof SPALTEN_WERTE
+export const SPALTEN = Object.keys(SPALTEN_WERTE) as Spalte[]
+export type SpaltenFilter = { -readonly [S in Spalte]?: (typeof SPALTEN_WERTE)[S][number] }
+export type SpaltenWorte = Required<SpaltenFilter>
+
+function wortVon<S extends Spalte>(spalte: S, roh: unknown): SpaltenWorte[S] | undefined {
+  return (SPALTEN_WERTE[spalte] as readonly string[]).includes(roh as string) ? roh as SpaltenWorte[S] : undefined
+}
+
+/** Was die Zeile in den vier Spalten zeigt. Genehmigung ist das Wort an der Ampel, „privat“ beim grünen Privatplan. */
+export function spaltenVon(p: Pick<PlanKarte, 'status' | 'imPvs' | 'art'>): SpaltenWorte {
+  const privat = p.art === 'Privat'
+  const wort = privat && ampelStand(p) === 'gruen' ? 'privat' : genehmigungText(p.status)
+  return {
+    freigabe: freigabeText(p.status) === 'Entwurf' ? 'entwurf' : 'freigegeben',
+    uebertragung: p.imPvs ? 'uebertragen' : 'leer',
+    genehmigung: wortVon('genehmigung', wort) ?? 'leer',
+    art: privat ? 'privat' : 'kasse',
+  }
+}
+
+/** Gezählt und nach Spalten gefiltert werden Pläne: keine verworfenen, keine laufenden Befund-Zeilen ohne Plan. */
+export const istPlanZeile = (p: Pick<PlanKarte, 'status' | 'vorgang'>) => p.status !== 'verworfen' && !p.vorgang
+
+export interface UebersichtZeile extends SpaltenWorte { anzahl: number }
+/** Block `uebersicht` für Clara: nur Zahlen je Kombination der vier Spalten, keine Namen, Nummern oder Beträge. */
+export interface UebersichtBlock { v: 1; gesamt: number; eingegrenzt: boolean; zeilen: UebersichtZeile[] }
+
+const UEBERSICHT_ZEILEN_MAX = 20
+const UEBERSICHT_BYTES_MAX = 3000
+const kombination = (w: SpaltenWorte) => SPALTEN.map((s) => (SPALTEN_WERTE[s] as readonly string[]).indexOf(w[s])).join('.')
+
+/** Zählt die Liste der Übersicht. `eingegrenzt`: auf der Seite steht gerade ein Name oder ein Tag als Filter. */
+export function uebersichtZaehlen(plaene: PlanKarte[], eingegrenzt: boolean): UebersichtBlock {
+  const je = new Map<string, UebersichtZeile>()
+  for (const p of plaene) {
+    if (!istPlanZeile(p)) continue
+    const w = spaltenVon(p)
+    const k = kombination(w)
+    const z = je.get(k)
+    if (z) z.anzahl += 1
+    else je.set(k, { ...w, anzahl: 1 })
+  }
+  const zeilen = [...je.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, z]) => z)
+  return { v: 1, gesamt: zeilen.reduce((s, z) => s + z.anzahl, 0), eingegrenzt, zeilen }
+}
+
+const ganzeZahl = (x: unknown, ab: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= ab && x <= 99999
+
+/**
+ * Block aus dem Browser prüfen und aus den erlaubten Feldern neu aufbauen. Passt ein Wert nicht, entfällt der
+ * ganze Block (null): unbekanntes Wort, Zahl außerhalb, mehr als 20 Zeilen, doppelte Kombination, falsche Summe.
+ */
+export function uebersichtPruefen(roh: unknown): UebersichtBlock | null {
+  if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return null
+  const b = roh as Record<string, unknown>
+  if (b.v !== 1 || !ganzeZahl(b.gesamt, 0)) return null
+  if (b.eingegrenzt !== undefined && typeof b.eingegrenzt !== 'boolean') return null
+  if (!Array.isArray(b.zeilen) || b.zeilen.length > UEBERSICHT_ZEILEN_MAX) return null
+  const gesehen = new Set<string>()
+  const zeilen: UebersichtZeile[] = []
+  let summe = 0
+  for (const z of b.zeilen as unknown[]) {
+    if (!z || typeof z !== 'object') return null
+    const r = z as Record<string, unknown>
+    const freigabe = wortVon('freigabe', r.freigabe)
+    const uebertragung = wortVon('uebertragung', r.uebertragung)
+    const genehmigung = wortVon('genehmigung', r.genehmigung)
+    const art = wortVon('art', r.art)
+    if (!freigabe || !uebertragung || !genehmigung || !art || !ganzeZahl(r.anzahl, 1)) return null
+    const zeile: UebersichtZeile = { freigabe, uebertragung, genehmigung, art, anzahl: r.anzahl }
+    const k = kombination(zeile)
+    if (gesehen.has(k)) return null
+    gesehen.add(k)
+    summe += zeile.anzahl
+    zeilen.push(zeile)
+  }
+  if (summe !== b.gesamt) return null
+  const block: UebersichtBlock = { v: 1, gesamt: summe, eingegrenzt: b.eingegrenzt === true, zeilen }
+  return new TextEncoder().encode(JSON.stringify(block)).length <= UEBERSICHT_BYTES_MAX ? block : null
+}
+
+/** Filter aus dem Ereignis `uebersicht`. Unbekanntes Feld oder unbekannter Wert: das ganze Ereignis gilt nicht (null). */
+export function spaltenFilterLesen(roh: unknown): SpaltenFilter | null {
+  if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return null
+  const filter: SpaltenFilter = {}
+  for (const [feld, wert] of Object.entries(roh as Record<string, unknown>)) {
+    if (!(SPALTEN as string[]).includes(feld)) return null
+    const spalte = feld as Spalte
+    const wort = wortVon(spalte, wert)
+    if (!wort) return null
+    Object.assign(filter, { [spalte]: wort })
+  }
+  return filter
+}
+
+export const spaltenFilterAn = (filter: SpaltenFilter) => SPALTEN.some((s) => filter[s] !== undefined)
+
+/** Spaltenfilter über die Liste. Solange einer gilt, bleiben Befund-Zeilen ohne Plan weg: sonst stimmt die Zahl nicht. */
+export function spaltenFiltern(plaene: PlanKarte[], filter: SpaltenFilter): PlanKarte[] {
+  if (!spaltenFilterAn(filter)) return plaene
+  return plaene.filter((p) => {
+    if (!istPlanZeile(p)) return false
+    const w = spaltenVon(p)
+    return SPALTEN.every((s) => filter[s] === undefined || w[s] === filter[s])
+  })
+}
+
+/** Für die Adresse der Seite: „genehmigung:genehmigt,art:kasse“. Leer ohne Filter. */
+export function spaltenFilterAlsText(filter: SpaltenFilter): string {
+  return SPALTEN.filter((s) => filter[s] !== undefined).map((s) => `${s}:${filter[s]}`).join(',')
+}
+
+/** Gegenstück zu spaltenFilterAlsText. Ein Text, der nicht passt, ergibt keinen Filter. */
+export function spaltenFilterAusText(text: string): SpaltenFilter {
+  if (!text.trim()) return {}
+  const roh: Record<string, string> = {}
+  for (const teil of text.split(',')) {
+    const trenn = teil.indexOf(':')
+    if (trenn < 1 || teil.slice(0, trenn) in roh) return {}
+    roh[teil.slice(0, trenn)] = teil.slice(trenn + 1)
+  }
+  return spaltenFilterLesen(roh) ?? {}
+}
+
+const SPALTEN_WORT: { [S in Spalte]: Record<SpaltenWorte[S], string> } = {
+  freigabe: { entwurf: 'Entwürfe', freigegeben: 'freigegeben' },
+  uebertragung: { uebertragen: 'übertragen', leer: 'nicht übertragen' },
+  genehmigung: { leer: 'ohne Genehmigungsvermerk', gesendet: 'an die Kasse gesendet', genehmigt: 'genehmigt', 'nicht genehmigt': 'nicht genehmigt', privat: 'privat, freigegeben' },
+  art: { kasse: 'Kassenpläne', privat: 'Privatpläne' },
+}
+
+/** Die gesetzten Spaltenfilter mit ihrer Beschriftung für die Leiste über der Liste. */
+export function spaltenFilterWorte(filter: SpaltenFilter): { spalte: Spalte; text: string }[] {
+  return SPALTEN.filter((s) => filter[s] !== undefined)
+    .map((s) => ({ spalte: s, text: (SPALTEN_WORT[s] as Record<string, string>)[filter[s] as string] }))
+}
+
 interface HkpKopf {
   id?: string
   status?: string
