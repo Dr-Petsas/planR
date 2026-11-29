@@ -417,7 +417,7 @@ function zeile(p: PlanKarte, i: number, imFall = false): string {
   const ziel = exportZiel(p)
   const export_ = ziel
     ? entwurfStatus(p.status)
-      ? `<span class="aktion aus" title="Erst freigeben, dann ins Praxisprogramm übertragen">${ziel === 'DENSoffice' ? DELFIN : EXPORT}<span>${esc(ziel)}</span></span>`
+      ? `<span class="aktion pvs-knopf aus" title="Erst freigeben, dann ins Praxisprogramm übertragen" aria-disabled="true">${ziel === 'DENSoffice' ? DELFIN : EXPORT}<span>${esc(ziel)}</span></span>`
       : `<button type="button" class="aktion pvs-knopf${p.imPvs ? ' im-pvs' : ''}" data-export="${i}" title="${esc(`In ${ziel} exportieren${p.imPvs ? ` · ${p.imPvs}` : ''}`)}" aria-label="In ${esc(ziel)} exportieren: ${name}">${ziel === 'DENSoffice' ? DELFIN : EXPORT}<span>${esc(ziel)}</span></button>`
     : hkp
       ? `<span class="aktion aus" title="Kein Praxisprogramm mit Bridge eingestellt (Einstellungen)">${EXPORT}</span>`
