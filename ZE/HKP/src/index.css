@@ -92,7 +92,7 @@ html.planr-eingebettet .kopfleiste { display: none !important; }
 }
 .kl-berechnen small { font-size: 10.5px; font-weight: 400; opacity: .85; }
 .kl-berechnen:disabled { box-shadow: none; }
-.kostenleiste .kl-summenblock { position: sticky; bottom: -10px; box-shadow: 0 -4px 10px rgba(163, 25, 91, .12); }
+.kostenleiste .kl-summenblock { position: static; box-shadow: none; }
 @media print { .arbeitsflaeche { display: block; } }
 .kl-block {
   background: #fff; border: 1px solid var(--linie); border-top: 4px solid var(--grau); border-radius: 6px;
