@@ -119,8 +119,10 @@ describe('Regelversorgung: am 29.11.2026 behobene Fehler', () => {
   })
 
   it('Oberkiefer, beidseitig verkürzte Zahnreihe und Schneidezahnlücke: 3.1 und daneben die Frontbrücke 2.1 oder 2.2', () => {
-    // Festzuschuss-Richtlinie, Befund 3.1 in Verbindung mit 2.1/2.2: bei beidseitiger Freiendsituation im Oberkiefer ist die
-    // Lücke im Schneidezahnbereich (bis zu zwei fehlende Schneidezähne) mit einer Brücke zu versorgen. Vorher: nur 3.1.
+    // Festzuschuss-Richtlinie, Befunde 2.1 und 2.2: »Bei gleichzeitigem Vorliegen eines Befundes im Oberkiefer für eine
+    // Brückenversorgung zum Ersatz von bis zu zwei nebeneinander fehlenden Schneidezähnen und für herausnehmbaren Zahnersatz
+    // ist bei beidseitigen Freiendsituationen neben dem Festzuschuss nach dem Befund Nummer 2.1 zusätzlich ein Festzuschuss
+    // nach dem Befund Nummer 3.1 ansetzbar.« Vorher: nur 3.1.
     // DPF 3.2.3: F11, F12; mit drei fehlenden Schneidezähnen (F13), einseitigem Freiend (F14) oder im Unterkiefer (F15) nicht.
     const eins = rechnen({ ...f('16', '17', '18', '26', '27', '28', '11') })
     expect(eins.fz).toEqual({ '3.1': 1, '2.1': 1, '2.7': 3 })
@@ -140,8 +142,9 @@ describe('Regelversorgung: am 29.11.2026 behobene Fehler', () => {
   })
 
   it('intakter Zahnersatz ist kein fehlender Zahn: neben intakten Brücken oder einer intakten Prothese entsteht keine Modellgussprothese', () => {
-    // Festzuschuss-Richtlinie A 2: maßgeblich ist der Befund des Kiefers vor der Behandlung; ersetzte Zähne (b, e, sb) sind
-    // versorgt. Vorher zählten sie als fehlend, aus zwei Einzelzahnlücken wurde Befund 3.1. DPF 3.2.3: G01, G02, G03, G05.
+    // Festzuschuss-Richtlinie A Nr. 1: »Bei der Feststellung der Befunde wird Zahnersatz einschließlich Suprakonstruktionen
+    // natürlichen Zähnen gleichgestellt, soweit der vorhandene Zahnersatz noch funktionstüchtig ist.« Vorher zählten ersetzte
+    // Zähne (b, e, sb) als fehlend, aus zwei Einzelzahnlücken wurde Befund 3.1. DPF 3.2.3: G01, G02, G03, G05.
     expect(rechnen({ ...f('12', '22'), 14: 'k', 15: 'b', 16: 'k', 24: 'k', 25: 'b', 26: 'b', 27: 'k' }).fz).toEqual({ '2.1': 2, '2.7': 6 })
     expect(rechnen({ 34: 'sk', 35: 'sb', 36: 'sk', ...f('44', '45', '46', '41') }).fz).toEqual({ '2.3': 1, '2.1': 1, '2.7': 5 })
     expect(rechnen({ 13: 'k', 12: 'b', 11: 'b', 21: 'b', 22: 'b', 23: 'k', 15: 'f' }).fz).toEqual({ '2.1': 1, '2.7': 2 })
@@ -151,8 +154,9 @@ describe('Regelversorgung: am 29.11.2026 behobene Fehler', () => {
   })
 
   it('gesetztes Implantat ohne Krone: der Befund ist der vor der Implantation (fehlender Zahn)', () => {
-    // Festzuschuss-Richtlinie A 2 (Befund vor Implantation maßgeblich); Kompendium Kapitel 9 zu Suprakonstruktionen.
-    // Vorher: »kein Versorgungsbedarf«, also kein Festzuschuss. DPF 3.2.3: S12, S13 (dort als f eingegeben).
+    // Festzuschuss-Richtlinie A Nr. 6: Bei Erstversorgung mit Implantaten besteht Anspruch auf den Festzuschuss »zur
+    // Versorgung der Befundsituation, die vor dem Setzen der Implantate bestand«.
+    // Vorher: »kein Versorgungsbedarf«, also kein Festzuschuss. DPF 3.2.3: S12, S13.
     const einzeln = rechnen({ 36: 'i' })
     expect(einzeln.fz).toEqual({ '2.1': 1 })
     expect([einzeln.R['35'], einzeln.R['36'], einzeln.R['37']]).toEqual(['K', 'B', 'K'])
