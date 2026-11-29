@@ -73,10 +73,10 @@ export function buchungSeite(app: HTMLElement, dokuAn = false, test = false) {
       case 0: return test ? `
         <h2>PlanR inklusive Sprachupgrade</h2>
         <p class="bu-text">${TESTABO_TAGE} Tage PlanR mit Sprachsteuerung und KI-Sprachdokumentation, höchstens ${TESTABO_PLAENE} Pläne. In der Testzeit keine Lastschrift. Danach, oder sobald ${TESTABO_PLAENE} Pläne angelegt sind, schließen Sie das reguläre Abo ab.</p>
-        <p class="bu-text">Enthalten sind beide Pakete: PlanR (alle Pläne, alle gängigen PVS, Clara per Sprache) und das Sprachupgrade (Diktat in die Karteikarte, kein Preis je Eintrag).</p>
+        <p class="bu-text">Enthalten sind beide Pakete: PlanR (alle Pläne, inkl. vollständiger Anbindung an Ihr PVS, Clara per Sprache) und das Sprachupgrade (Diktat in die Karteikarte, kein Preis je Eintrag).</p>
         <p class="bu-klein">Kein SEPA-Mandat. Beginn und Ende stehen danach als Vermerk in der Buchung.</p>` : `
         <h2>PlanR</h2>
-        <p class="bu-text">${monat} € im Monat${w.doku === true ? ` (${PAKETE.planr_clara.monat} € PlanR und ${DOKU_MONAT} € Sprachdokumentation)` : ''}, plus ${cent(PRO_PLAN)} je erstelltem Plan. Alle Pläne, alle gängigen PVS.</p>
+        <p class="bu-text">${monat} € im Monat${w.doku === true ? ` (${PAKETE.planr_clara.monat} € PlanR und ${DOKU_MONAT} € Sprachdokumentation)` : ''}, plus ${cent(PRO_PLAN)} je erstelltem Plan. Alle Pläne, inkl. vollständiger Anbindung an Ihr PVS.</p>
         ${haken(w, {}, 'doku', `<b>KI-Sprachdokumentation</b> dazubuchen: ${DOKU_MONAT} € im Monat, kein Preis je Eintrag. Das Diktat geht in die Karteikarte. Bei Pickadoc MAS ist das enthalten.`)}
         <p class="bu-klein">Alle Preise netto zzgl. USt. Der Monatsbeitrag ist jederzeit zum Monatsende kündbar. PlanR ist ein Produkt der Pickadoc GmbH. Pickadoc-MAS-Praxen haben PlanR und die Sprachdokumentation schon inklusive.</p>`
       case 1: return `
@@ -115,7 +115,7 @@ export function buchungSeite(app: HTMLElement, dokuAn = false, test = false) {
         ${haken(w, f, 'kzv.eigenlabor', 'Wir haben ein <b>Eigenlabor</b> (PlanR übernimmt dessen BEL- und BEB-Preise).')}
         <p class="bu-klein">Der KZV-Bereich bestimmt BEL-II-Höchstpreise und Punktwerte. Mehrere Praxen auf einem Server (Praxisgemeinschaft): Jede sieht in PlanR nur ihre eigenen Patienten.</p>
         <div class="bu-raster">
-          ${auswahl(w, f, 'pvs.id', 'Praxisverwaltungssystem', PVS_LISTE.map((p) => [p.id, `${p.name} (${p.hersteller})${p.bereit ? '' : ' – Anbindung in Vorbereitung'}`]))}
+          ${auswahl(w, f, 'pvs.id', 'Praxisverwaltungssystem', PVS_LISTE.map((p) => [p.id, `${p.name} (${p.hersteller})${p.bereit ? '' : ' – Anbindung stellen wir für Sie her'}`]))}
           ${feld(w, f, 'pvs.version', 'Version (optional)')}
           ${auswahl(w, f, 'pvs.server', 'Wo kann die Bridge laufen?', Object.entries(SERVER))}
           ${feld(w, f, 'pvs.it', 'IT-Betreuer (optional, Name und Telefon)')}
@@ -153,7 +153,7 @@ export function buchungSeite(app: HTMLElement, dokuAn = false, test = false) {
           <dt>Praxis</dt><dd>${esc(String(w['praxis.name'] ?? ''))}, ${esc(String(w['praxis.strasse'] ?? ''))}, ${esc(String(w['praxis.plz'] ?? ''))} ${esc(String(w['praxis.ort'] ?? ''))}</dd>
           <dt>Inhaber/in</dt><dd>${esc([w['inhaber.titel'], w['inhaber.vorname'], w['inhaber.nachname']].filter(Boolean).join(' '))} · Anmeldung mit ${esc(String(w['inhaber.email'] ?? ''))}</dd>
           <dt>KZV</dt><dd>${esc(kzv ? `${kzv.kurz}` : '')} · Abrechnungsnummer ${esc(String(w['kzv.abrechnungsnr'] ?? ''))}</dd>
-          <dt>Praxissystem</dt><dd>${esc(pvs?.name ?? '')}${pvs && !pvs.bereit ? ' (Anbindung in Vorbereitung)' : ''}</dd>
+          <dt>Praxissystem</dt><dd>${esc(pvs?.name ?? '')}${pvs && !pvs.bereit ? ' (Anbindung stellen wir für Sie her)' : ''}</dd>
           ${test ? '' : `<dt>Lastschrift</dt><dd>${esc(String(w['sepa.inhaber'] ?? ''))} · ${esc(iban.slice(0, 4))} •••• ${esc(iban.slice(-4))}</dd>`}
         </dl>
         ${haken(w, f, 'zustimmung.agb', 'Ich habe die <a href="https://pickadoc.ai/agb.html" target="_blank" rel="noopener">AGB</a> gelesen und stimme zu.')}
@@ -171,7 +171,7 @@ export function buchungSeite(app: HTMLElement, dokuAn = false, test = false) {
       ${test ? '<span class="bu-volumen">PlanR inkl. Sprachupgrade</span>' : w.doku === true ? `<span class="bu-volumen">${p.monat} € PlanR + ${DOKU_MONAT} € Sprachdokumentation</span>` : ''}
       ${test ? '' : `<span class="bu-volumen">+ ${cent(PRO_PLAN)} je Plan</span>
       <p>Bei 20 Plänen im Monat: ${cent(monat + 20 * PRO_PLAN)}</p>`}
-      <ul>${test ? '<li>PlanR und Sprachupgrade zusammen</li><li>Keine Lastschrift in der Testzeit</li><li>Danach endet der Zugang</li>' : '<li>Alle Pläne, alle gängigen PVS</li><li>Jederzeit zum Monatsende kündbar</li>'}</ul>
+      <ul>${test ? '<li>PlanR und Sprachupgrade zusammen</li><li>Keine Lastschrift in der Testzeit</li><li>Danach endet der Zugang</li>' : '<li>Alle Pläne</li><li>Inkl. vollständiger Anbindung an Ihr PVS</li><li>Jederzeit zum Monatsende kündbar</li>'}</ul>
       <p class="bu-klein">Fragen? <a href="tel:+4921130293035">0211 3029 3035</a></p>
     </aside>`
   }

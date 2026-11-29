@@ -10,7 +10,18 @@ export const CLARA_ZUSTAENDE = [
   { id: 'speaking', zustand: 'Sie spricht', unter: 'Plan steht · 4.380 €', hinweis: '„Soll ich ihn ins PVS geben?“' },
 ]
 
-const PVS = ['Dampsoft DS-Win', 'CGM Z1.PRO', 'DENSoffice', 'ivoris', 'VISIdent', 'Linudent', 'jedes PVS mit VDDS-Schnittstelle']
+/**
+ * Praxisprogramme, für die die PlanR-Bridge einen fertigen Connector hat (PVS_CONNECTOR in pvs.ts).
+ * Nur diese nennt die Seite als angebunden; für jedes andere PVS sagt sie zu, die Anbindung herzustellen.
+ */
+export const PVS_ANGEBUNDEN = [
+  { id: 'dampsoft', name: 'Dampsoft DS-Win', farbe: '#2f6db3' },
+  { id: 'cgm-z1pro', name: 'CGM Z1.PRO', farbe: '#0f8a6e' },
+  { id: 'dens', name: 'DENSoffice', farbe: '#b3462f' },
+]
+const PVS_NAMEN = PVS_ANGEBUNDEN.map((p) => p.name)
+const PVS_AUFZAEHLUNG = `${PVS_NAMEN.slice(0, -1).join(', ')} und ${PVS_NAMEN[PVS_NAMEN.length - 1]}`
+const PVS_BAND = ['Inkl. vollständiger Anbindung an dein PVS', 'Bereits angebunden:', ...PVS_NAMEN, 'Anderes PVS? Die Anbindung stellen wir für dich her.']
 
 export const ZUSATZ = [
   { titel: 'keine', euro: 0 },
@@ -74,12 +85,6 @@ export const PLAENE = [
     text: 'Mehrkostenvereinbarung für Komposit und Inlays – der Kassenanteil wird automatisch abgezogen.' },
 ]
 
-export const PVS_RUECK = [
-  { name: 'Dampsoft DS-Win', farbe: '#2f6db3' },
-  { name: 'CGM Z1.PRO', farbe: '#0f8a6e' },
-  { name: 'DENSoffice', farbe: '#b3462f' },
-  { name: 'ivoris', farbe: '#6a4bb3' },
-]
 export const RUECK_PLAENE = [
   { art: 'HKP', text: 'Brücke 14–16, Krone 26', summe: '4.380,00 €' },
   { art: 'PAR', text: 'AIT, CPT 16 17 26 36 46', summe: '2.048,30 €' },
@@ -219,7 +224,7 @@ export const HTML = `
       <p class="hp-eyebrow">PlanR · Heil- und Kostenpläne mit Sprach-KI</p>
       <h1>Ab sofort macht <span class="hp-verlauf">HKP erstellen</span> Spaß.</h1>
       <p class="hp-lead">Per Sprach-KI: <b>Patient nennen, Befund sagen</b> – deine KI-Assistentin Clara (Name frei wählbar) erstellt den HKP und errechnet den <b>maximalen Umsatz</b> deiner Praxis.
-        Praxisindividuell und vorbereitet für Dampsoft, Z1.PRO und DENSoffice.</p>
+        Praxisindividuell – inkl. vollständiger Anbindung an dein PVS.</p>
       <p class="hp-gestern"><s>HKP outsourcen für teuer Geld</s> war gestern.</p>
       <div class="hp-ctas">
         <a class="hp-knopf hp-knopf-pink" href="#buchen-clara">Jetzt starten</a>
@@ -270,11 +275,11 @@ export const HTML = `
     </div>
   </section>
 
-  <section class="hp-band" aria-label="Kompatible Praxisverwaltungssysteme">
-    <div class="hp-band-label">100 % kompatibel</div>
+  <section class="hp-band" aria-label="Anbindung an dein Praxisverwaltungssystem">
+    <div class="hp-band-label">PVS-Anbindung inklusive</div>
     <div class="hp-band-fenster">
       <div class="hp-band-spur">
-        ${[...PVS, ...PVS].map((p) => `<span>${p}</span>`).join('')}
+        ${[...PVS_BAND, ...PVS_BAND].map((p) => `<span>${p}</span>`).join('')}
       </div>
     </div>
   </section>
@@ -426,6 +431,7 @@ export const HTML = `
       <h2>Fertig geplant. Steht sofort in <em>deinem PVS.</em></h2>
       <p>Freigegebene Pläne schreibt PlanR über die PlanR-Bridge direkt in die Patientenakte deines eigenen Praxisverwaltungssystems –
         mit allen Positionen. Kein Abtippen, kein Export, kein offener Port. Abgerechnet wird wie gewohnt im PVS.</p>
+      <p>Die vollständige Anbindung an dein PVS ist inklusive. ${PVS_AUFZAEHLUNG} sind bereits angebunden; für jedes andere PVS stellen wir die Anbindung her.</p>
     </div>
     <div class="hp-rueck-fluss" data-rueck>
       <div class="hp-rueck-planr">
@@ -442,8 +448,8 @@ export const HTML = `
         <div class="hp-rueck-bahn"><span class="hp-rueck-spur"><i class="hp-rueck-paket">${logo()}</i></span></div>
         <small>PlanR-Bridge · verschlüsselt · ohne offenen Port</small>
       </div>
-      <div class="hp-rueck-pvs" data-rueck-pvs style="--pvs:${PVS_RUECK[0].farbe}">
-        <div class="hp-rueck-titel"><span data-rueck-pvs-name>${PVS_RUECK[0].name}</span><i></i><i></i><i></i></div>
+      <div class="hp-rueck-pvs" data-rueck-pvs style="--pvs:${PVS_ANGEBUNDEN[0].farbe}">
+        <div class="hp-rueck-titel"><span data-rueck-pvs-name>${PVS_ANGEBUNDEN[0].name}</span><i></i><i></i><i></i></div>
         <div class="hp-rueck-akte">
           <div class="hp-rueck-patient"><b>Berger, Anna</b><small>* 18.04.1971 · AOK Rheinland/Hamburg</small></div>
           <div class="hp-rueck-reiter"><span>Stammdaten</span><span>Befund</span><span class="an">Pläne</span><span>Leistungen</span></div>
@@ -462,7 +468,7 @@ export const HTML = `
     <ol class="hp-rueck-schritte">
       <li><b>Plan in PlanR freigeben</b><span>Am PC oder per Link am Handy – egal welcher Plantyp.</span></li>
       <li><b>Bridge überträgt</b><span>Die PlanR-Bridge auf deinem Praxisserver holt den Plan verschlüsselt ab.</span></li>
-      <li><b>Steht im PVS</b><span>Mit allen Positionen in der Patientenakte – ${PVS_RUECK.map((p) => p.name).join(', ')} und weitere.</span></li>
+      <li><b>Steht im PVS</b><span>Mit allen Positionen in der Patientenakte. Bereits angebunden: ${PVS_AUFZAEHLUNG}. Jedes andere PVS binden wir für dich an.</span></li>
     </ol>
   </section>
   <section class="hp-buehne hp-pink" id="doku">
@@ -577,8 +583,8 @@ export const HTML = `
     <div class="hp-buehne-innen">
       <div class="hp-buehne-text">
         <p class="hp-eyebrow">AnyConnect</p>
-        <h2>Eine Schnittstelle. Jedes PVS. Beide Richtungen.</h2>
-        <p>AnyConnect ist die universelle Schnittstelle von PlanR. Sie spricht jedes Praxisverwaltungssystem an und kommuniziert mit ihm in beide Richtungen. Du sprichst per Headset mit deiner KI-Assistentin Clara (Name frei wählbar). AnyConnect holt Patient, Befund und Preise aus dem PVS und schreibt den fertigen Plan zurück in die Akte – in Dampsoft, Z1.PRO, DENSoffice und jedem weiteren Programm.</p>
+        <h2>Eine Schnittstelle. Dein PVS. Beide Richtungen.</h2>
+        <p>AnyConnect ist die Schnittstelle von PlanR zu deinem Praxisverwaltungssystem und arbeitet in beide Richtungen. Du sprichst per Headset mit deiner KI-Assistentin Clara (Name frei wählbar). AnyConnect holt Patient, Befund und Preise aus dem PVS und schreibt den fertigen Plan zurück in die Akte. Die vollständige Anbindung an dein PVS ist inklusive: ${PVS_AUFZAEHLUNG} sind bereits angebunden, für jedes andere PVS stellen wir die Anbindung her.</p>
         <p>Im Rahmen der Einrichtung wird die KI mit den Abrechnungen deiner Praxis trainiert. So tritt sie möglichst nahe an die Rechnungsstrukturen heran, die du schon kennst. <b>Analogpositionen und eigene Laborpositionen werden gescannt.</b> PlanR lernt, damit zu arbeiten, und setzt sie in den nächsten Plänen so ein, wie deine Praxis sie abrechnet.</p>
         <ul class="hp-haken">
           <li>Hin: Patient, Befund, Preise und deine eigenen Positionen</li>
@@ -603,10 +609,10 @@ export const HTML = `
           </div>
           <article class="hp-any-schirm s1"><b>Dampsoft DS-Win</b><small>Berger, Anna · Akte</small><i></i><i></i></article>
           <article class="hp-any-schirm s2"><b>CGM Z1.PRO</b><small>HKP 14–16 · zurück</small><i></i><i></i></article>
-          <article class="hp-any-schirm s3"><b>LinuDent</b><small>Eigenes Labor · BEB</small><i></i><i></i></article>
-          <article class="hp-any-schirm s4"><b>DENSoffice</b><small>Analogposition · GOZ</small><i></i><i></i></article>
-          <article class="hp-any-schirm s5"><b>VISIdent</b><small>Befund · 01</small><i></i><i></i></article>
-          <article class="hp-any-schirm s6"><b>ivoris</b><small>Preisliste · gescannt</small><i></i><i></i></article>
+          <article class="hp-any-schirm s3"><b>DENSoffice</b><small>Eigenes Labor · BEB</small><i></i><i></i></article>
+          <article class="hp-any-schirm s4"><b>Dampsoft DS-Win</b><small>Analogposition · GOZ</small><i></i><i></i></article>
+          <article class="hp-any-schirm s5"><b>CGM Z1.PRO</b><small>Befund · 01</small><i></i><i></i></article>
+          <article class="hp-any-schirm s6"><b>Dein PVS</b><small>Anbindung inklusive</small><i></i><i></i></article>
         </div>
       </div>
     </div>
@@ -616,7 +622,8 @@ export const HTML = `
       <div class="hp-connect-text">
         <p class="hp-eyebrow">Die Brücke</p>
         <h2>Heute verbinden. Morgen mehr Umsatz.</h2>
-        <p>PlanR verbindet sich mit deinem Praxissystem – in wenigen Minuten, ohne offenen Port, ohne IT-Projekt.
+        <p>PlanR verbindet sich mit deinem Praxissystem – ohne offenen Port, ohne IT-Projekt.
+          Mit ${PVS_AUFZAEHLUNG} in wenigen Minuten; für jedes andere PVS stellen wir die Anbindung her.
           Exportiere deine ersten HKP und sieh schwarz auf weiß, <b>wie viel mehr Umsatz PlanR aus denselben Befunden holt.</b></p>
         <ol class="hp-connect-schritte">
           <li><b>Bridge installieren</b><span>Ein Doppelklick auf dem Praxisserver. Die Verbindung baut die Bridge selbst auf.</span></li>
@@ -629,7 +636,7 @@ export const HTML = `
         </div>
       </div>
       <div class="hp-connect-bild" aria-hidden="true">
-        <div class="hp-connect-pvs">${PVS.slice(0, 4).map((p) => `<span>${p}</span>`).join('')}</div>
+        <div class="hp-connect-pvs">${[...PVS_NAMEN, 'Dein PVS: Anbindung inklusive'].map((p) => `<span>${p}</span>`).join('')}</div>
         <div class="hp-connect-linie"><i></i></div>
         <div class="hp-connect-planr"><span class="hp-logo">${logo()}</span>${wortmarke()}</div>
         <div class="hp-connect-vergleich">
@@ -691,7 +698,7 @@ export const HTML = `
         <p class="hp-preis"><b data-planr-monat>${PLANR} €</b> / Monat</p>
         <p class="hp-volumen" data-planr-hinweis hidden></p>
         <p class="hp-volumen">+ <b>${cent(PRO_PLAN)}</b> je erstelltem Plan</p>
-        <ul><li>Alle Pläne erstellen</li><li>Alle gängigen PVS</li><li>Deine KI-Assistentin Clara (Name frei wählbar) legt die Pläne per Sprache an</li></ul>
+        <ul><li>Alle Pläne erstellen</li><li>Inkl. vollständiger Anbindung an dein PVS</li><li>Deine KI-Assistentin Clara (Name frei wählbar) legt die Pläne per Sprache an</li></ul>
         <a class="hp-knopf hp-knopf-voll" href="#buchen-clara" data-planr-buchen>PlanR buchen</a>
       </article>
       <a class="hp-klammer hp-ein" href="#buchen-test">

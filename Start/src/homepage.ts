@@ -2,7 +2,7 @@ import './homepage.css'
 import './clara-handy.css'
 import { DOKU_MONAT } from './paket'
 import {
-  CLARA_ZUSTAENDE, HTML, PLAENE, PLANR, PRIVAT, PVS_RUECK, RUECK_PLAENE, START, ZUSATZ,
+  CLARA_ZUSTAENDE, HTML, PLAENE, PLANR, PRIVAT, PVS_ANGEBUNDEN, RUECK_PLAENE, START, ZUSATZ,
   cent, euro, komma, kosten, punkte, umsatz, vergleich, type Regler,
 } from './homepageHtml'
 import { funnelMelden } from './funnelClient'
@@ -205,7 +205,7 @@ function rueckStarten(wurzel: HTMLElement) {
   let n = 0
   const fuellen = (k: number) => {
     const plan = RUECK_PLAENE[k % RUECK_PLAENE.length]
-    const system = PVS_RUECK[k % PVS_RUECK.length]
+    const system = PVS_ANGEBUNDEN[k % PVS_ANGEBUNDEN.length]
     feld('art').textContent = plan.art
     feld('text').textContent = plan.text
     feld('summe').textContent = plan.summe
@@ -221,7 +221,7 @@ function rueckStarten(wurzel: HTMLElement) {
     planr.style.minHeight = ''
     let hp = 0
     let hk = 0
-    for (let k = 0; k < Math.max(RUECK_PLAENE.length, PVS_RUECK.length); k++) {
+    for (let k = 0; k < Math.max(RUECK_PLAENE.length, PVS_ANGEBUNDEN.length); k++) {
       fuellen(k)
       hp = Math.max(hp, pvs.getBoundingClientRect().height)
       hk = Math.max(hk, planr.getBoundingClientRect().height)
