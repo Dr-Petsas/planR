@@ -40,7 +40,7 @@ class Bridge {
     return { ...VON_AUSSEN, 'X-PlanR-Mandant': this.kennung, Authorization: `Bearer ${SCHLUESSEL[this.kennung]}`, 'Content-Type': 'application/json' }
   }
   starten() {
-    const abfrage = new URLSearchParams({ version: '2.0.14', status: 'bereit', pvs: 'dampsoft', kann: 'dampsoft' })
+    const abfrage = new URLSearchParams({ version: '2.0.15', status: 'bereit', pvs: 'dampsoft', kann: 'dampsoft' })
     this.lauf = (async () => {
       while (!this.ende.signal.aborted) {
         const r = await fetch(`${basis}/api/pvs-agent/auftrag?${abfrage}`, { headers: this.kopf(), signal: this.ende.signal }).catch(() => null)
@@ -64,12 +64,13 @@ const andere = new Bridge(MANDANT_AUS_CLIENT(ANDERE))
 const ZAEHLUNG = {
   mindestzahl: 5,
   praxisordner: 1,
-  tabellen: [{ tabelle: 'HKPPLAN', vorhanden: true, saetze: 420, geloescht: 3, felder: [{ feld: 'WNA', art: 'C', laenge: 1 }], fehlen: [], weitereFelder: 225 }],
+  fassung: 2,
+  tabellen: [{ tabelle: 'HKPPLAN', vorhanden: true, saetze: 417, geloescht: 'wenige', felder: [{ feld: 'WNA', art: 'C', laenge: 1 }], fehlen: [], weitereFelder: 225 }],
   plaene: {
     aktiv: 417,
-    werte: [{ feld: 'WNA', werte: [{ wert: 'N', anzahl: 380 }, { wert: 'J', anzahl: 35 }], selten: ['leer'], seltenAnzahl: 2 }],
+    werte: [{ feld: 'WNA', werte: [{ wert: 'N', anzahl: 380 }, { wert: 'J', anzahl: 35 }], selten: ['leer'], seltenMit: [], seltenAnzahl: 'wenige' }],
     belegt: [{ feld: 'ANTRAG', anzahl: 300 }],
-    gruppen: { merkmale: ['zuschuss', 'wna'], zeilen: [{ zuschuss: false, wna: 'J', anzahl: 30 }, { zuschuss: null, wna: null, anzahl: 3 }] },
+    gruppen: { merkmale: ['zuschuss', 'wna'], zeilen: [{ zuschuss: false, wna: 'J', anzahl: 30 }, { zuschuss: null, wna: null, anzahl: 8 }] },
   },
 }
 
@@ -151,6 +152,8 @@ describe('Zählabfrage der Kassenstände aus DS-Win', () => {
       { ...ZAEHLUNG, patient: { name: 'Markname', nummer: '4711', geburt: '1963-04-17' } },
       { ...ZAEHLUNG, plaene: { ...ZAEHLUNG.plaene, gruppen: { merkmale: ['zuschuss', 'wna'], zeilen: [{ zuschuss: false, wna: 'Z77123456789012345', anzahl: 30 }] } } },
       { ...ZAEHLUNG, plaene: { ...ZAEHLUNG.plaene, aktiv: 19630417 } },
+      // Eine Anzahl unter der Mindestzahl, wie sie die Bridge 2.0.14 noch nannte.
+      { ...ZAEHLUNG, plaene: { ...ZAEHLUNG.plaene, belegt: [{ feld: 'GUTACHTER', anzahl: 3 }] } },
       { items: [{ patient: '4711', name: 'Markname', vorname: 'Markvorname', antrag: '2026-09-13' }] },
     ]
     for (const daten of faelle) {
