@@ -34,6 +34,7 @@ describe('Zielpreis', () => {
     expect(r.ergebnis.summen.eigenanteil).toBe(r.eigenanteil)
   })
 
+  // Vierzig volle Rechnungen. Auf dem CI-Rechner liegt das knapp über den 5 s von Vitest.
   it('erst GOZ, dann Eigenlabor: Eigenlabor bewegt sich erst, wenn GOZ ausgereizt ist', () => {
     for (let ziel = min; ziel <= max; ziel += (max - min) / 40) {
       const s = aufZielpreis(plan, ziel).stand
@@ -43,7 +44,7 @@ describe('Zielpreis', () => {
     }
     const knapp = aufZielpreis(plan, min + 5).stand
     expect(knapp.gozZusatzStufe + knapp.honorarFaktor).toBeGreaterThan(0)
-  })
+  }, 20_000)
 
   it('Fremdlabor: BEL bleibt bei 100 %', () => {
     const r = aufZielpreis(entwurf('gewerbe'), 0)
