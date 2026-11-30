@@ -68,7 +68,7 @@ export type Befund = Record<string, string>
 
 export interface Rueckfrage {
   status: 'rueckfrage'
-  grund: 'versorgung' | 'kiefer' | 'pfeiler' | 'befund_fehlt' | 'pfeiler_fehlt' | 'restzaehne' | 'krone_befund' | 'nicht_unterstuetzt' | 'glied_vorhanden' | 'zahn_vorhanden' | 'weitere_luecke'
+  grund: 'versorgung' | 'kiefer' | 'pfeiler' | 'befund_fehlt' | 'pfeiler_fehlt' | 'restzaehne' | 'krone_befund' | 'nicht_unterstuetzt' | 'glied_vorhanden' | 'glied_unbekannt' | 'zahn_vorhanden' | 'weitere_luecke'
   frage: string
   zaehne?: string[]
   /** weitere_luecke: Versorgung, die bei Ja an den Auftrag kommt, z. B. 'Brücke von 25 auf 27' */
@@ -936,7 +936,11 @@ function brueckePlanen(auftrag: HkpAuftrag, befund: Befund, tp: Record<string, s
   const stehen = glieder.filter((z) => z in befund && !fehlt(befund, z) && befund[z] !== 'i')
   if (stehen.length)
     return { status: 'rueckfrage', grund: 'glied_vorhanden', zaehne: stehen, frage: `Laut Befund ${stehen.length > 1 ? 'sind' : 'ist'} ${liste(stehen)} noch vorhanden. Soll ich ${stehen.length > 1 ? 'sie' : 'ihn'} als zu entfernen planen? Dann sagen Sie zum Beispiel: ${stehen[0]} wird entfernt.` }
-  for (const z of glieder) if (!(z in befund)) befund[z] = 'f'
+  // Ein Zahn zwischen den Ankern, den der Befund gar nicht nennt, wird nicht still zum Brückenglied: Stünde er noch, wäre die
+  // Regelversorgung eine andere (z. B. zwei Brücken mit gemeinsamem Pfeiler, Lage B12 der DPF-Sammlung). Deshalb fragen.
+  const unbekannt = glieder.filter((z) => !(z in befund))
+  if (unbekannt.length)
+    return { status: 'rueckfrage', grund: 'glied_unbekannt', zaehne: unbekannt, frage: `${unbekannt.length > 1 ? 'Die Zähne' : 'Zahn'} ${liste(unbekannt)} ${unbekannt.length > 1 ? 'liegen' : 'liegt'} in der bestellten Brücke, ${unbekannt.length > 1 ? 'sind' : 'ist'} im Befund aber nicht genannt. ${unbekannt.length > 1 ? 'Fehlen sie, oder stehen sie' : 'Fehlt er, oder steht er'} noch? Sagen Sie zum Beispiel: ${unbekannt[0]} fehlt.` }
   const keramik = !!(auftrag.werkstoff && WERKSTOFFE[auftrag.werkstoff].art === 'keramik')
   const vollverblendet = auftrag.verblendung === 'voll'
   if (implant) {

@@ -445,6 +445,27 @@ describe('Plan aus Auftrag', () => {
     expect(planAusAuftrag(auftragVerstehen('Eine Brücke bitte'), { 15: 'f' })).toMatchObject({ status: 'rueckfrage', grund: 'pfeiler' })
   })
 
+  // Lage B12 der DPF-Sammlung (14 und 16 fehlen, 15 steht): Regelversorgung laut DPF 3.2.3 sind zwei Brücken mit gemeinsamem
+  // Pfeiler 15 (R 17 K, 16 B, 15 KV, 14 BV, 13 KV; Festzuschuss 2.1, 2.5, 2.7 ×3). Nennt der Befund 15 gar nicht, darf der
+  // Auftragsweg den Zahn nicht still als fehlend annehmen – sonst stünde eine Brücke mit drei Gliedern im Plan.
+  it('B12: Zahn in der bestellten Brücke, den der Befund nicht nennt – Rückfrage statt stillem »fehlt«', () => {
+    const a = () => auftragVerstehen('Brücke von 17 auf 13')
+    const r = planAusAuftrag(a(), { 14: 'f', 16: 'f' })
+    expect(r).toMatchObject({ status: 'rueckfrage', grund: 'glied_unbekannt', zaehne: ['15'] })
+    if (r.status !== 'rueckfrage') return
+    expect(r.frage).toContain('Zahn 15 liegt in der bestellten Brücke, ist im Befund aber nicht genannt.')
+    expect(r.frage).toContain('15 fehlt')
+    // mehrere nicht genannte Zähne: alle in einer Frage
+    expect(planAusAuftrag(a(), { 16: 'f' })).toMatchObject({ status: 'rueckfrage', grund: 'glied_unbekannt', zaehne: ['15', '14'] })
+    // Antwort »15 fehlt«: Brücke mit drei Gliedern
+    const fehlt = planAusAuftrag(a(), { 14: 'f', 15: 'f', 16: 'f' })
+    expect(fehlt.status).toBe('ok')
+    if (fehlt.status !== 'ok') return
+    expect(['17', '16', '15', '14', '13'].map((z) => fehlt.plan.zaehne[z].R)).toEqual(['K', 'B', 'BV', 'BV', 'KV'])
+    // Antwort »15 steht«: wie bisher die Frage, ob der Zahn entfernt wird
+    expect(planAusAuftrag(a(), { 14: 'f', 15: '', 16: 'f' })).toMatchObject({ status: 'rueckfrage', grund: 'glied_vorhanden', zaehne: ['15'] })
+  })
+
   it('Implantatkronen per Sprache: SK auf den Lücken (Gespräch 06.10.2026 15:38)', () => {
     const satz = 'Hallo, ich brauche ein Implantat HKP für Implantatkronen auf 14 und 15 bei Erika Musterfrau. Zirkonkrone.'
     const a = auftragVerstehen(satz)
