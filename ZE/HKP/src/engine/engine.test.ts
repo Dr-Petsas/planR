@@ -763,10 +763,14 @@ describe('Weitere Befunde: klinische Angaben, 6.10, 4.8, 7.5/7.6, Wiederherstell
     expect(zweimal.positionen.filter((x) => x.ebene === 'BEB' && x.nr === '0009' && x.zahn === 'OK')).toHaveLength(2)
     expect(hat(zweimal, 'BEMA', '98a', 'OK')).toBe(false)
 
+    // Solange die zweite Abformung nicht gewählt ist, steht die Leistung der Regelversorgung: BEMA 98a gehört laut DPF 3.2.3
+    // zu jeder Modellgussprothese (Entscheidung Michael 30.11.2026); erst der zweite Scan nimmt sie heraus (oben).
     const offen = rechne('scan', '')
-    expect(hat(offen, 'BEMA', '98a', 'OK')).toBe(false)
+    expect(hat(offen, 'BEMA', '98a', 'OK') && hat(offen, 'BEL', '0211', 'OK')).toBe(true)
     expect(offen.hinweise.some((h) => h.includes('zweite Abformung (Scan oder Überabdruck) noch offen'))).toBe(true)
-    expect(rechne('abdruck', '').positionen.some((x) => x.nr === '0065' || x.nr === '98a')).toBe(false)
+    expect(rechne('abdruck', '').positionen.some((x) => x.nr === '0065')).toBe(false)
+    expect(hat(rechne('abdruck', ''), 'BEMA', '98a', 'OK')).toBe(true)
+    expect(rechne('abdruck', 'abdruck').positionen.filter((x) => x.nr === '98a' || x.nr === '0211').map((x) => x.nr).sort()).toEqual(['0211', '98a'])
     expect(scan0065(rechne('abdruck', 'scan'))).toEqual(['OK links', 'OK rechts'])
 
     const restzahn = rechne('scan', 'abdruck', ['18', '17', '16', '15', '14', '12', '11', '21', '22', '24', '25', '26', '27', '28'])
@@ -865,6 +869,50 @@ describe('Weitere Befunde: klinische Angaben, 6.10, 4.8, 7.5/7.6, Wiederherstell
     const modellguss = regel(fehlend('35', '36', '37', '45', '46', '47'), { klinisch: { metallbasisUK: true } })
     expect(fz(modellguss)).not.toContain('4.5 UK')
     expect(modellguss.hinweise.some((h) => h.includes('nicht bei Modellguss'))).toBe(true)
+  })
+
+  // Michael 30.11.2026: BEMA wie die DPF. Mit Restzähnen ist die Prothese der Befundklasse 4 parodontal-dental abgestützt und hat
+  // eine Modellgussbasis (Kompendium 9-16; laut DPF 3.2.3: 96c, 98g, 98b/98c). Die schleimhautgetragene Deckprothese
+  // (Kompendium 9-15: 97a, 98b) rechnet die DPF nur mit dem Kästchen »Deckprothese« – in PlanR die klinische Angabe.
+  it('Befundklasse 4 mit Restzähnen: Modellgussbasis, Deckprothese nur auf Angabe (Kompendium 9-15/9-16, laut DPF 3.2.3)', () => {
+    const rest = (...stehen: string[]) => Object.fromEntries(OBERKIEFER.filter((z) => !stehen.includes(z)).map((z) => [z, 'f']))
+    const bema = (r: ReturnType<typeof regel>) => r.positionen.filter((p) => p.ebene === 'BEMA').map((p) => `${p.nr} ${p.zahn}`.trim()).sort()
+    const bel = (r: ReturnType<typeof regel>) => r.positionen.filter((p) => p.ebene === 'BEL' && p.zahn === 'OK').map((p) => p.nr).sort()
+
+    const modellguss = regel(rest('17', '13', '23'))
+    expect(fz(modellguss)).toEqual(['4.1 OK', '4.6 13', '4.6 17', '4.6 23', '4.7 13', '4.7 23'])
+    expect(bema(modellguss)).toEqual(['19 13', '19 17', '19 23', '7b', '91d 13', '91d 17', '91d 23', '96c OK', '98b OK', '98g OK'])
+    expect(bel(modellguss)).toEqual(['0010', '0021', '0120', '0211', '0213', '0220', '2010', '3010', '3030', '3610', '3620'])
+    expect(modellguss.hinweise.some((h) => h.includes('Prothese mit Modellgussbasis angesetzt') && h.includes('97a'))).toBe(true)
+
+    const deck = regel(rest('15', '23', '26'), { klinisch: { deckprotheseOK: true } })
+    expect(fz(deck)).toEqual(['4.1 OK', '4.6 15', '4.6 23', '4.6 26', '4.7 15', '4.7 23'])
+    expect(bema(deck)).toEqual(['19 15', '19 23', '19 26', '7b', '91d 15', '91d 23', '91d 26', '97a OK', '98b OK'])
+    expect(bel(deck)).toEqual(['0010', '0120', '0211', '0213', '0220', '3010', '3020', '3610', '3620'])
+    expect(deck.hinweise.some((h) => h.includes('schleimhautgetragene Deckprothese (Cover-Denture) angesetzt'))).toBe(true)
+    // Festzuschuss und Zeile R hängen nicht an der Wahl
+    const ohne = regel(rest('15', '23', '26'))
+    expect(fz(ohne)).toEqual(fz(deck))
+    expect(ohne.R).toEqual(deck.R)
+
+    // 4.5 und 4.9 nur zur Deckprothese, nicht zur Modellgussbasis (Kompendium 9-20)
+    const mitBasis = regel(rest('15', '23', '26'), { klinisch: { deckprotheseOK: true, metallbasisOK: true, stuetzstift: true } })
+    expect(fz(mitBasis)).toEqual(expect.arrayContaining(['4.5 OK', '4.9 OK']))
+    expect(hat(mitBasis, 'BEMA', '98e', 'OK') && hat(mitBasis, 'BEMA', '98d', 'OK')).toBe(true)
+    const ohneDeck = regel(rest('15', '23', '26'), { klinisch: { metallbasisOK: true, stuetzstift: true } })
+    expect(fz(ohneDeck).some((x) => /^4\.[59]/.test(x))).toBe(false)
+    expect(hat(ohneDeck, 'BEMA', '98e') || hat(ohneDeck, 'BEMA', '98d')).toBe(false)
+    expect(ohneDeck.hinweise.filter((h) => h.includes('nicht bei Modellguss') || h.includes('nicht bei einer Prothese mit Modellgussbasis'))).toHaveLength(2)
+
+    // Zahnloser Kiefer: die Angabe ändert nichts, es bleibt die Totalprothese
+    const zahnlos = regel(rest(), { klinisch: { deckprotheseOK: true } })
+    expect(bema(zahnlos)).toEqual(['7b', '97a OK', '98b OK'])
+    expect(bema(regel(rest()))).toEqual(bema(zahnlos))
+
+    // Nur intakte Wurzelstiftkappen: die DPF führt 98f (laut BEMA nur bei Interimsversorgung) – nicht übernommen, 98g bleibt zu prüfen
+    const kappen = regel({ ...rest('13', '23'), 13: 'r', 23: 'r' })
+    expect(bema(kappen)).toEqual(['7b', '96c OK', '98b OK'])
+    expect(kappen.hinweise.some((h) => h.includes('nur intakte Wurzelstiftkappen') && h.includes('98g'))).toBe(true)
   })
 
   it('4.8: Wurzelstiftkappe mit BEMA 90 und BEL 1013', () => {
@@ -1167,17 +1215,20 @@ describe('Therapieplanung nach den Berechnungsbeispielen des Kompendiums', () =>
     r.positionen.filter((x) => x.ebene === ebene).map((x) => [x.nr, x.zahn, x.anzahl > 1 ? `×${x.anzahl}` : ''].filter(Boolean).join(' ')).sort()
   const ukFreiend = fehlend('34', '35', '36', '37', '38', '44', '45', '46', '47', '48')
 
-  it('3.1 Modellguss: ohne 98a, fehlender 8er am Freiende zählt für BEMA 96', () => {
+  // laut DPF 3.2.3 (erfundene Lage GB04: BEMA 19, 91d, 96c, 98a, 98g): 98a gehört zu jeder Modellgussprothese
+  it('3.1 Modellguss: mit 98a und individuellem Löffel, fehlender 8er am Freiende zählt für BEMA 96', () => {
     const r = regelversorgungErmitteln(planMit({ ...ukFreiend }).zaehne)
     expect(r.R['38']).toBe('E')
-    expect(leist(r, 'BEMA')).toEqual(expect.arrayContaining(['96c UK', '98g UK']))
-    expect(leist(r, 'BEMA').some((x) => x.startsWith('98a'))).toBe(false)
+    expect(leist(r, 'BEMA')).toEqual(['19 33', '19 43', '7b', '91d 33', '91d 43', '96c UK', '98a UK', '98g UK'])
+    expect(leist(r, 'BEL')).toEqual(expect.arrayContaining(['0211 UK']))
+    expect(r.hinweise.some((h) => h.includes('nur bei Abformung mit individuellem Löffel'))).toBe(false)
   })
 
   it('Kombinationszahnersatz mit Geschieben (S. 118): 5010 + 5080 statt Teleskop, Rest BEMA', () => {
     const { r, plan } = planen({ 32: 'ww', 42: 'ww', ...ukFreiend }, { 33: 'KVO', 43: 'KVO' })
     expect(leist(r, 'GOZ')).toEqual(['5010 33', '5010 43', '5080 33', '5080 43'])
-    expect(leist(r, 'BEMA')).toEqual(['19 32', '19 33', '19 42', '19 43', '20b 32', '20b 42', '7b', '96c UK', '98g UK'])
+    // 98a: laut DPF 3.2.3 (erfundene Lage GA26, Geschiebe an Kronen der Regelversorgung: BEMA 19, 96, 98a, 98g)
+    expect(leist(r, 'BEMA')).toEqual(['19 32', '19 33', '19 42', '19 43', '20b 32', '20b 42', '7b', '96c UK', '98a UK', '98g UK'])
     expect(leist(r, 'BEL').some((x) => /^(1200|1620) (33|43)/.test(x))).toBe(false)
     expect(leist(r, 'BEB')).toEqual(expect.arrayContaining(['3023 33', '3023 43', '2121 33', '2611 43']))
     expect(nrs(r.befunde)).toEqual(['1.1', '1.1', '1.3', '1.3', '3.1', '3.2', '3.2', '4.7', '4.7'])
@@ -1189,7 +1240,8 @@ describe('Therapieplanung nach den Berechnungsbeispielen des Kompendiums', () =>
     const { r, plan } = planen({ ...front, ...ukFreiend }, { 33: 'KVO', 43: 'KVO' })
     expect(leist(r, 'GOZ')).toEqual(['5010 33', '5010 43', '5080 33', '5080 43'])
     for (const z of ['32', '31', '41', '42']) expect(leist(r, 'BEMA')).toEqual(expect.arrayContaining([`20b ${z}`, `19 ${z}`]))
-    expect(leist(r, 'BEMA').filter((x) => /^(91d|98a|98h)/.test(x))).toEqual([])
+    // 98a bleibt (laut DPF 3.2.3, Lage GA26), Teleskopkronen und Klammern der Regelversorgung entfallen
+    expect(leist(r, 'BEMA').filter((x) => /^(91d|98a|98h)/.test(x))).toEqual(['98a UK'])
     expect(leist(r, 'BEL')).toEqual(expect.arrayContaining(['1024 31', '1620 31', '3030 UK ×10']))
     expect(berechnen(plan, LISTEN).versorgungsart).toBe('gleichartig')
   })
@@ -1228,7 +1280,8 @@ describe('Therapieplanung nach den Berechnungsbeispielen des Kompendiums', () =>
 
   it('Freiend beidseits: rechts Implantat, links Prothese – Regelprothese bleibt, neu gezählt (Mischfall)', () => {
     const { r, plan } = planen(fehlend('36', '37', '38', '46', '47', '48'), { 46: 'SKM', 36: 'E', 37: 'E' })
-    expect(leist(r, 'BEMA')).toEqual(['7b', '96a UK', '98g UK', '98h/2 UK'])
+    // 98a: gehört laut DPF 3.2.3 zu jeder Modellgussprothese (Lagen der Sammlung dpf-3.2.3.json, BEMA-Vergleich)
+    expect(leist(r, 'BEMA')).toEqual(['7b', '96a UK', '98a UK', '98g UK', '98h/2 UK'])
     expect(leist(r, 'BEL')).toEqual(expect.arrayContaining(['3030 UK ×2', '3620 UK ×2']))
     expect(leist(r, 'GOZ').filter((x) => /^(2200|2270)/.test(x))).toEqual(['2200 46', '2270 46'])
     expect(r.hinweise.some((h) => h.includes('48, 47, 38 werden nicht ersetzt'))).toBe(true)

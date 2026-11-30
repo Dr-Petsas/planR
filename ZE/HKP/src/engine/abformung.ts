@@ -66,7 +66,8 @@ const KIEFER_BEREICHE = { OK: ['OK rechts', 'OK links'], UK: ['UK rechts', 'UK l
 
 /**
  * Zweite Abformung für den herausnehmbaren Teil (z. B. über die eingesetzten Primärkronen):
- * Scan → GOZ 0065 für beide Kieferhälften und gedrucktes Modell;
+ * Scan → GOZ 0065 für beide Kieferhälften und gedrucktes Modell; die Abformung mit individuellem Löffel der Modellgussprothese
+ * (BEMA 98a/BEL 0211) entfällt dann;
  * Abdruck → individueller Löffel (BEMA 98a/BEL 0211 bei Kassenprothese, sonst GOZ 5170/BEB 1006).
  * Kiefer mit Funktionsabformung (zahnlos, BEMA 98b/c bzw. GOZ 5180/5190) bekommen keine zweite Abformung (Scan dort: zahnlosScannen).
  */
@@ -85,11 +86,13 @@ function protheseAbformen(positionen: Position[], art: Abformung, erste: Abformu
   const neu: Position[] = []
   const funktion: string[] = []
   const bearbeitet: string[] = []
+  const gescannt: string[] = []
   for (const k of kiefer) {
     const imKiefer = positionen.filter((p) => p.zahn === k)
     if (imKiefer.some(FUNKTIONSABFORMUNG)) { funktion.push(k); continue }
     bearbeitet.push(k)
     if (art === 'scan') {
+      gescannt.push(k)
       neu.push(...KIEFER_BEREICHE[k].map((b) => pos('GOZ', '0065', b, { text: `Optisch-elektronische Abformung ${k} für den herausnehmbaren Teil` })))
       neu.push(pos('BEB', '0009', k, { text: `Modell aus Kunststoff ${k} (herausnehmbarer Teil)` }))
       continue
@@ -107,7 +110,8 @@ function protheseAbformen(positionen: Position[], art: Abformung, erste: Abformu
       : `Herausnehmbarer Teil ${bearbeitet.join(', ')}: Überabdruck mit individuellem Löffel${neu.length ? ` (${neu.map((p) => `${p.ebene} ${p.nr}`).join(', ')})` : ''}, Meistermodell aus Gips.`)
   if (funktion.length && art !== 'scan')
     hinweise.push(`${funktion.join(', ')}: Funktionsabformung mit individuellem Löffel ist schon enthalten – bleibt konventionell.`)
-  return { positionen: [...positionen, ...neu], hinweise }
+  const loeffel = (p: Position) => gescannt.includes(p.zahn) && ((p.ebene === 'BEMA' && p.nr === '98a') || (p.ebene === 'BEL' && p.nr === '0211'))
+  return { positionen: [...positionen.filter((p) => !loeffel(p)), ...neu], hinweise }
 }
 
 /** Situationsmodell eines Prothesenkiefers: BEL 0010 bzw. BEB 0002 mit Kieferangabe */
@@ -149,7 +153,9 @@ function zahnlosScannen(positionen: Position[], digital: ProtheseDigital): { pos
   const alle = [...out, ...neu]
   if (digital !== 'voll') return { positionen: alle, hinweise }
 
-  const ohneAnker = kiefer.filter((k) => !alle.some((p) => /^\d\d$/.test(p.zahn) && kieferVon(p.zahn) === k))
+  // nur die Totalprothese: nicht die Prothese mit Modellgussbasis über intakten Wurzelstiftkappen (BEMA 96)
+  const ohneAnker = kiefer.filter((k) => !alle.some((p) => /^\d\d$/.test(p.zahn) && kieferVon(p.zahn) === k) &&
+    !alle.some((p) => p.zahn === k && p.ebene === 'BEMA' && /^96[abc]$/.test(p.nr)))
   if (!ohneAnker.length) return { positionen: alle, hinweise }
   const analog = (k: string) => (p: Position) => p.zahn === k && (p.ebene === 'BEL' || p.ebene === 'BEB') && ANALOG_PROTHESE[p.ebene].has(p.nr)
   const laborVon = (k: string) => alle.find((p) => p.zahn === k && (p.ebene === 'BEL' || p.ebene === 'BEB') && p.labor)?.labor

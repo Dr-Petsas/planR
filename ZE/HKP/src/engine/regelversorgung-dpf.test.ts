@@ -3,7 +3,8 @@
  *
  * Jede Befundlage in pruefsammlung/dpf-3.2.3.json ist erfunden (keine Patientendaten) und wurde über die
  * Dateischnittstelle an die »Digitale Planungshilfe zum Festzuschusssystem« (DPF 3.2.3.0 vom 5.1.2026) gegeben.
- * Deren Ergebnis ist das Soll »laut DPF 3.2.3«: Festzuschuss-Befunde und Zeile R müssen übereinstimmen.
+ * Deren Ergebnis ist das Soll »laut DPF 3.2.3«: Festzuschuss-Befunde, Zeile R und die BEMA-Leistungen der Regelversorgung
+ * müssen übereinstimmen.
  * Wo die DPF eine Fehlermeldung zeigt, darf die Engine keine Regelversorgung setzen und muss es sichtbar sagen.
  *
  * Die Sammlung enthält die Befundlagen der Prüfung vom 29.11.2026, jede zusätzlich links/rechts gespiegelt
@@ -28,6 +29,9 @@ interface Fall {
     fehlermeldung?: string
     regel?: Record<string, string>
     festzuschuss?: Record<string, number>
+    bema?: Record<string, number>
+    /** je Zahn: z Regelversorgung, g gleichartig, a andersartig – nur gespeichert, wenn die DPF von sich aus etwas anderes als die Regelversorgung plant */
+    gleichAnders?: Record<string, string>
   }
 }
 
@@ -36,6 +40,8 @@ const FAELLE = sammlung.faelle as unknown as Fall[]
 const KAESTCHEN: Record<string, Partial<KlinischeAngaben>> = {
   'Oberkiefer atrophiert': { atrophieOK: true },
   'Unterkiefer atrophiert': { atrophieUK: true },
+  'Deckprothese Oberkiefer': { deckprotheseOK: true },
+  'Deckprothese Unterkiefer': { deckprotheseUK: true },
 }
 
 /**
@@ -69,7 +75,34 @@ function rechnen(f: Fall) {
     if (b === 'skw' || b === 'sbw') return supraAlsRegelversorgung(zaehne, klinisch, z)
     return !!atrophie(z)
   }))
-  return { fz, R, hinweise: e.hinweise }
+  const bema: Record<string, number> = {}
+  for (const p of e.positionen) if (p.ebene === 'BEMA' && !NUR_ENGINE.has(p.nr)) bema[p.nr] = (bema[p.nr] ?? 0) + p.anzahl
+  return { fz, R, bema, hinweise: e.hinweise }
+}
+
+/**
+ * BEMA 7b (Planungsmodelle) setzt die Engine bei jeder Neuplanung an; die DPF führt die Nummer nicht, weil sie nur die
+ * Leistungen am Zahnersatz selbst nennt.
+ */
+const NUR_ENGINE = new Set(['7b'])
+
+/**
+ * BEMA 98f führt die DPF bei einer Prothese über intakten Wurzelstiftkappen (R14, Y50). Nach dem Wortlaut des BEMA ist 98f
+ * »nur abrechnungsfähig bei Interimsversorgung«. Die Engine setzt die Nummer deshalb nicht an und sagt es in einem Hinweis.
+ */
+const DPF_NICHT_UEBERNOMMEN = new Set(['98f'])
+
+/** Die DPF plant von sich aus die Regelversorgung: nur dann sind ihre BEMA-Leistungen die der Regelversorgung. */
+const nurRegel = (f: Fall) => !f.dpf.fehlermeldung && Object.values(f.dpf.gleichAnders ?? {}).every((a) => a === 'z' || a === 'e')
+
+function bemaAbweichung(f: Fall): string[] {
+  const e = rechnen(f)
+  const soll = geordnet(Object.fromEntries(Object.entries(f.dpf.bema ?? {}).filter(([nr]) => !DPF_NICHT_UEBERNOMMEN.has(nr))))
+  const ist = geordnet(e.bema)
+  const a = JSON.stringify(ist) === JSON.stringify(soll) ? [] : [`BEMA DPF ${JSON.stringify(soll)} / Engine ${JSON.stringify(ist)}`]
+  if (Object.keys(f.dpf.bema ?? {}).some((nr) => DPF_NICHT_UEBERNOMMEN.has(nr)) && !e.hinweise.some((h) => h.includes('98g')))
+    a.push('Hinweis fehlt, dass die Metallbasis (98g) zu prüfen ist')
+  return a
 }
 
 const geordnet = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b, 'de', { numeric: true })))
@@ -101,5 +134,17 @@ describe('Regelversorgung laut DPF 3.2.3 (KZBV)', () => {
 
   it.each(FAELLE.map((f) => [f.id, f.titel, f] as const))('%s %s', (_id, _titel, f) => {
     expect(abweichung(f)).toEqual([])
+  })
+})
+
+describe('BEMA der Regelversorgung laut DPF 3.2.3 (KZBV)', () => {
+  const REGEL = FAELLE.filter(nurRegel)
+
+  it('fast alle Lagen der Sammlung sind reine Regelversorgung und damit vergleichbar', () => {
+    expect(REGEL.length).toBeGreaterThanOrEqual(380)
+  })
+
+  it.each(REGEL.map((f) => [f.id, f.titel, f] as const))('%s %s', (_id, _titel, f) => {
+    expect(bemaAbweichung(f)).toEqual([])
   })
 })

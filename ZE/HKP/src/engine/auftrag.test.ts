@@ -291,6 +291,15 @@ describe('Plan aus Auftrag', () => {
     expect(e.summen.festzuschuss).toBeGreaterThan(0)
     expect(e.summen.eigenanteil).toBeGreaterThan(0)
     expect(e.positionen.some((p) => p.ebene === 'BEL' && p.nr === '1200' && p.zahn === '14')).toBe(true)
+    // Bestellt ist die Cover-Denture: schleimhautgetragene Deckprothese, BEMA 97a (Kompendium 9-15), nicht die Modellgussbasis
+    expect(r.plan.klinisch.deckprotheseOK).toBe(true)
+    expect(e.positionen.filter((p) => p.ebene === 'BEMA' && /^9[67]/.test(p.nr)).map((p) => p.nr)).toEqual(['97a'])
+    // Dieselbe Prothese ohne das Wort: Regelversorgung mit Modellgussbasis (laut DPF 3.2.3: 96c, 98g, 98b)
+    const mg = planAusAuftrag(auftragVerstehen('Teleskopprothese im Oberkiefer mit Teleskopen auf 14 und 24'), { ...fehlend(...OK_OHNE_4), 14: '', 24: '' }, { bonus: '70' })
+    expect(mg.status).toBe('ok')
+    if (mg.status !== 'ok') return
+    expect(mg.plan.klinisch.deckprotheseOK).toBeFalsy()
+    expect(berechnen(mg.plan, LISTEN).positionen.filter((p) => p.ebene === 'BEMA' && /^(9[67]|98[bg])/.test(p.nr)).map((p) => p.nr).sort()).toEqual(['96c', '98b', '98g'])
   })
 
   it('Totalprothese: Implantate ohne Suprakonstruktion sind Lücken, keine Zähne zum Entfernen', () => {

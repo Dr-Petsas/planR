@@ -201,6 +201,12 @@ export interface KlinischeAngaben {
   atrophieOK: boolean
   atrophieUK: boolean
   /**
+   * 4.1/4.3: Bei Restzähnen ist eine schleimhautgetragene Deckprothese (Cover-Denture, BEMA 97a/97b) geplant statt der
+   * parodontal-dental abgestützten Prothese mit Modellgussbasis (BEMA 96c, 98g). In der DPF 3.2.3 das Kästchen »Deckprothese«.
+   */
+  deckprotheseOK?: boolean
+  deckprotheseUK?: boolean
+  /**
    * 7.1: Zähne, deren erneuerte Suprakonstruktion Regelversorgung ist (Ausnahmefall Nr. 36 a ZE-Richtlinie:
    * zahnbegrenzte Einzelzahnlücke, keine parodontale Behandlungsbedürftigkeit, Nachbarzähne kariesfrei,
    * nicht überkronungsbedürftig bzw. überkront)

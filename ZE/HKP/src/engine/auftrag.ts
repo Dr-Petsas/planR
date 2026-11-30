@@ -1266,6 +1266,9 @@ function planRechnen(auftrag: HkpAuftrag, teile: HkpAuftrag[], befund: Befund, t
     immediatOK: teile.some((t) => !!t.immediat && t.kiefer === 'OK' && prothese(t)),
     immediatUK: teile.some((t) => !!t.immediat && t.kiefer === 'UK' && prothese(t)),
   }
+  // Bestellt ist ausdrücklich eine Cover-Denture: schleimhautgetragene Deckprothese (BEMA 97a/97b) statt Modellgussbasis
+  for (const t of teile)
+    if (t.coverDenture && t.kiefer) plan.klinisch = { ...plan.klinisch, [t.kiefer === 'OK' ? 'deckprotheseOK' : 'deckprotheseUK']: true }
   const geplant = new Set<Kiefer>()
   for (const t of teile) if (t.kiefer) geplant.add(t.kiefer)
   if (!geplant.size) for (const z of Object.keys(tp)) geplant.add(kieferVon(z))

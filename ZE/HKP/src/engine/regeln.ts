@@ -192,13 +192,16 @@ function zuschlaegeAnsetzen(
     positionen.push(pos('BEMA', '91e', pfeiler), pos('BEL', '1341', pfeiler))
   }
 
-  const total = (kiefer: 'OK' | 'UK') => befunde.some((b) => /^4\.[1-4]$/.test(b.nr) && b.zahnGebiet === kiefer)
+  // 4.5 und 4.9 gelten der Totalprothese und der schleimhautgetragenen Deckprothese (BEMA 97a/97b), nicht der Prothese mit
+  // Modellgussbasis (FZ-RL B 4.5 und 4.9, Kompendium 9-20; laut DPF 3.2.3 nur dort wählbar).
+  const total = (kiefer: 'OK' | 'UK') => befunde.some((b) => /^4\.[1-4]$/.test(b.nr) && b.zahnGebiet === kiefer) &&
+    positionen.some((p) => p.ebene === 'BEMA' && /^97[ab]$/.test(p.nr) && p.zahn === kiefer)
   for (const kiefer of ['OK', 'UK'] as const) {
     if (!k[kiefer === 'OK' ? 'metallbasisOK' : 'metallbasisUK']) continue
     if (total(kiefer)) {
       befunde.push(befund('4.5', kiefer))
       positionen.push(pos('BEMA', '98e', kiefer), pos('BEL', '2010', kiefer))
-    } else hinweise.push(`${kiefer}: Metallbasis (4.5) nur bei Total- oder schleimhautgetragener Deckprothese (Befund 4.1–4.4), nicht bei Modellguss.`)
+    } else hinweise.push(`${kiefer}: Metallbasis (4.5) nur bei Total- oder schleimhautgetragener Deckprothese (Befund 4.1–4.4), nicht bei Modellguss. Bei Restzähnen dazu unter »Klinische Angaben« die Deckprothese wählen.`)
   }
 
   if (k.stuetzstift) {
@@ -206,7 +209,7 @@ function zuschlaegeAnsetzen(
     if (kiefer.length) {
       befunde.push(befund('4.9', kiefer.join(',')))
       positionen.push(pos('BEMA', '98d', kiefer[0]), pos('BEL', '0214', kiefer[0]), pos('BEL', '0230', kiefer[0]))
-    } else hinweise.push('Stützstiftregistrierung (4.9) nur bei Total- oder schleimhautgetragener Deckprothese (Befund 4.1–4.4).')
+    } else hinweise.push('Stützstiftregistrierung (4.9) nur bei Total- oder schleimhautgetragener Deckprothese (Befund 4.1–4.4), nicht bei einer Prothese mit Modellgussbasis.')
   }
 
   for (const kiefer of ['OK', 'UK'] as const) {
@@ -363,14 +366,33 @@ export function regelversorgungErmitteln(zaehne: Record<string, ZahnZeilen>, opt
       // ein fehlender Weisheitszahn trägt in Zeile R ein E, wenn auch der 7er davor fehlt (laut DPF 3.2.3); aufgestellt werden 14 Zähne
       for (const z of a.sitz) if (weg(z) && (!istWeisheitszahn(z) || weg(`${z[0]}7`))) R[z] = 'E'
       prothesenKiefer.push(kiefer)
-      positionen.push(pos('BEMA', kiefer === 'OK' ? '97a' : '97b', kiefer))
-      positionen.push(pos('BEMA', kiefer === 'OK' ? '98b' : '98c', kiefer))
       const n = a.sitz.filter((z) => weg(z) && !istWeisheitszahn(z)).length
-      positionen.push(
-        pos('BEL', '0010', kiefer, 2), pos('BEL', '0211', kiefer), pos('BEL', '0213', kiefer), pos('BEL', '0220', kiefer),
-        pos('BEL', '0120', kiefer), pos('BEL', '3010', kiefer), pos('BEL', '3020', kiefer, n),
-        pos('BEL', '3610', kiefer), pos('BEL', '3620', kiefer, n),
-      )
+      // Mit Restzähnen ist die Prothese der Regelversorgung parodontal-dental abgestützt und hat eine Modellgussbasis
+      // (Kompendium 9-16; laut DPF 3.2.3: BEMA 96c, 98g und die Funktionsabformung 98b/98c). Die schleimhautgetragene
+      // Deckprothese (Cover-Denture, Kompendium 9-15: BEMA 97a/97b) rechnet die DPF nur mit dem Kästchen »Deckprothese«.
+      const deckprothese = !!optionen.klinisch?.[kiefer === 'OK' ? 'deckprotheseOK' : 'deckprotheseUK']
+      const modellguss = a.vorhanden.length > 0 && !deckprothese
+      // Stehen nur intakte Wurzelstiftkappen (r), führt die DPF 98f statt 98g; 98f ist nach BEMA nur bei Interimsversorgung abrechnungsfähig.
+      const nurKappen = a.vorhanden.every((z) => b(z) === 'r')
+      if (modellguss) {
+        const ersetzt = a.sitz.filter((z) => R[z] === 'E').length
+        positionen.push(pos('BEMA', ersetzt <= 4 ? '96a' : ersetzt <= 8 ? '96b' : '96c', kiefer))
+        positionen.push(pos('BEMA', kiefer === 'OK' ? '98b' : '98c', kiefer))
+        if (!nurKappen) positionen.push(pos('BEMA', '98g', kiefer))
+        positionen.push(
+          pos('BEL', '0010', kiefer, 2), pos('BEL', '0021', kiefer), pos('BEL', '0211', kiefer), pos('BEL', '0213', kiefer),
+          pos('BEL', '0220', kiefer), pos('BEL', '0120', kiefer), pos('BEL', '2010', kiefer),
+          pos('BEL', '3010', kiefer), pos('BEL', '3030', kiefer, n), pos('BEL', '3610', kiefer), pos('BEL', '3620', kiefer, n),
+        )
+      } else {
+        positionen.push(pos('BEMA', kiefer === 'OK' ? '97a' : '97b', kiefer))
+        positionen.push(pos('BEMA', kiefer === 'OK' ? '98b' : '98c', kiefer))
+        positionen.push(
+          pos('BEL', '0010', kiefer, 2), pos('BEL', '0211', kiefer), pos('BEL', '0213', kiefer), pos('BEL', '0220', kiefer),
+          pos('BEL', '0120', kiefer), pos('BEL', '3010', kiefer), pos('BEL', '3020', kiefer, n),
+          pos('BEL', '3610', kiefer), pos('BEL', '3620', kiefer, n),
+        )
+      }
       // Kombinationsversorgung: Teleskopkronen (4.6/4.7) bzw. Wurzelstiftkappen (4.8) an den Restzähnen.
       // Intakte Teleskope (t) und intakte Wurzelstiftkappen (r) bleiben, wie sie sind.
       for (const z of a.vorhanden) {
@@ -382,8 +404,14 @@ export function regelversorgungErmitteln(zaehne: Record<string, ZahnZeilen>, opt
           positionen.push(pos('BEMA', '90', z), pos('BEL', '1013', z), pos('BEL', '1343', z))
         } else teleskopAnker(z, '4.6')
       }
-      if (a.vorhanden.length > 0)
+      if (a.vorhanden.length > 0) {
         hinweise.push(`${kieferName}: Restzahnbestand bis 3 Zähne – Kombinationsversorgung mit Teleskopkronen (4.6/4.7) angesetzt. Notwendigkeit der dentalen Verankerung bitte prüfen.`)
+        hinweise.push(modellguss
+          ? `${kieferName}: Prothese mit Modellgussbasis angesetzt (BEMA 96c, 98g und Funktionsabformung). Ist eine schleimhautgetragene Deckprothese (Cover-Denture) geplant, unter »Klinische Angaben« die Deckprothese wählen – dann BEMA ${kiefer === 'OK' ? '97a' : '97b'}.`
+          : `${kieferName}: schleimhautgetragene Deckprothese (Cover-Denture) angesetzt – BEMA ${kiefer === 'OK' ? '97a' : '97b'} statt der Prothese mit Modellgussbasis.`)
+        if (modellguss && nurKappen)
+          hinweise.push(`${kieferName}: Im Kiefer stehen nur intakte Wurzelstiftkappen. BEMA 98g (Metallbasis mit Halte- und Stützvorrichtungen) ist nicht angesetzt – bitte prüfen und bei Bedarf ergänzen.`)
+      }
       continue
     }
 
@@ -541,13 +569,14 @@ export function regelversorgungErmitteln(zaehne: Record<string, ZahnZeilen>, opt
     for (const z of halte) R[z] = KRONE_NOETIG.has(b(z)) || b(z) === 'tw' || anker.has(z) ? (imVerblendbereich(z) ? 'KVH' : 'KH') : 'H'
     const n = zuErsetzen.length
     positionen.push(pos('BEMA', n <= 4 ? '96a' : n <= 8 ? '96b' : '96c', kiefer))
+    // Abformung mit individuellem Löffel gehört zu jeder Modellgussprothese (laut DPF 3.2.3: BEMA 98a; dazu der Löffel, BEL 0211)
+    positionen.push(pos('BEMA', '98a', kiefer))
     positionen.push(pos('BEMA', '98g', kiefer))
     if (halte.size) positionen.push(pos('BEMA', halte.size >= 2 ? '98h/2' : '98h/1', kiefer))
     positionen.push(
-      pos('BEL', '0010', kiefer, 2), pos('BEL', '0021', kiefer), pos('BEL', '0213', kiefer),
+      pos('BEL', '0010', kiefer, 2), pos('BEL', '0021', kiefer), pos('BEL', '0211', kiefer), pos('BEL', '0213', kiefer),
       pos('BEL', '0220', kiefer), pos('BEL', '0120', kiefer), pos('BEL', '2010', kiefer),
     )
-    hinweise.push(`${kieferName}: Modellguss – BEMA 98a und BEL 0211 nur bei Abformung mit individuellem Löffel ergänzen (in den Berechnungsbeispielen des Kompendiums nicht enthalten).`)
     if (halte.size) positionen.push(pos('BEL', '2031', a.sitz.filter((z) => halte.has(z)).join(','), halte.size))
     positionen.push(pos('BEL', '3010', kiefer), pos('BEL', '3030', kiefer, n), pos('BEL', '3610', kiefer), pos('BEL', '3620', kiefer, n))
   }
