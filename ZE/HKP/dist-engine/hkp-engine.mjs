@@ -17807,7 +17807,7 @@ var fz_2026_default = {
 	]
 };
 //#endregion
-//#region ../../../PlanR/ZE/HKP/node_modules/react/cjs/react.production.js
+//#region node_modules/react/cjs/react.production.js
 /**
 * @license React
 * react.production.js
@@ -18194,7 +18194,7 @@ var require_react_production = /* @__PURE__ */ __commonJSMin(((exports) => {
 	exports.version = "19.3.0";
 }));
 //#endregion
-//#region ../../../PlanR/ZE/HKP/node_modules/react/cjs/react.development.js
+//#region node_modules/react/cjs/react.development.js
 /**
 * @license React
 * react.development.js
@@ -30813,7 +30813,7 @@ function aufZielpreis(plan, ziel, praxis = {}) {
 }
 //#endregion
 //#region src/clara/index.ts
-var ENGINE_STAND = "2026-11-30 15:13";
+var ENGINE_STAND = "2026-11-30 15:43";
 var ausKatalog = /* @__PURE__ */ new WeakMap();
 /** Eigenlabor-Katalog und Praxis-GOZ wie im Browser nach dem PVS-Abgleich (je Katalog einmal gebildet) */
 function katalogTeile(k, eigen) {
