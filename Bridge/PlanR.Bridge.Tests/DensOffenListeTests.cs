@@ -77,7 +77,24 @@ public class DensOffenListeTests
         Assert.Null(zeile["date"]);
         Assert.Null(zeile["eingliederung"]);
         Assert.Equal("2026-03-01", zeile["genehmigt"]);
-        Assert.Equal(["patient", "number", "title", "name", "vorname", "date", "antrag", "genehmigt", "eingliederung"], zeile.Keys);
+        Assert.Equal(["patient", "number", "title", "name", "vorname", "date", "antrag", "genehmigt", "eingliederung", "kassenplan"], zeile.Keys);
+    }
+
+    [Fact]
+    public void Ein_Privatplan_mit_Bewilligungsdatum_ist_kein_Kassenplan()
+    {
+        var privat = Zeile(1, 3, null, "2026-03-01");
+        privat["kind"] = 0;
+        var ohneArt = Zeile(3, 4, null, "2026-03-03");
+        ohneArt.Remove("kind");
+
+        var items = DensConnector.OffenListe([privat, Zeile(2, 5, null, "2026-03-02"), ohneArt], out var gesamt).Select(Aus).ToList();
+
+        // Die Bridge lässt keine Zeile weg; was in der Liste steht, entscheidet PlanR.
+        Assert.Equal(3, gesamt);
+        Assert.Equal(false, items.Single(i => Convert.ToString(i["patient"]) == "1")["kassenplan"]);
+        Assert.Equal(true, items.Single(i => Convert.ToString(i["patient"]) == "2")["kassenplan"]);
+        Assert.Null(items.Single(i => Convert.ToString(i["patient"]) == "3")["kassenplan"]);
     }
 
     [Fact]

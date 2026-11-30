@@ -118,6 +118,7 @@ public sealed class DensConnector : IConnector
     /// <summary>
     /// Offene Pläne für die Liste „Bei der Kasse“: neueste zuerst nach Bewilligungs-, sonst Antragsdatum, dann Plannummer
     /// absteigend. <paramref name="gesamt"/> nennt, wie viele es sind, auch wenn die Sicherung greift.
+    /// "kassenplan" ist false beim Privatplan; ob er in der Liste steht, entscheidet PlanR.
     /// </summary>
     public static List<object?> OffenListe(IEnumerable<Dictionary<string, object?>> rows, out int gesamt)
     {
@@ -129,6 +130,8 @@ public sealed class DensConnector : IConnector
             ["antrag"] = string.IsNullOrEmpty(Convert.ToString(r["antrag"])) ? null : r["antrag"],
             ["genehmigt"] = string.IsNullOrEmpty(Convert.ToString(r["genehmigt"])) ? null : r["genehmigt"],
             ["eingliederung"] = null,
+            // Planart 0 ist in DENSoffice der Privatplan. Ein Bewilligungsdatum dort kommt nicht von einer gesetzlichen Kasse.
+            ["kassenplan"] = r.TryGetValue("kind", out var art) && art is not null ? Convert.ToInt32(art) != 0 : null,
         }).ToList();
         items.Sort((a, b) =>
         {

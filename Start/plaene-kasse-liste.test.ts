@@ -122,6 +122,29 @@ describe('Bei der Kasse: die Liste ist vollständig', () => {
     expect(r.d.gekuerzt).toBeUndefined()
   })
 
+  it('Privatpläne mit Antragsdatum stehen nicht in der Liste; Kassenpläne und Zeilen ohne Angabe bleiben', async () => {
+    const [privat, mehrkosten, kasse, offen, alteBridge] = zeilen(5)
+    bridgeAntwort = {
+      status: 200,
+      daten: {
+        items: [
+          { ...privat, kassenplan: false },
+          { ...mehrkosten, kassenplan: false, genehmigt: mehrkosten.antrag },
+          { ...kasse, kassenplan: true },
+          { ...offen, kassenplan: null },
+          alteBridge,
+        ],
+        total: 5,
+      },
+    }
+    const r = await liste()
+    expect(r.status).toBe(200)
+    expect(r.d.plaene!.map((p) => p.number)).toEqual([kasse.number, offen.number, alteBridge.number])
+    expect(r.d.plaene!.every((p) => !('kassenplan' in p))).toBe(true)
+    // Ausgelassene Privatpläne sind keine fehlenden Pläne.
+    expect(r.d.gekuerzt).toBeUndefined()
+  })
+
   it('keine Liste statt einer Liste: leer, kein Absturz', async () => {
     bridgeAntwort = { status: 200, daten: { items: 'kaputt', total: 'viele' } }
     const r = await liste()

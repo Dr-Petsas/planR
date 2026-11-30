@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import {
-  befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, KASSE_HOECHSTENS, kassenListeGekuerzt, kassenZeileAusBridge, kassenZeileZeigen, kennungVon, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planNummer, uebersichtPruefen,
+  befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, KASSE_HOECHSTENS, kassenListeGekuerzt, kassenplanZahlen, kassenZeileAusBridge, kassenZeileZeigen, kennungVon, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planNummer, uebersichtPruefen,
   type Eingang, type Grab, type PlanKarte,
 } from './src/plaene.ts'
 import { planerZuModul } from './src/planer.ts'
@@ -1179,6 +1179,17 @@ async function pvsConnector(req: IncomingMessage, w: Wer, zweck: 'suche' | 'hkp'
 type PvsZeile = PvsTreffer & { patientNumber?: string; city?: string; postalCodeAndCity?: string }
 
 /** Patientensuche und HKP-Liste im PVS (nur lesen) */
+const kassenplanGemeldet = new Map<string, string>()
+
+/** Protokoll, nur Anzahlen: wie viele Zeilen der Liste „Bei der Kasse“ kein Kassenplan sind. Einmal je Stand. */
+function kassenplanMelden(mandant: string, zeilen: Record<string, unknown>[], gezeigt: number) {
+  const z = kassenplanZahlen(zeilen)
+  const text = `${zeilen.length} Zeilen, Kassenplan ja ${z.ja}, nein ${z.nein} (nicht gezeigt), offen ${z.offen}, gezeigt ${gezeigt}`
+  if (kassenplanGemeldet.get(mandant) === text) return
+  kassenplanGemeldet.set(mandant, text)
+  console.log('[planr] Bei der Kasse', mandant, text)
+}
+
 async function pvsLesen(req: IncomingMessage, w: Wer, art: string, q: URLSearchParams, res: ServerResponse) {
   const c = await pvsConnector(req, w, 'suche')
   if (!c.rufen) return wegFehler(res, c)
@@ -1229,6 +1240,7 @@ async function pvsLesen(req: IncomingMessage, w: Wer, art: string, q: URLSearchP
       }
       const zeilen = Array.isArray(r.daten.items) ? r.daten.items : []
       const plaene = zeilen.slice(0, KASSE_HOECHSTENS).map(kassenZeileAusBridge).filter((h) => kassenZeileZeigen(c.id!, h))
+      kassenplanMelden(w.mandant, zeilen.slice(0, KASSE_HOECHSTENS), plaene.length)
       const gekuerzt = kassenListeGekuerzt(Math.min(zeilen.length, KASSE_HOECHSTENS), r.daten.total)
       return json(res, 200, gekuerzt ? { ok: true, plaene, gekuerzt: true } : { ok: true, plaene })
     }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kassenAusschnitt, kassenListeGekuerzt, kassenStand, kassenZeileAusBridge, kassenZeileZeigen, KASSE_ERLEDIGT_FRIST_TAGE, KASSE_HOECHSTENS, KASSE_ZEILEN_SCHRITT, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, tagVon, wnaStand, WNA_MIT_ZUSCHUSS, WNA_OHNE_ZUSCHUSS, WNA_UNBEKANNT,
+  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kassenAusschnitt, kassenListeGekuerzt, kassenplanZahlen, kassenStand, kassenZeileAusBridge, kassenZeileZeigen, KASSE_ERLEDIGT_FRIST_TAGE, KASSE_HOECHSTENS, KASSE_ZEILEN_SCHRITT, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, tagVon, wnaStand, WNA_MIT_ZUSCHUSS, WNA_OHNE_ZUSCHUSS, WNA_UNBEKANNT,
   spaltenFilterAlsText, spaltenFilterAusText, spaltenFilterLesen, spaltenFiltern, spaltenFilterWorte, spaltenVon, uebersichtPruefen, uebersichtZaehlen,
   type Eingang, type PlanKarte, type SpaltenFilter,
 } from './plaene'
@@ -181,6 +181,40 @@ describe('Pläne', () => {
     expect(k[3].status).toBe('genehmigt')
     expect(planFiltern(k, 'muster', '').map((p) => p.nummer)).toEqual(['7'])
     expect(planFiltern(k, '10', '').map((p) => p.nummer)).toEqual(['10'])
+  })
+
+  describe('Privatpläne stehen nicht in der Liste „Bei der Kasse“', () => {
+    const zeile = (mehr: Record<string, unknown>) => kassenZeileAusBridge({ praxis: 1, patient: '3', number: 7, name: 'Beispiel', vorname: 'Erika', antrag: '2026-09-02', ...mehr })
+
+    it('kein Kassenplan: keine Zeile, auch mit Zuschussdatum und in DENSoffice mit Bewilligung', () => {
+      expect(kassenZeileZeigen('dampsoft', zeile({ kassenplan: false }))).toBe(false)
+      expect(kassenZeileZeigen('dampsoft', zeile({ kassenplan: false, genehmigt: '2026-09-10' }))).toBe(false)
+      expect(kassenZeileZeigen('dampsoft', zeile({ kassenplan: false, wna: 'J' }))).toBe(false)
+      expect(kassenZeileZeigen('dens', zeile({ kassenplan: false, genehmigt: '2026-09-10' }))).toBe(false)
+    })
+
+    it('Kassenplan: Zeile wie bisher, ohne ein zusätzliches Feld', () => {
+      const z = zeile({ kassenplan: true })
+      expect(kassenZeileZeigen('dampsoft', z)).toBe(true)
+      expect(z).not.toHaveProperty('kassenplan')
+      expect(hkpOffenKarten([z])[0].status).toBe('eingereicht')
+      expect(kassenZeileZeigen('dens', zeile({ kassenplan: true, genehmigt: '2026-09-10' }))).toBe(true)
+    })
+
+    it('Planart offen oder nicht geliefert (Bridge vor 2.0.19, Z1): Die Zeile bleibt, nichts wird geraten', () => {
+      for (const kassenplan of [null, undefined, 'false', 0, '', 'nein']) {
+        const z = zeile({ kassenplan })
+        expect(z).not.toHaveProperty('kassenplan')
+        expect(kassenZeileZeigen('dampsoft', z)).toBe(true)
+      }
+      expect(kassenZeileZeigen('dampsoft', zeile({}))).toBe(true)
+    })
+
+    it('zählt für das Protokoll nur Anzahlen', () => {
+      expect(kassenplanZahlen([{ kassenplan: true }, { kassenplan: false }, { kassenplan: false }, { kassenplan: null }, {}, { kassenplan: 'false' }]))
+        .toEqual({ ja: 1, nein: 2, offen: 3 })
+      expect(kassenplanZahlen([])).toEqual({ ja: 0, nein: 0, offen: 0 })
+    })
   })
 
   describe('DS-Win: „wird nicht abgerechnet“ in der Liste „Bei der Kasse“', () => {

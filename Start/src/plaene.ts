@@ -575,6 +575,11 @@ export interface DswinHkpOffen {
   wna?: string | null
   /** DS-Win: Tag der letzten Änderung am Plan */
   geaendert?: string | null
+  /**
+   * false: Nach seiner Planart geht der Plan nicht an eine gesetzliche Kasse (Privatplan, Kostenvoranschlag,
+   * Mehrkostenvereinbarung). Steht nur an solchen Zeilen; ab Bridge 2.0.19.
+   */
+  kassenplan?: false
 }
 
 const kassenDatum = (s: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(s ?? '')) ? String(s) : ''
@@ -594,7 +599,18 @@ export function kassenZeileAusBridge(h: Record<string, unknown>): DswinHkpOffen 
     eingliederung: h.eingliederung ? String(h.eingliederung) : null,
     ...(h.wna === undefined || h.wna === null ? {} : { wna: String(h.wna).slice(0, 2) }),
     ...(geaendert ? { geaendert } : {}),
+    ...(h.kassenplan === false ? { kassenplan: false as const } : {}),
   }
+}
+
+/**
+ * Wie viele Zeilen der Bridge nach ihrer Planart ein Kassenplan sind, wie viele nicht, und bei wie vielen die Bridge
+ * es offen lässt (unbekannte Planart oder Bridge vor 2.0.19). Nur Anzahlen, für das Protokoll des Servers.
+ */
+export function kassenplanZahlen(zeilen: Record<string, unknown>[]): { ja: number; nein: number; offen: number } {
+  const z = { ja: 0, nein: 0, offen: 0 }
+  for (const h of zeilen) z[h?.kassenplan === true ? 'ja' : h?.kassenplan === false ? 'nein' : 'offen']++
+  return z
 }
 
 /** „wird nicht abgerechnet“: nein (N, leer oder nicht geliefert), ja (J) oder ein Wert, den PlanR nicht kennt. */
@@ -635,15 +651,18 @@ export const KASSE_ERLEDIGT_FRIST_TAGE: number | null = null
 /**
  * DENSoffice schreibt die Antragsnummer in den Plansatz, auch ohne Telematik und ohne Versand.
  * In der Liste bleiben dort nur Pläne mit Bewilligungsdatum. DS-Win und Z1 behalten ihr Antragsdatum.
+ * Ein Plan, den das Praxisprogramm nach seiner Planart nicht als Kassenplan führt, steht nie in der Liste:
+ * DS-Win trägt das Antragsdatum auch in Privatpläne ein. Nennt die Bridge die Planart nicht, bleibt die Zeile.
  * Mit einer Frist fallen nicht genehmigte und unklare Zeilen weg, gezählt ab der letzten Änderung im
  * Praxisprogramm, sonst ab Zuschuss- oder Antragsdatum.
  */
 export function kassenZeileZeigen(
   pvs: string,
-  zeile: Pick<DswinHkpOffen, 'antrag' | 'genehmigt' | 'eingliederung' | 'wna' | 'geaendert'>,
+  zeile: Pick<DswinHkpOffen, 'antrag' | 'genehmigt' | 'eingliederung' | 'wna' | 'geaendert' | 'kassenplan'>,
   fristTage: number | null = KASSE_ERLEDIGT_FRIST_TAGE,
   heute: Date = new Date(),
 ): boolean {
+  if (zeile.kassenplan === false) return false
   if (pvs === 'dens' && !kassenDatum(zeile.genehmigt)) return false
   if (fristTage === null) return true
   const status = kassenStand(zeile)?.status

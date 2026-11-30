@@ -584,7 +584,21 @@ public static class DsWinHkp
     }
 
     /// <summary>
+    /// Geht dieser Plan an eine gesetzliche Kasse? DS-Win trägt das Antragsdatum auch in Privatpläne ein.
+    /// PLANUNGART mit Bit 1 ist der Kassen-HKP (Abschnitt V), 2 der Privatplan oder Kostenvoranschlag,
+    /// 8 die Mehrkostenvereinbarung. Jede andere Planart bleibt offen (null), statt geraten zu werden.
+    /// </summary>
+    public static bool? Kassenplan(byte[] row, Dictionary<string, DbfField> fields, string encoding)
+    {
+        if (!fields.ContainsKey("PLANUNGART")) return null;
+        var art = Convert.ToInt32(DbfTabelle.Value(row, fields, "PLANUNGART", encoding) ?? 0);
+        if ((art & 1) != 0) return true;
+        return art is 2 or 8 ? false : null;
+    }
+
+    /// <summary>
     /// Kontrollbuch: Pläne mit Antrags- oder Zuschussdatum und ohne Abrechnungsdatum.
+    /// "kassenplan" sagt, ob der Plan nach seiner Planart an eine gesetzliche Kasse geht (<see cref="Kassenplan"/>).
     /// "wna" ist das Kennzeichen "wird nicht abgerechnet" so, wie es in DS-Win steht (null: die Tabelle hat das Feld nicht).
     /// DS-Win setzt es beim Verarbeiten einer Ablehnung oder eines fehlerhaften Antrags und am Ursprungsplan eines
     /// Änderungsantrags. Was daraus in der Liste wird, entscheidet PlanR; hier wird nichts gedeutet und nichts weggelassen.
@@ -660,6 +674,7 @@ public static class DsWinHkp
                     ["genehmigt"] = genehmigt,
                     ["eingliederung"] = Datum(r, f, "EINGLIED", encoding),
                     ["wna"] = wna,
+                    ["kassenplan"] = Kassenplan(r, f, encoding),
                     ["geaendert"] = Datum(r, f, "LETZTEAEND", encoding),
                 });
             }
