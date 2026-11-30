@@ -230,10 +230,11 @@ describe('Pläne', () => {
       expect(k.hinweis).toBe(KASSE_GESENDET)
     })
 
-    it('eHKP mit Antragsdatum, aber ohne Antragsnummer: eingereicht, Stand unbekannt', () => {
+    it('eHKP mit Antragsdatum, aber ohne Antragsnummer: Stand unbekannt, Ampel aus', () => {
       const k = karte1({ ehkp: true, antragsnummer: false })
-      expect(k.status).toBe('eingereicht')
-      expect(ampelStand(k)).toBe('gelb')
+      expect(k.status).toBe('stand unbekannt')
+      expect(ampelStand(k)).toBe('aus')
+      expect(genehmigungText(k.status)).toBe('')
       expect(k.kasseWort).toBe('Stand unbekannt')
       expect(k.hinweis).toBe(KASSE_EHKP_OHNE_NUMMER)
       expect(KASSE_EHKP_OHNE_ANTRAGSNUMMER).toBe('unbekannt')
@@ -248,15 +249,18 @@ describe('Pläne', () => {
       expect(k.hinweis).toBe(KASSE_NICHT_VERSENDET)
       expect(kassenZeileZeigen('dampsoft', z)).toBe(true)
       // Die Umstellung trifft nur diese Gruppe.
+      expect(ampelStand({ ...k, imPvs: 'in DS-Win als Plan 7' })).toBe('aus')
       expect(hkpOffenKarten([zeile({ ehkp: true, antragsnummer: true })], 'nicht versendet')[0].status).toBe('eingereicht')
       expect(hkpOffenKarten([zeile({ ehkp: false })], 'nicht versendet')[0].kasseWort).toBe('Stand unbekannt')
     })
 
-    it('kein eHKP, nur ein Antragsdatum: eingereicht, Stand unbekannt, auch nach zehn Jahren in der Liste', () => {
+    it('kein eHKP, nur ein Antragsdatum: Stand unbekannt, Ampel aus, auch nach zehn Jahren in der Liste', () => {
       const z = zeile({ ehkp: false, antrag: '2016-03-01' })
       const k = hkpOffenKarten([z])[0]
-      expect(k.status).toBe('eingereicht')
-      expect(ampelStand(k)).toBe('gelb')
+      expect(k.status).toBe('stand unbekannt')
+      expect(ampelStand(k)).toBe('aus')
+      // Auch wenn die Karte je einen Übertragungsvermerk trüge: Ohne belegten Versand leuchtet nichts.
+      expect(ampelStand({ ...k, imPvs: 'in DS-Win als Plan 7' })).toBe('aus')
       expect(k.kasseWort).toBe('Stand unbekannt')
       expect(k.hinweis).toBe(KASSE_NUR_ANTRAG)
       expect(kassenZeileZeigen('dampsoft', z, KASSE_ERLEDIGT_FRIST_TAGE, new Date('2026-11-30T12:00:00'))).toBe(true)
@@ -275,9 +279,29 @@ describe('Pläne', () => {
       }
     })
 
-    it('ohne die Angabe (Bridge vor 2.0.20, DENSoffice, Z1): eingereicht wie bisher, kein neues Wort', () => {
+    it('gelb leuchtet in der Liste nur, was belegt gesendet ist', () => {
+      const karten = hkpOffenKarten([
+        zeile({ number: 1, ehkp: true, antragsnummer: true }),
+        zeile({ number: 2, ehkp: true, antragsnummer: false }),
+        zeile({ number: 3, ehkp: false }),
+        zeile({ number: 4, ehkp: false, genehmigt: '2026-09-10' }),
+        zeile({ number: 5, ehkp: true, antragsnummer: true, wna: 'J' }),
+        zeile({ number: 6, ehkp: true, antragsnummer: true, wna: 'J', genehmigt: '2026-09-10' }),
+      ])
+      expect(karten.map((k) => [k.nummer, ampelStand(k), k.kasseWort || genehmigungText(k.status)])).toEqual([
+        ['1', 'gelb', 'gesendet'],
+        ['2', 'aus', 'Stand unbekannt'],
+        ['3', 'aus', 'Stand unbekannt'],
+        ['4', 'gruen', 'genehmigt'],
+        ['5', 'rot', 'nicht genehmigt'],
+        ['6', 'aus', 'unklar'],
+      ])
+    })
+
+    it('ohne die Angabe (Bridge vor 2.0.20, DENSoffice, Z1): eingereicht und gelb wie bisher, kein neues Wort', () => {
       for (const mehr of [{}, { ehkp: null }, { ehkp: 'J' }, { ehkp: true }, { ehkp: true, antragsnummer: null }, { antragsnummer: true }]) {
         const k = karte1(mehr)
+        expect(ampelStand(k)).toBe('gelb')
         expect(k.status).toBe('eingereicht')
         expect(k.kasseWort).toBeUndefined()
         expect(k.hinweis).toBeUndefined()

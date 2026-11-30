@@ -161,12 +161,13 @@ export const entwurfStatus = (status?: string) => !status || status === 'entwurf
 /**
  * Ampel: Kasse übertragen gelb, bis entschieden. Ein freigegebener Privatplan ist grün. Entwürfe leuchten nicht.
  * „unklar“ leuchtet nie: Das Praxisprogramm hat den Plan beendet, ohne dass PlanR den Grund kennt.
+ * „Stand unbekannt“ und „nicht versendet“ leuchten auch nie: Gelb heißt, der Plan ist belegt an die Kasse gegangen.
  */
 export function ampelStand(p: { status?: string; imPvs?: string; art?: string }): Ampel {
   const status = p.status || ''
   if (entwurfStatus(status)) return 'aus'
   if (p.art === 'Privat') return 'gruen'
-  if (status === 'unklar') return 'aus'
+  if (status === 'unklar' || status === KASSE_STATUS_UNBEKANNT || status === KASSE_STATUS_NICHT_VERSENDET) return 'aus'
   if (status === 'abgelehnt') return 'rot'
   if (status === 'genehmigt' || status === 'in Behandlung') return 'gruen'
   if (status === 'eingereicht' || p.imPvs) return 'gelb'
@@ -636,6 +637,9 @@ export const WNA_OHNE_ZUSCHUSS = 'In DS-Win ohne Zuschussdatum auf „wird nicht
 export const WNA_MIT_ZUSCHUSS = 'In DS-Win mit Zuschussdatum auf „wird nicht abgerechnet“ gesetzt: ersetzt, beendet oder zurückgezogen. Den Stand zeigt DS-Win.'
 export const WNA_UNBEKANNT = 'Das Kennzeichen „wird nicht abgerechnet“ hat in DS-Win einen Wert, den PlanR nicht kennt. Den Stand zeigt DS-Win.'
 
+/** Status der Karte, wenn das Praxisprogramm nur ein Antragsdatum kennt und keinen Versand belegt: Ampel aus. */
+export const KASSE_STATUS_UNBEKANNT = 'stand unbekannt'
+export const KASSE_STATUS_NICHT_VERSENDET = 'nicht versendet'
 export const KASSE_WORT_UNBEKANNT = 'Stand unbekannt'
 export const KASSE_WORT_NICHT_VERSENDET = 'nicht versendet'
 export const KASSE_GESENDET = 'eHKP mit Antragsnummer in DS-Win: an die Kasse gesendet, die Antwort steht aus.'
@@ -673,9 +677,9 @@ export interface KassenStand {
  * Solange die Praxis eine Ablehnung in DS-Win nicht verarbeitet hat, fehlt das Kennzeichen und der Plan bleibt eingereicht.
  *
  * Ein Antragsdatum allein belegt keinen Versand: DS-Win trägt es auch in Papierpläne und in nie versendete eHKP ein.
- * Als gesendet gilt deshalb nur der eHKP mit Antragsnummer. Alle anderen Pläne mit nur einem Antragsdatum bleiben
- * eingereicht mit dem Wort „Stand unbekannt“. Nennt die Bridge das eHKP-Kennzeichen nicht (DENSoffice, Z1,
- * Bridge vor 2.0.20), bleibt es bei „eingereicht“ wie zuvor.
+ * Als gesendet (gelb) gilt deshalb nur der eHKP mit Antragsnummer. Alle anderen Pläne mit nur einem Antragsdatum
+ * bleiben in der Liste, mit Ampel aus und dem Wort „Stand unbekannt“. Nennt die Bridge das eHKP-Kennzeichen nicht
+ * (DENSoffice, Z1, Bridge vor 2.0.20), bleibt es bei „eingereicht“ wie zuvor.
  */
 export function kassenStand(
   h: Pick<DswinHkpOffen, 'antrag' | 'genehmigt' | 'eingliederung' | 'wna' | 'ehkp' | 'antragsnummer'>,
@@ -692,11 +696,11 @@ export function kassenStand(
   }
   if (genehmigt) return { status: kassenDatum(h.eingliederung) ? 'in Behandlung' : 'genehmigt', gruppe: 'genehmigt' }
   if (h.ehkp === undefined || (h.ehkp && h.antragsnummer === undefined)) return { status: 'eingereicht', gruppe: 'ohneAngabe' }
-  if (!h.ehkp) return { status: 'eingereicht', gruppe: 'nurAntrag', wort: KASSE_WORT_UNBEKANNT, hinweis: KASSE_NUR_ANTRAG }
+  if (!h.ehkp) return { status: KASSE_STATUS_UNBEKANNT, gruppe: 'nurAntrag', wort: KASSE_WORT_UNBEKANNT, hinweis: KASSE_NUR_ANTRAG }
   if (h.antragsnummer) return { status: 'eingereicht', gruppe: 'gesendet', hinweis: KASSE_GESENDET }
   return ohneAntragsnummer === 'nicht versendet'
-    ? { status: 'nicht versendet', gruppe: 'ehkpOhneNummer', wort: KASSE_WORT_NICHT_VERSENDET, hinweis: KASSE_NICHT_VERSENDET }
-    : { status: 'eingereicht', gruppe: 'ehkpOhneNummer', wort: KASSE_WORT_UNBEKANNT, hinweis: KASSE_EHKP_OHNE_NUMMER }
+    ? { status: KASSE_STATUS_NICHT_VERSENDET, gruppe: 'ehkpOhneNummer', wort: KASSE_WORT_NICHT_VERSENDET, hinweis: KASSE_NICHT_VERSENDET }
+    : { status: KASSE_STATUS_UNBEKANNT, gruppe: 'ehkpOhneNummer', wort: KASSE_WORT_UNBEKANNT, hinweis: KASSE_EHKP_OHNE_NUMMER }
 }
 
 /** Zählt die Zeilen der Liste je Gruppe. Nur Anzahlen, für das Protokoll des Servers. */
@@ -765,8 +769,8 @@ export function kassenAusschnitt<T>(zeilen: T[], grenze: number): { gezeigt: T[]
 }
 
 /**
- * Kontrollbuch aus DS-Win oder DENS: Antrag ohne Zuschuss ist eingereicht (gesendet nur beim eHKP mit
- * Antragsnummer, sonst „Stand unbekannt“), Zuschussdatum ist genehmigt, mit Eingliederung in Behandlung. Abgerechnete
+ * Kontrollbuch aus DS-Win oder DENS: Antrag ohne Zuschuss ist eingereicht (beim eHKP mit Antragsnummer),
+ * sonst „Stand unbekannt“ mit Ampel aus; Zuschussdatum ist genehmigt, mit Eingliederung in Behandlung. Abgerechnete
  * Pläne kommen nicht an. DENSoffice-Zeilen ohne Bewilligung filtert kassenZeileZeigen vorher.
  * „wird nicht abgerechnet“ aus DS-Win: siehe kassenStand. Kein Link in den Planer.
  */

@@ -752,7 +752,7 @@ function spaltenFilterKnoepfe(): string {
 function planSichtLeiste(zahl: string): string {
   const knopf = (id: string, text: string, kurz: string) =>
     `<button type="button" class="chip${planSicht === id ? ' an' : ''}" data-sicht="${id}"><span class="chip-lang">${esc(text)}</span><span class="chip-kurz">${esc(kurz)}</span></button>`
-  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Kassenpläne: übertragen gelb, gesendet gelb, genehmigt grün, nicht genehmigt rot. Steht ein Plan im Praxisprogramm auf „wird nicht abgerechnet“ und der Grund ist offen, bleibt die Ampel aus und daneben steht unklar. Kennt das Praxisprogramm nur ein Antragsdatum und keinen Versand, steht daneben Stand unbekannt. Privatpläne leuchten grün, daneben steht privat. Entwürfe bleiben aus. Aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}${spaltenFilterKnoepfe()}<span class="listen-zahl">${zahl}</span></div>`
+  return `<div class="listen-leiste plan-sicht" role="group" aria-label="Pläne" title="Kassenpläne: übertragen gelb, gesendet gelb, genehmigt grün, nicht genehmigt rot. Steht ein Plan im Praxisprogramm auf „wird nicht abgerechnet“ und der Grund ist offen, bleibt die Ampel aus und daneben steht unklar. Kennt das Praxisprogramm nur ein Antragsdatum und keinen Versand, bleibt die Ampel aus und daneben steht Stand unbekannt. Privatpläne leuchten grün, daneben steht privat. Entwürfe bleiben aus. Aus ${esc(pvsName())}.">${PLAN_SICHT.map((e) => knopf(e.id, e.text, e.kurz)).join('')}${spaltenFilterKnoepfe()}<span class="listen-zahl">${zahl}</span></div>`
 }
 
 async function offenLaden() {
