@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kassenAusschnitt, kassenListeGekuerzt, kassenplanZahlen, kassenStand, kassenZeileAusBridge, kassenZeileZeigen, KASSE_ERLEDIGT_FRIST_TAGE, KASSE_HOECHSTENS, KASSE_ZEILEN_SCHRITT, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, tagVon, wnaStand, WNA_MIT_ZUSCHUSS, WNA_OHNE_ZUSCHUSS, WNA_UNBEKANNT,
+  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kassenAusschnitt, kassenListeGekuerzt, kassenplanZahlen, kassenStand, kassenStandZahlen, kassenZeileAusBridge, KASSE_EHKP_OHNE_ANTRAGSNUMMER, KASSE_EHKP_OHNE_NUMMER, KASSE_GESENDET, KASSE_NICHT_VERSENDET, KASSE_NUR_ANTRAG, kassenZeileZeigen, KASSE_ERLEDIGT_FRIST_TAGE, KASSE_HOECHSTENS, KASSE_ZEILEN_SCHRITT, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, tagVon, wnaStand, WNA_MIT_ZUSCHUSS, WNA_OHNE_ZUSCHUSS, WNA_UNBEKANNT,
   spaltenFilterAlsText, spaltenFilterAusText, spaltenFilterLesen, spaltenFiltern, spaltenFilterWorte, spaltenVon, uebersichtPruefen, uebersichtZaehlen,
   type Eingang, type PlanKarte, type SpaltenFilter,
 } from './plaene'
@@ -214,6 +214,87 @@ describe('Pläne', () => {
       expect(kassenplanZahlen([{ kassenplan: true }, { kassenplan: false }, { kassenplan: false }, { kassenplan: null }, {}, { kassenplan: 'false' }]))
         .toEqual({ ja: 1, nein: 2, offen: 3 })
       expect(kassenplanZahlen([])).toEqual({ ja: 0, nein: 0, offen: 0 })
+    })
+  })
+
+  describe('DS-Win: gesendet ist nur der eHKP mit Antragsnummer', () => {
+    const zeile = (mehr: Record<string, unknown>) => kassenZeileAusBridge({ praxis: 1, patient: '3', number: 7, name: 'Beispiel', vorname: 'Erika', antrag: '2026-09-02', wna: 'N', ...mehr })
+    const karte1 = (mehr: Record<string, unknown>) => hkpOffenKarten([zeile(mehr)])[0]
+
+    it('eHKP mit Antragsnummer und ohne Zuschussdatum: gesendet, gelb, die Antwort steht aus', () => {
+      const k = karte1({ ehkp: true, antragsnummer: true })
+      expect(k.status).toBe('eingereicht')
+      expect(ampelStand(k)).toBe('gelb')
+      expect(genehmigungText(k.status)).toBe('gesendet')
+      expect(k.kasseWort).toBeUndefined()
+      expect(k.hinweis).toBe(KASSE_GESENDET)
+    })
+
+    it('eHKP mit Antragsdatum, aber ohne Antragsnummer: eingereicht, Stand unbekannt', () => {
+      const k = karte1({ ehkp: true, antragsnummer: false })
+      expect(k.status).toBe('eingereicht')
+      expect(ampelStand(k)).toBe('gelb')
+      expect(k.kasseWort).toBe('Stand unbekannt')
+      expect(k.hinweis).toBe(KASSE_EHKP_OHNE_NUMMER)
+      expect(KASSE_EHKP_OHNE_ANTRAGSNUMMER).toBe('unbekannt')
+    })
+
+    it('dieselbe Zeile nach der Umstellung: nicht versendet, Ampel aus, die Zeile bleibt in der Liste', () => {
+      const z = zeile({ ehkp: true, antragsnummer: false })
+      const k = hkpOffenKarten([z], 'nicht versendet')[0]
+      expect(k.status).toBe('nicht versendet')
+      expect(ampelStand(k)).toBe('aus')
+      expect(k.kasseWort).toBe('nicht versendet')
+      expect(k.hinweis).toBe(KASSE_NICHT_VERSENDET)
+      expect(kassenZeileZeigen('dampsoft', z)).toBe(true)
+      // Die Umstellung trifft nur diese Gruppe.
+      expect(hkpOffenKarten([zeile({ ehkp: true, antragsnummer: true })], 'nicht versendet')[0].status).toBe('eingereicht')
+      expect(hkpOffenKarten([zeile({ ehkp: false })], 'nicht versendet')[0].kasseWort).toBe('Stand unbekannt')
+    })
+
+    it('kein eHKP, nur ein Antragsdatum: eingereicht, Stand unbekannt, auch nach zehn Jahren in der Liste', () => {
+      const z = zeile({ ehkp: false, antrag: '2016-03-01' })
+      const k = hkpOffenKarten([z])[0]
+      expect(k.status).toBe('eingereicht')
+      expect(ampelStand(k)).toBe('gelb')
+      expect(k.kasseWort).toBe('Stand unbekannt')
+      expect(k.hinweis).toBe(KASSE_NUR_ANTRAG)
+      expect(kassenZeileZeigen('dampsoft', z, KASSE_ERLEDIGT_FRIST_TAGE, new Date('2026-11-30T12:00:00'))).toBe(true)
+      // Eine Antragsnummer ohne eHKP-Kennzeichen kommt nicht an und ändert nichts.
+      expect(zeile({ ehkp: false, antragsnummer: true })).not.toHaveProperty('antragsnummer')
+    })
+
+    it('Zuschussdatum und „wird nicht abgerechnet“ gehen vor, mit und ohne Antragsnummer', () => {
+      for (const mehr of [{ ehkp: true, antragsnummer: true }, { ehkp: true, antragsnummer: false }, { ehkp: false }, {}]) {
+        expect(karte1({ ...mehr, genehmigt: '2026-09-10' }).status).toBe('genehmigt')
+        expect(karte1({ ...mehr, genehmigt: '2026-09-10' }).kasseWort).toBeUndefined()
+        expect(karte1({ ...mehr, genehmigt: '2026-09-10', eingliederung: '2026-10-01' }).status).toBe('in Behandlung')
+        expect(karte1({ ...mehr, wna: 'J' }).status).toBe('abgelehnt')
+        expect(karte1({ ...mehr, wna: 'J' }).hinweis).toBe(WNA_OHNE_ZUSCHUSS)
+        expect(karte1({ ...mehr, wna: 'J', genehmigt: '2026-09-10' }).status).toBe('unklar')
+      }
+    })
+
+    it('ohne die Angabe (Bridge vor 2.0.20, DENSoffice, Z1): eingereicht wie bisher, kein neues Wort', () => {
+      for (const mehr of [{}, { ehkp: null }, { ehkp: 'J' }, { ehkp: true }, { ehkp: true, antragsnummer: null }, { antragsnummer: true }]) {
+        const k = karte1(mehr)
+        expect(k.status).toBe('eingereicht')
+        expect(k.kasseWort).toBeUndefined()
+        expect(k.hinweis).toBeUndefined()
+      }
+    })
+
+    it('zählt die Liste je Gruppe, nur Anzahlen', () => {
+      expect(kassenStandZahlen([
+        zeile({ genehmigt: '2026-09-10' }), zeile({ genehmigt: '2026-09-10', eingliederung: '2026-10-01', ehkp: true, antragsnummer: true }),
+        zeile({ wna: 'J' }),
+        zeile({ wna: 'J', genehmigt: '2026-09-10' }), zeile({ wna: 'X' }),
+        zeile({ ehkp: true, antragsnummer: true }),
+        zeile({ ehkp: true, antragsnummer: false }), zeile({ ehkp: true, antragsnummer: false }),
+        zeile({ ehkp: false }), zeile({ ehkp: false }), zeile({ ehkp: false }),
+        zeile({}),
+        zeile({ antrag: null }),
+      ])).toEqual({ genehmigt: 2, abgelehnt: 1, unklar: 2, gesendet: 1, ehkpOhneNummer: 2, nurAntrag: 3, ohneAngabe: 1 })
     })
   })
 

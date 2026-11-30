@@ -596,9 +596,19 @@ public static class DsWinHkp
         return art is 2 or 8 ? false : null;
     }
 
+    /// <summary>Ist das Feld belegt? Null, wenn die Tabelle es nicht hat. Der Inhalt verlässt die Bridge nicht.</summary>
+    static bool? Belegt(byte[] row, Dictionary<string, DbfField> fields, string name, string encoding) =>
+        fields.ContainsKey(name) ? (Convert.ToString(DbfTabelle.Value(row, fields, name, encoding)) ?? "").Trim().Length > 0 : null;
+
+    /// <summary>Steht im Feld ein J? Null, wenn die Tabelle es nicht hat.</summary>
+    static bool? Ja(byte[] row, Dictionary<string, DbfField> fields, string name, string encoding) =>
+        fields.ContainsKey(name) ? (Convert.ToString(DbfTabelle.Value(row, fields, name, encoding)) ?? "").Trim().Equals("J", StringComparison.OrdinalIgnoreCase) : null;
+
     /// <summary>
     /// Kontrollbuch: Pläne mit Antrags- oder Zuschussdatum und ohne Abrechnungsdatum.
     /// "kassenplan" sagt, ob der Plan nach seiner Planart an eine gesetzliche Kasse geht (<see cref="Kassenplan"/>).
+    /// "ehkp" ist das eHKP-Kennzeichen des Plans, "antragsnummer" sagt nur, ob DS-Win eine Antragsnummer führt;
+    /// die Nummer selbst geht nicht mit. Beide sind null, wenn die Tabelle das Feld nicht hat.
     /// "wna" ist das Kennzeichen "wird nicht abgerechnet" so, wie es in DS-Win steht (null: die Tabelle hat das Feld nicht).
     /// DS-Win setzt es beim Verarbeiten einer Ablehnung oder eines fehlerhaften Antrags und am Ursprungsplan eines
     /// Änderungsantrags. Was daraus in der Liste wird, entscheidet PlanR; hier wird nichts gedeutet und nichts weggelassen.
@@ -675,6 +685,8 @@ public static class DsWinHkp
                     ["eingliederung"] = Datum(r, f, "EINGLIED", encoding),
                     ["wna"] = wna,
                     ["kassenplan"] = Kassenplan(r, f, encoding),
+                    ["ehkp"] = Ja(r, f, "EHKP", encoding),
+                    ["antragsnummer"] = Belegt(r, f, "ANTRAGNR", encoding),
                     ["geaendert"] = Datum(r, f, "LETZTEAEND", encoding),
                 });
             }

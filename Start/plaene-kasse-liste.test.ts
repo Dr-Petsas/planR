@@ -145,6 +145,27 @@ describe('Bei der Kasse: die Liste ist vollständig', () => {
     expect(r.d.gekuerzt).toBeUndefined()
   })
 
+  it('eHKP-Kennzeichen und „Antragsnummer vorhanden“ kommen als ja oder nein an, sonst nichts dazu', async () => {
+    const [gesendet, ohneNummer, papier, alteBridge] = zeilen(4)
+    bridgeAntwort = {
+      status: 200,
+      daten: {
+        items: [
+          { ...gesendet, kassenplan: true, ehkp: true, antragsnummer: true },
+          { ...ohneNummer, kassenplan: true, ehkp: true, antragsnummer: false },
+          { ...papier, kassenplan: true, ehkp: false, antragsnummer: false, antragNr: 'ZZ-ERFUNDEN-4711' },
+          alteBridge,
+        ],
+        total: 4,
+      },
+    }
+    const r = await liste()
+    expect(r.status).toBe(200)
+    const plaene = r.d.plaene as unknown as Record<string, unknown>[]
+    expect(plaene.map((p) => [p.ehkp, p.antragsnummer])).toEqual([[true, true], [true, false], [false, undefined], [undefined, undefined]])
+    expect(JSON.stringify(r.d)).not.toContain('ERFUNDEN')
+  })
+
   it('keine Liste statt einer Liste: leer, kein Absturz', async () => {
     bridgeAntwort = { status: 200, daten: { items: 'kaputt', total: 'viele' } }
     const r = await liste()

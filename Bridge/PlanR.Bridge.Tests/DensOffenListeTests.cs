@@ -81,6 +81,16 @@ public class DensOffenListeTests
     }
 
     [Fact]
+    public void Die_Zeile_nennt_weder_eHKP_noch_Antragsnummer()
+    {
+        // DENSoffice schreibt die Antragsnummer auch ohne Versand in den Plan. Sie belegt dort nichts,
+        // also geht die Angabe nicht mit, und PlanR liest den Stand wie bisher aus dem Bewilligungsdatum.
+        var zeile = Aus(Assert.Single(DensConnector.OffenListe([Zeile(1, 3, "2026-02-01", "2026-03-01")], out _)));
+        Assert.False(zeile.ContainsKey("ehkp"));
+        Assert.False(zeile.ContainsKey("antragsnummer"));
+    }
+
+    [Fact]
     public void Ein_Privatplan_mit_Bewilligungsdatum_ist_kein_Kassenplan()
     {
         var privat = Zeile(1, 3, null, "2026-03-01");

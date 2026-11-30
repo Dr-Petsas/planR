@@ -39,6 +39,8 @@ export interface PlanKarte {
   fallTitel?: string
   /** Was das Praxisprogramm zum Kassenstand gespeichert hat, wenn es mehr sagt als die Ampel (Text an der Ampel) */
   hinweis?: string
+  /** Liste „Bei der Kasse“: Wort neben der Ampel, wenn es vom Wort des Status abweicht, z. B. „Stand unbekannt“ */
+  kasseWort?: string
 }
 
 /** Lauf 1 ist A001, 934 ist A934, 1000 ist B001. Clara-Nummern wie C002 bleiben unverändert. */
@@ -580,6 +582,13 @@ export interface DswinHkpOffen {
    * Mehrkostenvereinbarung). Steht nur an solchen Zeilen; ab Bridge 2.0.19.
    */
   kassenplan?: false
+  /** DS-Win: Der Plan trägt das eHKP-Kennzeichen. Fehlt bei DENSoffice, Z1 und bei einer Bridge vor 2.0.20. */
+  ehkp?: boolean
+  /**
+   * DS-Win: Der Plan hat eine Antragsnummer. Die Nummer selbst kommt nie an. Steht nur an eHKP-Plänen.
+   * DENSoffice liefert die Angabe nicht: Dort steht die Nummer auch ohne Versand im Plan.
+   */
+  antragsnummer?: boolean
 }
 
 const kassenDatum = (s: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(s ?? '')) ? String(s) : ''
@@ -600,6 +609,8 @@ export function kassenZeileAusBridge(h: Record<string, unknown>): DswinHkpOffen 
     ...(h.wna === undefined || h.wna === null ? {} : { wna: String(h.wna).slice(0, 2) }),
     ...(geaendert ? { geaendert } : {}),
     ...(h.kassenplan === false ? { kassenplan: false as const } : {}),
+    ...(typeof h.ehkp === 'boolean' ? { ehkp: h.ehkp } : {}),
+    ...(h.ehkp === true && typeof h.antragsnummer === 'boolean' ? { antragsnummer: h.antragsnummer } : {}),
   }
 }
 
@@ -625,6 +636,34 @@ export const WNA_OHNE_ZUSCHUSS = 'In DS-Win ohne Zuschussdatum auf „wird nicht
 export const WNA_MIT_ZUSCHUSS = 'In DS-Win mit Zuschussdatum auf „wird nicht abgerechnet“ gesetzt: ersetzt, beendet oder zurückgezogen. Den Stand zeigt DS-Win.'
 export const WNA_UNBEKANNT = 'Das Kennzeichen „wird nicht abgerechnet“ hat in DS-Win einen Wert, den PlanR nicht kennt. Den Stand zeigt DS-Win.'
 
+export const KASSE_WORT_UNBEKANNT = 'Stand unbekannt'
+export const KASSE_WORT_NICHT_VERSENDET = 'nicht versendet'
+export const KASSE_GESENDET = 'eHKP mit Antragsnummer in DS-Win: an die Kasse gesendet, die Antwort steht aus.'
+export const KASSE_NUR_ANTRAG = 'In DS-Win steht nur ein Antragsdatum, kein eHKP. Ob die Kasse geantwortet hat, zeigt DS-Win nicht.'
+export const KASSE_EHKP_OHNE_NUMMER = 'eHKP mit Antragsdatum, aber ohne Antragsnummer in DS-Win. Ob der Plan versendet wurde, zeigt DS-Win nicht.'
+export const KASSE_NICHT_VERSENDET = 'eHKP mit Antragsdatum, aber ohne Antragsnummer in DS-Win: nicht an die Kasse versendet.'
+
+export type KasseOhneAntragsnummer = 'unbekannt' | 'nicht versendet'
+
+/**
+ * Was ein eHKP mit Antragsdatum und ohne Antragsnummer ist. „nicht versendet“ setzt voraus, dass DS-Win die
+ * Antragsnummer beim Versand vergibt. Das ist gestützt, aber an keinem Plan in DS-Win bestätigt. Mit
+ * 'nicht versendet' bleibt die Zeile in der Liste, die Ampel ist aus, daneben steht „nicht versendet“.
+ */
+export const KASSE_EHKP_OHNE_ANTRAGSNUMMER: KasseOhneAntragsnummer = 'unbekannt'
+
+/** Nach welcher Regel eine Zeile ihren Stand hat. „ohneAngabe“: Die Bridge nennt das eHKP-Kennzeichen nicht. */
+export type KassenGruppe = 'genehmigt' | 'abgelehnt' | 'unklar' | 'gesendet' | 'ehkpOhneNummer' | 'nurAntrag' | 'ohneAngabe'
+
+export interface KassenStand {
+  status: string
+  gruppe: KassenGruppe
+  /** Erklärung an der Ampel */
+  hinweis?: string
+  /** Wort neben der Ampel, wenn es vom Wort des Status abweicht */
+  wort?: string
+}
+
 /**
  * Stand bei der Kasse aus den Feldern des Praxisprogramms. DS-Win setzt „wird nicht abgerechnet“, wenn die Praxis
  * eine Ablehnung oder einen fehlerhaften Antrag verarbeitet, und am Ursprungsplan eines Änderungsantrags
@@ -632,14 +671,42 @@ export const WNA_UNBEKANNT = 'Das Kennzeichen „wird nicht abgerechnet“ hat i
  * von Hand setzen. Ohne Zuschussdatum gilt der Plan deshalb als nicht genehmigt; mit Zuschussdatum sagt das
  * Kennzeichen nicht, ob er ersetzt, beendet oder zurückgezogen ist: unklar, nie grün.
  * Solange die Praxis eine Ablehnung in DS-Win nicht verarbeitet hat, fehlt das Kennzeichen und der Plan bleibt eingereicht.
+ *
+ * Ein Antragsdatum allein belegt keinen Versand: DS-Win trägt es auch in Papierpläne und in nie versendete eHKP ein.
+ * Als gesendet gilt deshalb nur der eHKP mit Antragsnummer. Alle anderen Pläne mit nur einem Antragsdatum bleiben
+ * eingereicht mit dem Wort „Stand unbekannt“. Nennt die Bridge das eHKP-Kennzeichen nicht (DENSoffice, Z1,
+ * Bridge vor 2.0.20), bleibt es bei „eingereicht“ wie zuvor.
  */
-export function kassenStand(h: Pick<DswinHkpOffen, 'antrag' | 'genehmigt' | 'eingliederung' | 'wna'>): { status: string; hinweis?: string } | null {
+export function kassenStand(
+  h: Pick<DswinHkpOffen, 'antrag' | 'genehmigt' | 'eingliederung' | 'wna' | 'ehkp' | 'antragsnummer'>,
+  ohneAntragsnummer: KasseOhneAntragsnummer = KASSE_EHKP_OHNE_ANTRAGSNUMMER,
+): KassenStand | null {
   const genehmigt = kassenDatum(h.genehmigt)
   if (!genehmigt && !kassenDatum(h.antrag)) return null
   const wna = wnaStand(h.wna)
-  if (wna === 'unbekannt') return { status: 'unklar', hinweis: WNA_UNBEKANNT }
-  if (wna === 'ja') return genehmigt ? { status: 'unklar', hinweis: WNA_MIT_ZUSCHUSS } : { status: 'abgelehnt', hinweis: WNA_OHNE_ZUSCHUSS }
-  return { status: genehmigt ? (kassenDatum(h.eingliederung) ? 'in Behandlung' : 'genehmigt') : 'eingereicht' }
+  if (wna === 'unbekannt') return { status: 'unklar', gruppe: 'unklar', hinweis: WNA_UNBEKANNT }
+  if (wna === 'ja') {
+    return genehmigt
+      ? { status: 'unklar', gruppe: 'unklar', hinweis: WNA_MIT_ZUSCHUSS }
+      : { status: 'abgelehnt', gruppe: 'abgelehnt', hinweis: WNA_OHNE_ZUSCHUSS }
+  }
+  if (genehmigt) return { status: kassenDatum(h.eingliederung) ? 'in Behandlung' : 'genehmigt', gruppe: 'genehmigt' }
+  if (h.ehkp === undefined || (h.ehkp && h.antragsnummer === undefined)) return { status: 'eingereicht', gruppe: 'ohneAngabe' }
+  if (!h.ehkp) return { status: 'eingereicht', gruppe: 'nurAntrag', wort: KASSE_WORT_UNBEKANNT, hinweis: KASSE_NUR_ANTRAG }
+  if (h.antragsnummer) return { status: 'eingereicht', gruppe: 'gesendet', hinweis: KASSE_GESENDET }
+  return ohneAntragsnummer === 'nicht versendet'
+    ? { status: 'nicht versendet', gruppe: 'ehkpOhneNummer', wort: KASSE_WORT_NICHT_VERSENDET, hinweis: KASSE_NICHT_VERSENDET }
+    : { status: 'eingereicht', gruppe: 'ehkpOhneNummer', wort: KASSE_WORT_UNBEKANNT, hinweis: KASSE_EHKP_OHNE_NUMMER }
+}
+
+/** Zählt die Zeilen der Liste je Gruppe. Nur Anzahlen, für das Protokoll des Servers. */
+export function kassenStandZahlen(zeilen: Parameters<typeof kassenStand>[0][]): Record<KassenGruppe, number> {
+  const z: Record<KassenGruppe, number> = { genehmigt: 0, abgelehnt: 0, unklar: 0, gesendet: 0, ehkpOhneNummer: 0, nurAntrag: 0, ohneAngabe: 0 }
+  for (const h of zeilen) {
+    const stand = kassenStand(h)
+    if (stand) z[stand.gruppe]++
+  }
+  return z
 }
 
 /**
@@ -698,12 +765,12 @@ export function kassenAusschnitt<T>(zeilen: T[], grenze: number): { gezeigt: T[]
 }
 
 /**
- * Kontrollbuch aus DS-Win oder DENS: Antrag ohne Zuschuss ist eingereicht,
- * Zuschussdatum ist genehmigt, mit Eingliederung in Behandlung. Abgerechnete
+ * Kontrollbuch aus DS-Win oder DENS: Antrag ohne Zuschuss ist eingereicht (gesendet nur beim eHKP mit
+ * Antragsnummer, sonst „Stand unbekannt“), Zuschussdatum ist genehmigt, mit Eingliederung in Behandlung. Abgerechnete
  * Pläne kommen nicht an. DENSoffice-Zeilen ohne Bewilligung filtert kassenZeileZeigen vorher.
  * „wird nicht abgerechnet“ aus DS-Win: siehe kassenStand. Kein Link in den Planer.
  */
-export function hkpOffenKarten(liste: DswinHkpOffen[]): PlanKarte[] {
+export function hkpOffenKarten(liste: DswinHkpOffen[], ohneAntragsnummer: KasseOhneAntragsnummer = KASSE_EHKP_OHNE_ANTRAGSNUMMER): PlanKarte[] {
   const karten: PlanKarte[] = []
   for (const h of liste) {
     const nummer = Math.trunc(Number(h.number))
@@ -716,7 +783,7 @@ export function hkpOffenKarten(liste: DswinHkpOffen[]): PlanKarte[] {
     const wer = [name || `Patient ${patientNr}`, patientNr, titel].filter(Boolean).join(' · ')
     const praxis = Number(h.praxis)
     const stand = genehmigt || antrag
-    const kasse = kassenStand(h)!
+    const kasse = kassenStand(h, ohneAntragsnummer)!
     karten.push({
       modul: 'dswin-hkp',
       kuerzel: 'HKP',
@@ -729,6 +796,7 @@ export function hkpOffenKarten(liste: DswinHkpOffen[]): PlanKarte[] {
       geaendert: `${stand}T12:00:00`,
       kennung: { patient: patientNr },
       ...(kasse.hinweis ? { hinweis: kasse.hinweis } : {}),
+      ...(kasse.wort ? { kasseWort: kasse.wort } : {}),
       ...(Number.isInteger(praxis) && praxis >= 1 && praxis <= 9 ? { praxis } : {}),
     })
   }
