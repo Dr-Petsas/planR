@@ -201,6 +201,9 @@ export function therapieplanAnwenden(regel: RegelErgebnis, zaehne: Record<string
     // ---- Prothese der Regelversorgung: bleibt, wird andersartig oder entfällt ----
     const tpRoh = (z: string) => zaehne[z]?.TP.trim().toUpperCase() ?? ''
     const regelProthese = sitz.some((z) => R[z] === 'E')
+    // Befundklasse 4: Ein fehlender Weisheitszahn trägt in Zeile R ein E, aufgestellt wird er nicht (14 Zähne je Kiefer).
+    const total = regel.befunde.some((b) => /^4\.[1-4]$/.test(b.nr) && b.zahnGebiet === kiefer)
+    const nurZeileR = (z: string) => total && istWeisheitszahn(z) && !tpRoh(z)
     const ersetzt = sitz.filter((z) => R[z] === 'E' && tp[z] && !PROTHESEN_TP.test(tp[z]))
     const protheseGeplant = sitz.some((z) => PROTHESEN_TP.test(tpRoh(z)))
     const implantatProthese = sitz.some((z) => tp[z] && IMPLANTAT_PROTHESE.test(tp[z]) && !(R[z] ?? '').startsWith('S'))
@@ -222,10 +225,10 @@ export function therapieplanAnwenden(regel: RegelErgebnis, zaehne: Record<string
           }
         }
       }
-      const rest = sitz.filter((z) => R[z] === 'E' && !tp[z])
+      const rest = sitz.filter((z) => R[z] === 'E' && !tp[z] && !nurZeileR(z))
       hinweis(`${kieferName}: festsitzende Versorgung statt Prothese (andersartig) – die Prothese der Regelversorgung entfällt${rest.length ? `, ${rest.join(', ')} werden nicht ersetzt` : ''}. Für eine Prothese die zu ersetzenden Zähne in Zeile TP mit E kennzeichnen.`)
     } else if (regelProthese && ersetzt.length) {
-      const ohne = sitz.filter((z) => R[z] === 'E' && !tpRoh(z))
+      const ohne = sitz.filter((z) => R[z] === 'E' && !tpRoh(z) && !nurZeileR(z))
       for (const z of ohne) wegfall.add(z)
       if (ohne.length) hinweis(`${kieferName}: Prothese nur für die in Zeile TP mit E markierten Zähne – ${ohne.join(', ')} werden nicht ersetzt.`)
     }
@@ -245,7 +248,7 @@ export function therapieplanAnwenden(regel: RegelErgebnis, zaehne: Record<string
     }
     const istPfeiler = (x: string | undefined): x is string => !!x && (PFEILERKRONE.test(plan(x)) || plan(x) === 'A')
 
-    const prothesenZaehne = sitz.filter((z) => PROTHESENZAHN.test(plan(z)))
+    const prothesenZaehne = sitz.filter((z) => PROTHESENZAHN.test(plan(z)) && !nurZeileR(z))
     const prothese = implantatProthese || (!regelProthese && prothesenZaehne.length) ? 'andersartig' : entfaellt ? 'entfaellt' : regelProthese ? 'regel' : 'keine'
     const markiert = brueckenBereiche(reihe, plan, (z) => zaehne[z]).filter((b) => b.explizit)
     const bruecken = laeufe((z) => GLIED.test(plan(z))).map((l) => {

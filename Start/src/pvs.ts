@@ -131,7 +131,7 @@ const SUPRA_PROTHESE = new Set(['sew', 'sow', 'stw'])
  * Zähne, an denen eine Suprakonstruktion erneuert wird (Befunde 7.1, 7.2, 7.5) – dieselbe Regel wie
  * supraErneuerung in der HKP-Engine. Ausgenommen: die Ausnahmefälle Nr. 36 ZE-Richtlinie – Befund 7.6
  * (atrophierter zahnloser Kiefer) und die im Planer gesetzte Einzelzahnlücke (klinisch.supraRegel, Befund 7.1:
- * Nachbarzähne ohne Befund oder mit intakter Krone) – sowie Pläne, deren Versorgungsart von Hand auf Regel-
+ * beide Nachbarzähne ohne Befund, auch nicht überkront) – sowie Pläne, deren Versorgungsart von Hand auf Regel-
  * oder gleichartige Versorgung gesetzt ist.
  */
 export function supraErneuerung(plan: Obj): string[] {
@@ -144,7 +144,7 @@ export function supraErneuerung(plan: Obj): string[] {
     if (!gesetzt.has(z) || befund(z) !== 'skw') return false
     const reihe = Object.values(KIEFER).find((k) => k.includes(z)) ?? []
     const i = reihe.indexOf(z)
-    return [reihe[i - 1], reihe[i + 1]].every((n) => ['', 'k'].includes(befund(n) ?? '-'))
+    return [reihe[i - 1], reihe[i + 1]].every((n) => befund(n) === '')
   }
   return Object.entries(zaehne).filter(([z, v]) => {
     if (!(String(v.TP ?? '').trim() || String(v.R ?? '').trim()).toUpperCase().startsWith('S')) return false
@@ -167,12 +167,15 @@ export function hkpFuerPvs(plan: Obj, ergebnis: Obj): string {
   const planung = planungJeZahn(zaehne, berechnet)
   const amtlich = planungAmtlich(Object.fromEntries(Object.entries(zaehne).map(([z, v]) => [z, zahnDerZeile(v)])))
   const supra = new Set(supraErneuerung(plan))
+  // Nur die Regelversorgung geplant (in Zeile TP steht nichts Eigenes): Zeile TP geht mit Zeile R ausgefüllt hinaus.
+  const kz = (s: unknown) => String(s ?? '').trim().toUpperCase()
+  const nurRegel = !Object.values(zaehne).some((v) => kz(v.TP) && kz(v.TP) !== kz(v.R))
   return JSON.stringify({
     verwaltung: nur(plan.verwaltung, ['ausstellungsdatum']),
     zuschuss: plan.zuschuss,
     zaehne: Object.fromEntries(Object.entries(zaehne).map(([z, v]) => {
       const { labor: _weg, ...zahn } = v
-      const gezeigt = (amtlich[z]?.TP ?? '').trim()
+      const gezeigt = (amtlich[z]?.TP ?? '').trim() || (nurRegel ? kz(v.R) : '')
       if (!supra.has(z)) return [z, { ...zahn, ...(gezeigt ? { TP: gezeigt } : {}), planung: planung[z] }]
       const tp = gezeigt || String(v.R ?? '').trim()
       return [z, { ...zahn, R: '', TP: tp, planung: tp }]

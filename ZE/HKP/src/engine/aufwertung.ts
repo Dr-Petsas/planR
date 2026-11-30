@@ -16,6 +16,8 @@ import { bereich } from './zusatzleistungen'
  */
 export function regelversorgungPlanen(plan: HkpPlan): { plan: HkpPlan; hinweise: string[] } {
   const regel = regelversorgungErmitteln(plan.zaehne, regelOptionen(plan))
+  // Lässt sich die Regelversorgung aus dem Befund nicht sicher bestimmen, darf keine frühere stehen bleiben.
+  if (regel.fehler?.length) return { plan: regelUebernehmen({ ...plan, versorgungsart: 'auto' }, regel), hinweise: regel.hinweise }
   if (!Object.values(regel.R).some(Boolean) && !regel.befunde.length) return { plan, hinweise: regel.hinweise }
   const zaehne = Object.fromEntries(Object.entries(plan.zaehne).map(([z, v]) => [z, { ...v, TP: '' }]))
   return { plan: regelUebernehmen({ ...plan, versorgungsart: 'auto' }, regel, zaehne), hinweise: regel.hinweise }
@@ -75,7 +77,8 @@ function zielTp(r: string, stufe: number): string | undefined {
 }
 
 const zahnListe = (zahn: string) => zahn.split(/[,\s]+/).filter(Boolean)
-const freiOderEigen = (plan: HkpPlan, z: string) => !plan.zaehne[z].TP || plan.zaehne[z].TP === (plan.einstellungen.eigenPrivatTp ?? {})[z]
+// frei ist auch ein Zahn, dessen Zeile TP nur die Regelversorgung wiederholt (z. B. aus der DPF übernommen)
+const freiOderEigen = (plan: HkpPlan, z: string) => !plan.zaehne[z].TP || plan.zaehne[z].TP === plan.zaehne[z].R || plan.zaehne[z].TP === (plan.einstellungen.eigenPrivatTp ?? {})[z]
 
 function eigeneLaborGebiete(plan: HkpPlan): Set<string> {
   return new Set(plan.positionen
