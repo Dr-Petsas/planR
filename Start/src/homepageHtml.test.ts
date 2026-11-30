@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { bestaetigung } from './buchung'
 import { anleitungHtml } from './einrichtung'
 import { PVS_LISTE } from './einstellungen'
 import { HTML, PVS_GENANNT, RUECK_PLAENE, vergleich } from './homepageHtml'
@@ -53,6 +54,12 @@ describe('Startseite: Aussagen zum Praxisprogramm', () => {
     expect(HTML).toContain('Zurück in die <b>Abrechnung</b>. Abgerechnet wird in Ihrem PVS.')
   })
 
+  it('sagt in der Kette nur, dass der Plan ins PVS zurückkehrt, nicht „alles“', () => {
+    expect(HTML).not.toMatch(/steht alles in der Abrechnung|kehrt am Ende alles zurück/i)
+    expect(HTML).toContain('Am Ende steht der Plan in Ihrem PVS, und dort rechnen Sie ab.')
+    expect(HTML).toContain('Hierhin kehrt der Plan am Ende zurück.')
+  })
+
   it('zeigt bei Privat-ZE, MKV und Schiene die Beträge aus dem Rechenkern', () => {
     // Die Rechnung dazu steht je Planer in src/engine/homepageBeispiel.test.ts.
     const summe = (modul: string) => RUECK_PLAENE.find((p) => p.modul === modul)?.summe
@@ -68,6 +75,21 @@ describe('Einrichtungsassistent: Aussage zum Praxisprogramm', () => {
       const text = anleitungHtml(p.id)
       expect(text).toContain('Die vollständige Anbindung an Ihr PVS ist inklusive.')
       expect(text).not.toMatch(GESTRICHEN)
+    }
+  })
+})
+
+describe('Bestätigungsseite nach der Buchung: Aussage zur Einrichtung', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('verspricht für jedes Programm dieselbe Einrichtung, ohne Schritte aufzuzählen', () => {
+    vi.stubGlobal('document', { title: '' })
+    vi.stubGlobal('scrollTo', () => {})
+    for (const p of PVS_LISTE) {
+      const app = { innerHTML: '', querySelector: () => null }
+      bestaetigung(app as unknown as HTMLElement, 'B-1', 'praxis@example.org', p.id, 'angelegt', false)
+      expect(app.innerHTML).toContain('Nach der ersten Anmeldung führt Sie der Assistent durch die Einrichtung für Ihr Praxissystem.')
+      expect(app.innerHTML).not.toMatch(/führt Sie der Assistent durch alles/)
     }
   })
 })

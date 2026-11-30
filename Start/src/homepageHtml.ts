@@ -522,7 +522,7 @@ export const HTML = `
     <div class="hp-sektion-kopf hp-ein">
       <p class="hp-eyebrow">Pickadoc-Ökosystem</p>
       <h2>Es gibt mehr zu entdecken <em>im Pickadoc-Ökosystem.</em></h2>
-      <p>PlanR schreibt den Plan. Rundherum vergibt Pickadoc den Termin, klärt auf, holt die Unterschrift und bringt den Patienten wieder. Am Ende steht alles in der Abrechnung.</p>
+      <p>PlanR schreibt den Plan. Rundherum vergibt Pickadoc den Termin, klärt auf, holt die Unterschrift und bringt den Patienten wieder. Am Ende steht der Plan in Ihrem PVS, und dort rechnen Sie ab.</p>
     </div>
     <div class="hp-zwei hp-ein">
       <article class="hp-spalte hp-spalte-planr">
@@ -541,7 +541,7 @@ export const HTML = `
           </li>
           <li class="hp-ziel" id="abrechnung">
             <h4>PVS-Abrechnung</h4>
-            <p>Der umgesetzte Plan steht mit allen Positionen in der Akte. Abgerechnet wird in Ihrem PVS – dort, wo Sie immer abrechnen. Hierhin kehrt am Ende alles zurück.</p>
+            <p>Der umgesetzte Plan steht mit allen Positionen in der Akte. Abgerechnet wird in Ihrem PVS – dort, wo Sie immer abrechnen. Hierhin kehrt der Plan am Ende zurück.</p>
           </li>
         </ol>
       </article>

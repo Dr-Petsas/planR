@@ -309,7 +309,7 @@ export function buchungSeite(app: HTMLElement, dokuAn = false, test = false) {
   scrollTo(0, 0)
 }
 
-function bestaetigung(app: HTMLElement, id: string, email: string, pvsId: string, konto: string, angemeldet: boolean, testabo?: { bis: string; vermerk: string } | null) {
+export function bestaetigung(app: HTMLElement, id: string, email: string, pvsId: string, konto: string, angemeldet: boolean, testabo?: { bis: string; vermerk: string } | null) {
   const pvs = pvsVon(pvsId)
   const zugang = angemeldet
     ? `<li><b>Zugang:</b> ${esc(email)} und das Passwort aus der Registrierung. Sie sind schon angemeldet.</li>`
@@ -329,7 +329,7 @@ function bestaetigung(app: HTMLElement, id: string, email: string, pvsId: string
         <p class="bu-text">${testabo ? `Buchungsnummer <b>${esc(id)}</b>. ${esc(testabo.vermerk)} Die Zugangsdaten gehen an <b>${esc(email)}</b>. Am ${esc(bis)} endet der Zugang.` : `Buchungsnummer <b>${esc(id)}</b>. Die Zugangsdaten gehen an <b>${esc(email)}</b>.`}</p>
         <ol class="bu-weiter">
           ${zugang}
-          <li><b>Einrichtung:</b> Nach der ersten Anmeldung führt Sie der Assistent durch alles: Praxissystem, Installation der Bridge, Verbindung, Preise &amp; Positionen.</li>
+          <li><b>Einrichtung:</b> Nach der ersten Anmeldung führt Sie der Assistent durch die Einrichtung für Ihr Praxissystem.</li>
         </ol>
         <h3>${esc(pvs?.name ?? 'Ihr Praxissystem')} verbinden</h3>
         ${angemeldet && anleitungVon(pvsId) ? `<p><button type="button" class="neu-knopf" data-bridge oncontextmenu="event.preventDefault()">PlanR-Bridge herunterladen</button></p>
