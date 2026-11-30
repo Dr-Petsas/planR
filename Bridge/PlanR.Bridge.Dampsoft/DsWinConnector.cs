@@ -27,8 +27,6 @@ public sealed class DsWinConnector : IConnector
     readonly string? _dllPath;
     readonly object _sourceLock = new();
     readonly object _writeLock = new();
-    readonly object _zaehlLock = new();
-
     public string Root => _root;
     public string EncodingName => _encoding;
     public bool SchreibenAktiv => _enableWrite;
@@ -164,31 +162,11 @@ public sealed class DsWinConnector : IConnector
     {
         if (string.Equals(methode, "GET", StringComparison.OrdinalIgnoreCase))
         {
-            // Die Zählung liest ihre Tabellen selbst und nichts Gemerktes. Sie hält die Lesesperre nicht und wartet
-            // nicht auf sie: Patient und Befund laufen währenddessen weiter.
-            if (SplitUrl(pfad).PathPart == "/hkps/zaehlung/ehealth") return Zaehlung(pfad, kopf);
             lock (_sourceLock) return GetLocked(pfad, kopf);
         }
         if (string.Equals(methode, "POST", StringComparison.OrdinalIgnoreCase))
             return DoPost(pfad, body, kopf);
         return Fehler(405, "Method not supported");
-    }
-
-    /// <summary>Immer nur eine Zählung zugleich; eine zweite wird abgewiesen, statt einen weiteren Arbeiter zu binden.</summary>
-    (int Status, Dictionary<string, object?> Daten) Zaehlung(string fullPath, IReadOnlyDictionary<string, string> kopf)
-    {
-        if (SplitUrl(fullPath).QueryPart.Length > 0) return Fehler(400, "Keine Query-Parameter erlaubt.");
-        if (!Monitor.TryEnter(_zaehlLock))
-            return Fehler(409, "Es wird gerade gezählt. Bitte gleich noch einmal.");
-        try
-        {
-            return Ok(200, DsWinZaehlung.Zaehlen(_daten, Zulassen(kopf), _encoding));
-        }
-        catch (TimeoutException)
-        { return Fehler(503, "Die Zählung dauert zu lange und wurde abgebrochen."); }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or DbfError)
-        { return Fehler(503, "HKP-Daten momentan nicht lesbar. Bitte erneut versuchen."); }
-        finally { Monitor.Exit(_zaehlLock); }
     }
 
     static (string PathPart, string QueryPart) SplitUrl(string url)

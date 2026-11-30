@@ -23,7 +23,6 @@ public static class Pfade
         ("GET", new Regex(@"^/praxis/katalog$", RegexOptions.CultureInvariant)),
         ("GET", new Regex(@"^/praxen$", RegexOptions.CultureInvariant)),
         ("GET", new Regex(@"^/hkps/offen$", RegexOptions.CultureInvariant)),
-        ("GET", new Regex(@"^/hkps/zaehlung/ehealth$", RegexOptions.CultureInvariant)),
     ];
 
     public static bool Erlaubt(string methode, string pfad) =>
@@ -82,7 +81,7 @@ public static class Ausfuehren
 
 public static class Umfrage
 {
-    public const string Version = "2.0.17";
+    public const string Version = "2.0.18";
 
     public static string Abfrage(string pvs, string? status, IReadOnlyList<string>? kann)
     {
