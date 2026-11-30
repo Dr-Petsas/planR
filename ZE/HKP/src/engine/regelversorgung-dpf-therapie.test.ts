@@ -7,7 +7,7 @@
  * Erwartungen hier nie von Hand anpassen: weicht die Engine ab, gilt die DPF.
  */
 import { describe, expect, it } from 'vitest'
-import type { Preisliste } from '../types'
+import type { KlinischeAngaben, Preisliste } from '../types'
 import { leererPlan } from '../store/plan'
 import { STANDARD_LISTEN } from '../store/preislisten'
 import { berechnen, type Listen } from './berechnung'
@@ -20,6 +20,8 @@ interface Fall {
   titel: string
   befund: Record<string, string>
   therapie?: Record<string, string>
+  /** in der DPF angekreuzte Kästchen */
+  kaestchen?: string[]
   dpf: {
     ohneErgebnis?: boolean
     regel?: Record<string, string>
@@ -38,35 +40,40 @@ const LISTEN: Listen = {
   beb: liste('beb', 'beb-itz-2024'), fz: liste('festzuschuss', 'fz-2026'),
 }
 
-/**
- * Nur die Art der Versorgung und der Festzuschuss werden verglichen, nicht die Leistungen: Trägt ein Zahn ohne Kronenbefund
- * (Zeile R: H) ein Teleskop oder Geschiebe, rechnet die DPF den ganzen Zahnersatz des Kiefers nach GOZ (5210, 5070, 5170,
- * 2270), die Engine nur die Zähne mit Verbindungselement und lässt die Prothese nach BEMA (Mischfall). Offen, Michael gemeldet.
- */
-const NUR_ART = new Set(['GA06', 'GA13', 'GA27'])
+const KAESTCHEN: Record<string, keyof KlinischeAngaben> = { 'Deckprothese Oberkiefer': 'deckprotheseOK', 'Deckprothese Unterkiefer': 'deckprotheseUK' }
 
 /**
  * Gespeichert, aber nicht verglichen – jeweils gemeldet:
- * - Adhäsivbrücke (GA08, GA09, GA14–GA23, GA25): Die DPF führt die Adhäsivbrücke mit Metallgerüst zum Ersatz von
- *   Schneidezähnen als Regelversorgung mit eigener Zeile R (A ABV A), BEMA 93a/93b und Festzuschuss 2.7 nur für das Glied;
- *   mit Keramikgerüst als gleichartig (GOZ 5150). Im Seitenzahnbereich und am Eckzahn nimmt sie die Planung nicht an.
- *   Die Engine führt Zeile R KV BV KV und wertet A als andersartig. Nicht gebaut, Frage an Michael.
  * - GB02: Teleskope T ohne die Halteelemente der Regelversorgung – die DPF nennt dazu keine GOZ-Leistung.
  * - GB05: Implantat in der Freiendlücke nimmt die DPF nicht an und rechnet den Rest als Interimsversorgung (5.1).
- * - GA22, GA23, GB07: Die DPF gibt nichts zurück (u. a. Teilplanung nur einer von mehreren Lücken).
+ * - GB07, GC22: Die DPF verlangt die Therapie für alle Lücken und gibt bei einer Teilplanung nichts zurück. Die Engine
+ *   rechnet die Teilplanung nach Michaels Entscheidung vom 30.11.2026 (teilplanung.test.ts).
  */
-const OFFEN = new Set(['GA08', 'GA09', 'GA14', 'GA15', 'GA16', 'GA17', 'GA18', 'GA19', 'GA20', 'GA21', 'GA22', 'GA23', 'GA25', 'GB02', 'GB05', 'GB07'])
+const OFFEN = new Set(['GB02', 'GB05', 'GB07', 'GC22'])
+
+/**
+ * Die DPF rechnet, die Engine meldet stattdessen »nicht sicher bestimmbar«: zwei intakte Wurzelstiftkappen neben einem
+ * natürlichen Zahn. Die DPF setzt dort eine Klammer und BEMA 98f; die Nachbarlagen (GE08, GF09, GF15) gibt sie nicht zurück.
+ * Aus einer einzelnen Lage wird keine Regel abgeleitet, also setzt die Engine nichts.
+ */
+const ENGINE_MELDET = new Set(['GE11'])
+
+/** Noch nicht gebaut, folgt in eigenen Commits: Teleskop am Zahn ohne Kronenbefund (GA06, GA13, GA27, GD) und Adhäsivbrücke (GA, GC) */
+const FOLGT = (id: string) => /^(GA(06|08|09|1[3-9]|2[0-3]|25|27)|GC\d\d|GD\d\d)$/.test(id)
 
 /** BEMA 7b (Planungsmodelle) nennt die DPF nicht; sie führt nur die Leistungen am Zahnersatz selbst. */
 const NUR_ENGINE = new Set(['7b'])
 
 const geordnet = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b, 'de', { numeric: true })))
+const gleich = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 function rechnen(f: Fall) {
   const plan = leererPlan()
   for (const [z, b] of Object.entries(f.befund)) plan.zaehne[z].B = b
   for (const [z, t] of Object.entries(f.therapie ?? {})) plan.zaehne[z].TP = t
-  const regel = therapieAnwenden(regelversorgungErmitteln(plan.zaehne, regelOptionen(plan)), plan.zaehne, plan)
+  for (const k of f.kaestchen ?? []) (plan.klinisch as unknown as Record<string, boolean>)[KAESTCHEN[k]] = true
+  const roh = regelversorgungErmitteln(plan.zaehne, regelOptionen(plan))
+  const regel = therapieAnwenden(roh, plan.zaehne, plan)
   const fertig = regelUebernehmen(plan, regel)
   const zaehlen = (ebene: string) => {
     const o: Record<string, number> = {}
@@ -75,8 +82,19 @@ function rechnen(f: Fall) {
   }
   const fz: Record<string, number> = {}
   for (const b of fertig.befunde) fz[b.nr] = (fz[b.nr] ?? 0) + b.anzahl
-  return { art: berechnen(fertig, LISTEN).versorgungsart, fz: geordnet(fz), bema: zaehlen('BEMA'), goz: zaehlen('GOZ'), hinweise: regel.hinweise }
+  const zeileR = Object.fromEntries(Object.keys(plan.zaehne).filter((z) => fertig.zaehne[z].R.trim()).map((z) => [z, fertig.zaehne[z].R.trim()]))
+  return {
+    art: berechnen(fertig, LISTEN).versorgungsart, fz: geordnet(fz), bema: zaehlen('BEMA'), goz: zaehlen('GOZ'), zeileR,
+    hinweise: regel.hinweise, fehler: roh.fehler ?? [],
+  }
 }
+
+/**
+ * Zeile R der DPF führt an einem Zahn mit Teleskop oder Geschiebe die Krone ohne Halteelement (K statt KH), wenn im Kiefer
+ * daneben eine Klammer bleibt (GA07, GA24). Festzuschuss und Leistungen sind dieselben; verglichen wird ohne das H.
+ */
+const zeileRVergleichbar = (r: Record<string, string>, f: Fall) =>
+  Object.fromEntries(Object.entries(r).map(([z, k]) => [z, /^(T|K[VM]?O)/.test(f.therapie?.[z] ?? '') ? k.replace(/^(KV?)H$/, '$1') : k]))
 
 /** Art der Versorgung, wie die DPF sie je Zahn ausweist: ein andersartiger Zahn macht den Plan andersartig */
 const artDpf = (f: Fall) => {
@@ -84,24 +102,41 @@ const artDpf = (f: Fall) => {
   return a.includes('a') ? 'andersartig' : a.includes('g') ? 'gleichartig' : 'regel'
 }
 
+/** Die DPF hat die Lage so gerechnet, wie sie gesendet wurde (ohne Therapie: ihre eigene Regelversorgung) */
+const angenommen = (f: Fall) => !f.dpf.ohneErgebnis && (!f.therapie || gleich(f.dpf.therapie, f.therapie))
+
 describe('Therapieplanung laut DPF 3.2.3 (KZBV): gleichartig oder andersartig', () => {
-  const GEPRUEFT = FAELLE.filter((f) => !OFFEN.has(f.id))
+  const GEPRUEFT = FAELLE.filter((f) => !OFFEN.has(f.id) && !ENGINE_MELDET.has(f.id) && !FOLGT(f.id) && angenommen(f))
+  /** Lagen, die die DPF nicht zurückgibt oder still auf eine andere Versorgung umstellt: Dort setzt die Engine keine Regelversorgung. */
+  const ABGELEHNT = FAELLE.filter((f) => !OFFEN.has(f.id) && !FOLGT(f.id) && !angenommen(f))
 
   it('die Sammlung ist vollständig eingeordnet', () => {
-    expect(FAELLE).toHaveLength(33)
-    expect(GEPRUEFT.map((f) => f.id)).toEqual(['GA03', 'GA04', 'GA05', 'GA06', 'GA07', 'GA10', 'GA11', 'GA12', 'GA13', 'GA24', 'GA26', 'GA27', 'GA28', 'GB01', 'GB03', 'GB04', 'GB06'])
-    for (const f of GEPRUEFT) expect(f.dpf.ohneErgebnis, f.id).toBeUndefined()
-    // die Therapie wurde von der DPF so angenommen, wie sie gesendet wurde
-    for (const f of GEPRUEFT) if (f.therapie) expect(f.dpf.therapie, f.id).toEqual(f.therapie)
+    expect(FAELLE).toHaveLength(116)
+    expect(GEPRUEFT).toHaveLength(40)
+    expect(ABGELEHNT.map((f) => f.id)).toEqual([
+      // Wurzelstiftkappen: zwei Kappen neben einem weiteren Zahn, Kappe nur an einem Teil der Restzähne geplant
+      'GE08', 'GF09', 'GF15', 'GF18', 'GF20',
+    ])
+    for (const id of [...OFFEN, ...ENGINE_MELDET]) expect(FAELLE.some((f) => f.id === id), id).toBe(true)
   })
 
   it.each(GEPRUEFT.map((f) => [f.id, f.titel, f] as const))('%s %s', (_id, _titel, f) => {
     const e = rechnen(f)
+    expect(e.fehler).toEqual([])
+    expect(zeileRVergleichbar(e.zeileR, f)).toEqual(zeileRVergleichbar(f.dpf.regel ?? {}, f))
     expect(e.art).toBe(artDpf(f))
     expect(e.fz).toEqual(geordnet(f.dpf.festzuschuss ?? {}))
-    if (NUR_ART.has(f.id)) return
     expect(e.bema).toEqual(geordnet(f.dpf.bema ?? {}))
     expect(e.goz).toEqual(geordnet(f.dpf.goz ?? {}))
+  })
+
+  it.each([...ABGELEHNT, ...FAELLE.filter((f) => ENGINE_MELDET.has(f.id))].map((f) => [f.id, f.titel, f] as const))('%s keine Regelversorgung: %s', (_id, _titel, f) => {
+    const e = rechnen(f)
+    expect(e.fehler.length).toBeGreaterThan(0)
+    expect(e.zeileR).toEqual({})
+    expect(e.fz).toEqual({})
+    expect(e.bema).toEqual({})
+    expect(e.hinweise.some((h) => h.includes('Zeile R und Festzuschuss bleiben leer'))).toBe(true)
   })
 
   // Anlage 2 BMV-Z, Kompendium 5.5 (S. 5-04): »Wenn an allen Ankerzähnen Befunde nach Nr. 1.1 ansetzbar sind, gilt die

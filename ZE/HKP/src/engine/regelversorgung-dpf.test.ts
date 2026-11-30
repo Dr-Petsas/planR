@@ -30,6 +30,7 @@ interface Fall {
     regel?: Record<string, string>
     festzuschuss?: Record<string, number>
     bema?: Record<string, number>
+    goz?: Record<string, number>
     /** je Zahn: z Regelversorgung, g gleichartig, a andersartig – nur gespeichert, wenn die DPF von sich aus etwas anderes als die Regelversorgung plant */
     gleichAnders?: Record<string, string>
   }
@@ -77,7 +78,9 @@ function rechnen(f: Fall) {
   }))
   const bema: Record<string, number> = {}
   for (const p of e.positionen) if (p.ebene === 'BEMA' && !NUR_ENGINE.has(p.nr)) bema[p.nr] = (bema[p.nr] ?? 0) + p.anzahl
-  return { fz, R, bema, hinweise: e.hinweise }
+  const goz: Record<string, number> = {}
+  for (const p of e.positionen) if (p.ebene === 'GOZ') goz[p.nr] = (goz[p.nr] ?? 0) + p.anzahl
+  return { fz, R, bema, goz, hinweise: e.hinweise }
 }
 
 /**
@@ -87,21 +90,25 @@ function rechnen(f: Fall) {
 const NUR_ENGINE = new Set(['7b'])
 
 /**
- * BEMA 98f führt die DPF bei einer Prothese über intakten Wurzelstiftkappen (R14, Y50). Nach dem Wortlaut des BEMA ist 98f
- * »nur abrechnungsfähig bei Interimsversorgung«. Die Engine setzt die Nummer deshalb nicht an und sagt es in einem Hinweis.
+ * Erneuerungsbedürftige Wurzelstiftkappen an der Prothese mit Modellgussbasis (R09, Y49): Die DPF plant sie von sich aus und
+ * weist die Kappe als gleichartig aus – GOZ 5030 und 5080 je Kappe, dazu BEMA 21, die Prothese bleibt BEMA. Die Engine rechnet
+ * es ebenso (Entscheidung 30.11.2026: wie die Planungshilfe). Diese Lagen werden mit BEMA und GOZ verglichen.
  */
-const DPF_NICHT_UEBERNOMMEN = new Set(['98f'])
+const KAPPE_GLEICHARTIG = /^(R09|Y49)(-lr|-ud)?$/
 
 /** Die DPF plant von sich aus die Regelversorgung: nur dann sind ihre BEMA-Leistungen die der Regelversorgung. */
-const nurRegel = (f: Fall) => !f.dpf.fehlermeldung && Object.values(f.dpf.gleichAnders ?? {}).every((a) => a === 'z' || a === 'e')
+const nurRegel = (f: Fall) => !f.dpf.fehlermeldung && (KAPPE_GLEICHARTIG.test(f.id) || Object.values(f.dpf.gleichAnders ?? {}).every((a) => a === 'z' || a === 'e'))
 
+// BEMA 98f bei einer Prothese über intakten Wurzelstiftkappen (R14, Y50) steht jetzt wie in der DPF (Entscheidung 30.11.2026).
 function bemaAbweichung(f: Fall): string[] {
   const e = rechnen(f)
-  const soll = geordnet(Object.fromEntries(Object.entries(f.dpf.bema ?? {}).filter(([nr]) => !DPF_NICHT_UEBERNOMMEN.has(nr))))
+  const soll = geordnet(f.dpf.bema ?? {})
   const ist = geordnet(e.bema)
   const a = JSON.stringify(ist) === JSON.stringify(soll) ? [] : [`BEMA DPF ${JSON.stringify(soll)} / Engine ${JSON.stringify(ist)}`]
-  if (Object.keys(f.dpf.bema ?? {}).some((nr) => DPF_NICHT_UEBERNOMMEN.has(nr)) && !e.hinweise.some((h) => h.includes('98g')))
-    a.push('Hinweis fehlt, dass die Metallbasis (98g) zu prüfen ist')
+  if (KAPPE_GLEICHARTIG.test(f.id)) {
+    const sollGoz = geordnet(f.dpf.goz ?? {})
+    if (JSON.stringify(geordnet(e.goz)) !== JSON.stringify(sollGoz)) a.push(`GOZ DPF ${JSON.stringify(sollGoz)} / Engine ${JSON.stringify(geordnet(e.goz))}`)
+  }
   return a
 }
 

@@ -152,7 +152,8 @@ const fehlerMerker = new Map<string, string[]>()
  */
 export function befundFehler(plan: Pick<HkpPlan, 'zaehne' | 'weitere' | 'klinisch' | 'reparaturen'> & Partial<Pick<HkpPlan, 'unversorgt'>>): string[] {
   const optionen = regelOptionen(plan)
-  const schluessel = JSON.stringify([Object.entries(plan.zaehne).map(([z, v]) => [z, v.B]), optionen])
+  // Zeile TP gehört dazu: eine geplante Wurzelstiftkappe bestimmt die Regelversorgung mit
+  const schluessel = JSON.stringify([Object.entries(plan.zaehne).map(([z, v]) => [z, v.B, v.TP]), optionen])
   let f = fehlerMerker.get(schluessel)
   if (!f) {
     f = regelversorgungErmitteln(plan.zaehne, optionen).fehler ?? []
@@ -284,6 +285,8 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
   const anker = new Set<string>()
   const glieder = new Set<string>()
   const teleskope = new Set<string>()
+  /** Restzähne, die eine Wurzelstiftkappe bekommen (Befund 4.8) */
+  const kappenZaehne = new Set<string>()
   const verblend27: string[] = []
   let festsitzend = false
   /** erneuerte Implantatkronen, die Regelversorgung sind (Ausnahmefall Nr. 36 a ZE-Richtlinie) */
@@ -319,6 +322,8 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
    * keine Zeile R, keinen Festzuschuss – und sagt es im Klartext (die DPF 3.2.3 der KZBV meldet dieselben Lagen als Fehler).
    */
   const fehler: string[] = []
+  /** Fehler, die nicht am Befund liegen, sondern an der Planung in Zeile TP */
+  const ausPlanung = new Set<string>()
 
   const dran = (k: 'OK' | 'UK') => !optionen.nurKiefer?.length || optionen.nurKiefer.includes(k)
   for (const [kiefer, reihe] of [['OK', OBERKIEFER], ['UK', UNTERKIEFER]] as const) {
@@ -327,6 +332,7 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
     const kieferName = kiefer === 'OK' ? 'Oberkiefer' : 'Unterkiefer'
     const b = (z: string | undefined) => (z ? kuerzel(zaehne[z]) : '')
     const befundFehler = (text: string) => fehler.push(`${kieferName}: ${text}`)
+    const planungsFehler = (text: string) => { befundFehler(text); ausPlanung.add(fehler[fehler.length - 1]) }
     const echtesFreiend = a.freiend.some((f) => !f.nur7)
     const neuVersorgung = a.luecken.length > 0 || echtesFreiend
     for (const z of a.sitz) if (b(z) === 'x' && lueckeErsetzen(z, optionen)) hinweise.push(`Zahn ${z} ist nicht erhaltungswürdig (x) und wird als fehlend geplant.`)
@@ -414,13 +420,34 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
       // Deckprothese (Cover-Denture, Kompendium 9-15: BEMA 97a/97b) rechnet die DPF nur mit dem Kästchen »Deckprothese«.
       const deckprothese = !!optionen.klinisch?.[kiefer === 'OK' ? 'deckprotheseOK' : 'deckprotheseUK']
       const modellguss = a.vorhanden.length > 0 && !deckprothese
-      // Stehen nur intakte Wurzelstiftkappen (r), führt die DPF 98f statt 98g; 98f ist nach BEMA nur bei Interimsversorgung abrechnungsfähig.
-      const nurKappen = a.vorhanden.every((z) => b(z) === 'r')
+      // Wurzelstiftkappen im Restzahnbestand – laut DPF 3.2.3 (erfundene Lagen GE01–GE12, GF01–GF20 in
+      // pruefsammlung/dpf-3.2.3-therapie.json, Entscheidung 30.11.2026: wie die Planungshilfe):
+      // - Stehen nur Kappen, wird die erneuerungsbedürftige (rw) erneuert (Befund 4.8), ebenso die am Restzahn geplante (Zeile TP: R,
+      //   Kompendium S. 100: Befund ww, Festzuschuss 4.3 und 4.8). Die intakte (r) bleibt.
+      // - Steht neben genau einer Kappe ein Zahn, der die Prothese trägt, bleibt die Kappe ohne Befund 4.8, auch als rw.
+      // - Mehrere Kappen neben einem solchen Zahn und eine nur an einem Teil der Restzähne geplante Kappe gibt die DPF nicht zurück.
+      const geplanteKappe = (z: string) => (zaehne[z]?.TP ?? '').trim().toUpperCase() === 'R' && !['r', 'rw', 't'].includes(b(z)) && !istImplantat(b(z))
+      const kappen = a.vorhanden.filter((z) => b(z) === 'r' || b(z) === 'rw' || geplanteKappe(z))
+      const andere = a.vorhanden.filter((z) => !kappen.includes(z))
+      if (kappen.length && andere.length) {
+        const geplant = kappen.filter(geplanteKappe)
+        if (geplant.length) {
+          planungsFehler(`Wurzelstiftkappe an Zahn ${geplant.join(', ')} geplant (Zeile TP: R), an Zahn ${andere.join(', ')} nicht. Für diese Verbindung gibt die Planungshilfe der KZBV (DPF 3.2.3) keine Regelversorgung zurück. Bitte an allen Restzähnen Wurzelstiftkappen planen oder an keinem.`)
+          continue
+        }
+        if (kappen.length > 1) {
+          befundFehler(`Wurzelstiftkappen an Zahn ${kappen.join(', ')} und daneben Zahn ${andere.join(', ')}: Für diesen Restzahnbestand gibt die Planungshilfe der KZBV (DPF 3.2.3) keine eindeutige Regelversorgung zurück.`)
+          continue
+        }
+      }
+      const nurKappen = kappen.length > 0 && !andere.length
+      // Stehen nur intakte Wurzelstiftkappen (r), führt die DPF 98f statt 98g (Lagen R14, Y50, GE01, GE02, GE05).
+      const nurIntakt = nurKappen && kappen.every((z) => b(z) === 'r')
       if (modellguss) {
         const ersetzt = a.sitz.filter((z) => R[z] === 'E').length
         positionen.push(pos('BEMA', ersetzt <= 4 ? '96a' : ersetzt <= 8 ? '96b' : '96c', kiefer))
         positionen.push(pos('BEMA', kiefer === 'OK' ? '98b' : '98c', kiefer))
-        if (!nurKappen) positionen.push(pos('BEMA', '98g', kiefer))
+        positionen.push(pos('BEMA', nurIntakt ? '98f' : '98g', kiefer))
         positionen.push(
           pos('BEL', '0010', kiefer, 2), pos('BEL', '0021', kiefer), pos('BEL', '0211', kiefer), pos('BEL', '0213', kiefer),
           pos('BEL', '0220', kiefer), pos('BEL', '0120', kiefer), pos('BEL', '2010', kiefer),
@@ -440,19 +467,38 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
       for (const z of a.vorhanden) {
         const k = b(z)
         if (k === 't' || k === 'r' || istImplantat(k)) continue
-        if (k === 'rw') {
+        if (kappen.includes(z)) {
+          if (!nurKappen) {
+            hinweise.push(`Wurzelstiftkappe ${z} ist erneuerungsbedürftig (rw). Daneben steht Zahn ${andere.join(', ')}, der die Prothese trägt: Die Kappe bleibt ohne Befund 4.8 und ohne Regelversorgung (laut DPF 3.2.3). Bitte prüfen.`)
+            continue
+          }
           befunde.push(befund('4.8', z))
           R[z] = 'R'
-          positionen.push(pos('BEMA', '90', z), pos('BEL', '1013', z), pos('BEL', '1343', z))
+          // der Zahn unter der geplanten Kappe bekommt keinen Kronenbefund 1.1 (laut DPF 3.2.3: Lagen GF06, GF07, GF19)
+          kappenZaehne.add(z)
+          // Provisorische Stiftkrone (BEMA 21) je Kappe. Unter der schleimhautgetragenen Deckprothese ist die Kappe Regelversorgung
+          // (BEMA 90, Kompendium S. 100); an der Prothese mit Modellgussbasis ist sie gleichartig (GOZ 5030 und 5080).
+          positionen.push(pos('BEMA', '21', z))
+          if (modellguss) positionen.push(pos('GOZ', '5030', z), pos('GOZ', '5080', z))
+          else positionen.push(pos('BEMA', '90', z))
+          positionen.push(pos('BEL', '1013', z), pos('BEL', '1343', z))
         } else teleskopAnker(z, '4.6')
       }
-      if (a.vorhanden.length > 0) {
+      const erneuert = kappen.filter((z) => R[z] === 'R')
+      if (erneuert.length && modellguss)
+        hinweise.push(`${kieferName}: Wurzelstiftkappe ${erneuert.join(', ')} an der Prothese mit Modellgussbasis – gleichartige Versorgung: zahnärztlich GOZ 5030 und 5080 je Kappe, dazu BEMA 21 (laut DPF 3.2.3). Zahntechnische Leistungen bitte prüfen.`)
+      if (nurKappen) {
+        hinweise.push(`${kieferName}: Im Kiefer stehen nur Wurzelstiftkappen – ${erneuert.length ? `erneuert ${erneuert.length > 1 ? 'werden' : 'wird'} ${erneuert.join(', ')} (Befund 4.8)` : 'sie bleiben, wie sie sind'}.`)
+        hinweise.push(modellguss
+          ? `${kieferName}: Prothese mit Modellgussbasis angesetzt (BEMA 96c, ${nurIntakt ? '98f' : '98g'} und Funktionsabformung). Ist eine schleimhautgetragene Deckprothese (Cover-Denture) geplant, unter »Klinische Angaben« die Deckprothese wählen – dann BEMA ${kiefer === 'OK' ? '97a' : '97b'}.`
+          : `${kieferName}: schleimhautgetragene Deckprothese (Cover-Denture) angesetzt – BEMA ${kiefer === 'OK' ? '97a' : '97b'} statt der Prothese mit Modellgussbasis.`)
+        if (nurIntakt && modellguss)
+          hinweise.push(`${kieferName}: Stehen nur intakte Wurzelstiftkappen, steht BEMA 98f an der Stelle von 98g (laut DPF 3.2.3) – bitte prüfen.`)
+      } else if (a.vorhanden.length > 0) {
         hinweise.push(`${kieferName}: Restzahnbestand bis 3 Zähne – Kombinationsversorgung mit Teleskopkronen (4.6/4.7) angesetzt. Notwendigkeit der dentalen Verankerung bitte prüfen.`)
         hinweise.push(modellguss
           ? `${kieferName}: Prothese mit Modellgussbasis angesetzt (BEMA 96c, 98g und Funktionsabformung). Ist eine schleimhautgetragene Deckprothese (Cover-Denture) geplant, unter »Klinische Angaben« die Deckprothese wählen – dann BEMA ${kiefer === 'OK' ? '97a' : '97b'}.`
           : `${kieferName}: schleimhautgetragene Deckprothese (Cover-Denture) angesetzt – BEMA ${kiefer === 'OK' ? '97a' : '97b'} statt der Prothese mit Modellgussbasis.`)
-        if (modellguss && nurKappen)
-          hinweise.push(`${kieferName}: Im Kiefer stehen nur intakte Wurzelstiftkappen. BEMA 98g (Metallbasis mit Halte- und Stützvorrichtungen) ist nicht angesetzt – bitte prüfen und bei Bedarf ergänzen.`)
       }
       continue
     }
@@ -626,7 +672,9 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
   if (fehler.length) {
     return {
       R: {}, befunde: [], positionen: [], fehler,
-      hinweise: fehler.map((f) => `${f} Aus diesem Befund lässt sich die Regelversorgung nicht sicher bestimmen: Zeile R und Festzuschuss bleiben leer. Bitte Zeile B prüfen.`),
+      hinweise: fehler.map((f) => ausPlanung.has(f)
+        ? `${f} Für diese Planung lässt sich die Regelversorgung nicht sicher bestimmen: Zeile R und Festzuschuss bleiben leer. Bitte Zeile TP ändern.`
+        : `${f} Aus diesem Befund lässt sich die Regelversorgung nicht sicher bestimmen: Zeile R und Festzuschuss bleiben leer. Bitte Zeile B prüfen.`),
     }
   }
 
@@ -712,7 +760,7 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
   // ---- Befundklasse 1: Einzelkronen ----
   for (const z of [...OBERKIEFER, ...UNTERKIEFER]) {
     const k = kuerzel(zaehne[z])
-    if (anker.has(z) || glieder.has(z) || teleskope.has(z)) continue
+    if (anker.has(z) || glieder.has(z) || teleskope.has(z) || kappenZaehne.has(z)) continue
     // tw neben neuem Zahnersatz, ohne Teleskoppfeiler oder Brückenanker zu sein: Krone statt Teleskop (laut DPF 3.2.3)
     if (KRONE_NOETIG.has(k) || (k === 'tw' && ersatzKiefer.includes(kieferVon(z)))) {
       festsitzend = true

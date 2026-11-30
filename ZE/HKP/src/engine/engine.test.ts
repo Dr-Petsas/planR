@@ -909,16 +909,36 @@ describe('Weitere Befunde: klinische Angaben, 6.10, 4.8, 7.5/7.6, Wiederherstell
     expect(bema(zahnlos)).toEqual(['7b', '97a OK', '98b OK'])
     expect(bema(regel(rest()))).toEqual(bema(zahnlos))
 
-    // Nur intakte Wurzelstiftkappen: die DPF führt 98f (laut BEMA nur bei Interimsversorgung) – nicht übernommen, 98g bleibt zu prüfen
+    // Nur intakte Wurzelstiftkappen: BEMA 98f an der Stelle von 98g. Erwartung geändert am 30.11.2026 – Entscheidung »wie die
+    // Planungshilfe« (laut DPF 3.2.3: Lagen R14, Y50, GE01, GE02, GE05); vorher stand hier weder 98f noch 98g.
     const kappen = regel({ ...rest('13', '23'), 13: 'r', 23: 'r' })
-    expect(bema(kappen)).toEqual(['7b', '96c OK', '98b OK'])
-    expect(kappen.hinweise.some((h) => h.includes('nur intakte Wurzelstiftkappen') && h.includes('98g'))).toBe(true)
+    expect(bema(kappen)).toEqual(['7b', '96c OK', '98b OK', '98f OK'])
+    expect(kappen.hinweise.some((h) => h.includes('nur intakte Wurzelstiftkappen') && h.includes('98f'))).toBe(true)
+    // mit der Deckprothese weder 98f noch 98g (laut DPF 3.2.3: Lagen GE06, GE09)
+    expect(bema(regel({ ...rest('13', '23'), 13: 'r', 23: 'r' }, { klinisch: { deckprotheseOK: true } }))).toEqual(['7b', '97a OK', '98b OK'])
   })
 
-  it('4.8: Wurzelstiftkappe mit BEMA 90 und BEL 1013', () => {
-    const r = regel({ ...Object.fromEntries(UNTERKIEFER.map((z) => [z, 'f'])), 33: 'rw', 43: '' })
-    expect(fz(r)).toContain('4.8 33')
-    expect(hat(r, 'BEMA', '90', '33') && hat(r, 'BEL', '1013', '33')).toBe(true)
+  // Erwartung geändert am 30.11.2026 (Entscheidung »wie die Planungshilfe«). Vorher: Kappe 33 neben dem natürlichen Zahn 43 mit
+  // Befund 4.8, BEMA 90 und BEL 1013. Laut DPF 3.2.3 (Lagen GF03, GF13, GF10–GF12) bleibt eine einzelne Kappe neben einem Zahn,
+  // der die Prothese trägt, ohne Befund 4.8; erneuert wird sie, wenn im Kiefer nur Kappen stehen (R09, Y49, GF01–GF08).
+  it('4.8: Wurzelstiftkappe wird erneuert, wenn im Kiefer nur Kappen stehen (laut DPF 3.2.3)', () => {
+    const uk = Object.fromEntries(UNTERKIEFER.map((z) => [z, 'f']))
+    const beide = regel({ ...uk, 33: 'rw', 43: 'rw' })
+    expect(fz(beide)).toEqual(expect.arrayContaining(['4.3 UK', '4.8 33', '4.8 43']))
+    // an der Prothese mit Modellgussbasis gleichartig: BEMA 21, GOZ 5030 und 5080 je Kappe, kein BEMA 90
+    expect(hat(beide, 'BEMA', '21', '33') && hat(beide, 'GOZ', '5030', '33') && hat(beide, 'GOZ', '5080', '33') && hat(beide, 'BEL', '1013', '33')).toBe(true)
+    expect(hat(beide, 'BEMA', '90')).toBe(false)
+    expect(hat(beide, 'BEMA', '98g', 'UK')).toBe(true)
+    // unter der schleimhautgetragenen Deckprothese Regelversorgung: BEMA 90 und 21 (Kompendium S. 100; DPF-Lagen GF05, GF06, GF08)
+    const deck = regel({ ...uk, 33: 'rw', 43: 'rw' }, { klinisch: { deckprotheseUK: true } })
+    expect(hat(deck, 'BEMA', '90', '33') && hat(deck, 'BEMA', '21', '33') && hat(deck, 'BEMA', '97b', 'UK')).toBe(true)
+    expect(deck.positionen.some((p) => p.ebene === 'GOZ')).toBe(false)
+    // einzelne Kappe neben einem natürlichen Zahn: nur der Zahn bekommt das Teleskop, die Kappe bleibt ohne Befund
+    const neben = regel({ ...uk, 33: 'rw', 43: '' })
+    expect(fz(neben).some((x) => x.startsWith('4.8'))).toBe(false)
+    expect(fz(neben)).toEqual(expect.arrayContaining(['4.3 UK', '4.6 43', '4.7 43']))
+    expect(neben.R['33']).toBeUndefined()
+    expect(neben.hinweise.some((h) => h.includes('Wurzelstiftkappe 33') && h.includes('ohne Befund 4.8'))).toBe(true)
   })
 
   it('6.10: erneuerungsbedürftiges Sekundärteleskop (t2w) mit 4.7 im Verblendbereich', () => {

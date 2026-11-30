@@ -81,7 +81,7 @@ const PROTHESEN_TP = /^(S?EO?|SO|S?T|S?K[VM]?O|K[VM]?H|H)$/
 
 const ZAHN_BEMA = /^(20[abc]|91[abd]|90)$/
 const ZAHN_BEL = /^(1013|1021|1022|1024|1026|1100|1200|1201|1343|1620)$/
-const PROTHESE_BEMA = /^(96[abc]|97[ab]|98[abceg]|98h\/[12])$/
+const PROTHESE_BEMA = /^(96[abc]|97[ab]|98[abcefg]|98h\/[12])$/
 const PROTHESE_BEL = new Set(['0010', '0021', '0211', '0213', '0220', '0120', '2010', '3010', '3020', '3030', '3610', '3620'])
 const EINHEIT_BEL = new Set(['1021', '1022', '1024', '1100'])
 const ZAHNARBEIT_BEL = /^(1013|1021|1022|1024|1026|1100|1200|1201)$/
