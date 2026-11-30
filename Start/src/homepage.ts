@@ -365,7 +365,7 @@ function spielwieseStarten(wurzel: HTMLElement) {
     const u = umsatz(r)
     zaehlen(u)
     const plus = u - basis
-    feld('[data-plus]').textContent = plus > 0.5 ? `+${euro(plus)} mehr als ohne Regler` : 'Schieb mal ein bisschen …'
+    feld('[data-plus]').textContent = plus > 0.5 ? `+${euro(plus)} mehr als ohne Regler` : 'Schieben Sie einen Regler …'
     feld('[data-meter]').style.width = `${Math.round(((u - basis) / (max - basis)) * 100)}%`
     const monat = plus * r.plaene
     feld('[data-monat]').textContent = euro(monat)

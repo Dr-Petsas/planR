@@ -21,7 +21,7 @@ export const PVS_ANGEBUNDEN = [
 ]
 const PVS_NAMEN = PVS_ANGEBUNDEN.map((p) => p.name)
 const PVS_AUFZAEHLUNG = `${PVS_NAMEN.slice(0, -1).join(', ')} und ${PVS_NAMEN[PVS_NAMEN.length - 1]}`
-const PVS_BAND = ['Inkl. vollständiger Anbindung an dein PVS', 'Bereits angebunden:', ...PVS_NAMEN, 'Anderes PVS? Die Anbindung stellen wir für dich her.']
+const PVS_BAND = ['Inkl. vollständiger Anbindung an Ihr PVS', 'Bereits angebunden:', ...PVS_NAMEN, 'Anderes PVS? Die Anbindung stellen wir für Sie her.']
 
 export const ZUSATZ = [
   { titel: 'keine', euro: 0 },
@@ -149,7 +149,7 @@ const HKP_FORMULAR = `
         </table>
       </div>
     </div>
-    <div class="hkp-fuss"><span>Zahnarztpraxis Dr. Demo · Musterstraße 1 · 40235 Düsseldorf</span><span class="hkp-stempel">${logo('PlanR-Stempel')} von deiner KI-Assistentin</span></div>
+    <div class="hkp-fuss"><span>Zahnarztpraxis Dr. Demo · Musterstraße 1 · 40235 Düsseldorf</span><span class="hkp-stempel">${logo('PlanR-Stempel')} von Ihrer KI-Assistentin</span></div>
   </div>`
 
 const HKP_MINI = `
@@ -168,7 +168,7 @@ const HKP_MINI = `
       <tr><td>Festzuschüsse</td><td>−1.656,23</td></tr>
       <tr class="hkp-eigen"><td>Eigenanteil</td><td>2.723,77</td></tr>
     </table>
-    <div class="hkp-fuss"><span class="hkp-stempel">${logo('PlanR-Stempel')} von deiner KI-Assistentin</span></div>
+    <div class="hkp-fuss"><span class="hkp-stempel">${logo('PlanR-Stempel')} von Ihrer KI-Assistentin</span></div>
   </div>`
 
 export const euro = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`
@@ -185,14 +185,14 @@ export function vergleich(doku: boolean): { titel: string; alt: string[]; neu: s
       titel: 'HKP outsourcen',
       monat,
       alt: ['Abgabe an einen Abrechnungsdienst', 'Tage warten, Rückfragen per Mail', 'Fremde Preislogik, verschenkter Umsatz', 'Patientendaten verlassen die Praxis'],
-      neu: [preis, 'Fertig, während der Patient noch im Stuhl sitzt', 'Deine Regler, dein Umsatz', 'Hosting in Deutschland, DSGVO-konform'],
+      neu: [preis, 'Fertig, während der Patient noch im Stuhl sitzt', 'Ihre Regler, Ihr Umsatz', 'Hosting in Deutschland, DSGVO-konform'],
     }
   }
   return {
     titel: 'HKP und Dokumentation outsourcen',
     monat,
     alt: ['HKP und Dokumentation gehen an einen Dienst', 'Bezahlung je Plan und je Eintrag', 'Tage warten, Rückfragen per Mail', 'Fremde Preislogik, verschenkter Umsatz', 'Patientendaten verlassen die Praxis'],
-    neu: [preis, 'Dokumentation pauschal, kein Preis je Eintrag', 'Fertig, während der Patient noch im Stuhl sitzt', 'Deine Regler, dein Umsatz', 'Hosting in Deutschland, Diktat in der Karteikarte'],
+    neu: [preis, 'Dokumentation pauschal, kein Preis je Eintrag', 'Fertig, während der Patient noch im Stuhl sitzt', 'Ihre Regler, Ihr Umsatz', 'Hosting in Deutschland, Diktat in der Karteikarte'],
   }
 }
 export const punkte = (zeilen: string[]) => zeilen.map((z) => `<li>${z}</li>`).join('')
@@ -223,8 +223,8 @@ export const HTML = `
     <div class="hp-hero-text">
       <p class="hp-eyebrow">PlanR · Heil- und Kostenpläne mit Sprach-KI</p>
       <h1>Ab sofort macht <span class="hp-verlauf">HKP erstellen</span> Spaß.</h1>
-      <p class="hp-lead">Per Sprach-KI: <b>Patient nennen, Befund sagen</b> – deine KI-Assistentin Clara (Name frei wählbar) erstellt den HKP und errechnet den <b>maximalen Umsatz</b> deiner Praxis.
-        Praxisindividuell – inkl. vollständiger Anbindung an dein PVS.</p>
+      <p class="hp-lead">Per Sprach-KI: <b>Patient nennen, Befund sagen</b> – Ihre KI-Assistentin Clara (Name frei wählbar) erstellt den HKP und errechnet den <b>maximalen Umsatz</b> Ihrer Praxis.
+        Praxisindividuell – inkl. vollständiger Anbindung an Ihr PVS.</p>
       <p class="hp-gestern"><s>HKP outsourcen für teuer Geld</s> war gestern.</p>
       <div class="hp-ctas">
         <a class="hp-knopf hp-knopf-pink" href="#buchen-clara">Jetzt starten</a>
@@ -275,7 +275,7 @@ export const HTML = `
     </div>
   </section>
 
-  <section class="hp-band" aria-label="Anbindung an dein Praxisverwaltungssystem">
+  <section class="hp-band" aria-label="Anbindung an Ihr Praxisverwaltungssystem">
     <div class="hp-band-label">PVS-Anbindung inklusive</div>
     <div class="hp-band-fenster">
       <div class="hp-band-spur">
@@ -298,7 +298,7 @@ export const HTML = `
         <p class="hp-eyebrow">Der Heil- und Kostenplan</p>
         <h2>Ein echter HKP. In Sekunden.</h2>
         <p>Befund, Regelversorgung, Therapieplanung, Festzuschüsse und Kostenplanung – PlanR füllt den Heil- und Kostenplan komplett aus.
-          Mit den Punktwerten deiner KZV, deinem Eigenlabor und deinen Preisen.</p>
+          Mit den Punktwerten Ihrer KZV, Ihrem Eigenlabor und Ihren Preisen.</p>
         <ul class="hp-haken">
           <li>Kassen-HKP, Privat-ZE, Implantologie, PAR, KB und KFO</li>
           <li>Festzuschüsse und Bonus automatisch</li>
@@ -316,9 +316,9 @@ export const HTML = `
    <div class="hp-sektion">
     <div class="hp-sektion-kopf">
       <p class="hp-eyebrow">Nicht nur HKP</p>
-      <h2><em>Alle Pläne</em> deiner Praxis. Ein Werkzeug.</h2>
+      <h2><em>Alle Pläne</em> Ihrer Praxis. Ein Werkzeug.</h2>
       <p>Von Zahnersatz über Implantologie, Parodontitis und Kieferorthopädie bis zur Füllung – jeder Plan mit Kassen- oder Privatlogik,
-        deinen Preisen und deinem Labor. Das sind echte Screenshots aus PlanR.</p>
+        Ihren Preisen und Ihrem Labor. Das sind echte Screenshots aus PlanR.</p>
     </div>
     <div class="hp-galerie" data-galerie>
       <div class="hp-galerie-wahl" role="tablist" aria-label="Plantyp">
@@ -349,14 +349,14 @@ export const HTML = `
    <div class="hp-sektion hp-sprachki">
     <div class="hp-sektion-kopf">
       <p class="hp-eyebrow">HKP per Sprach-KI</p>
-      <h2>Sag es deiner KI-Assistentin Clara (Name frei wählbar). Der Plan steht.</h2>
-      <p>Kein Tippen, kein Nachschlagen, kein Abrechnungsdienst. Du sprichst – sie erstellt den Heil- und Kostenplan und holt das Maximum für deine Praxis heraus.</p>
+      <h2>Sagen Sie es Ihrer KI-Assistentin Clara (Name frei wählbar). Der Plan steht.</h2>
+      <p>Kein Tippen, kein Nachschlagen, kein Abrechnungsdienst. Sie sprechen – Clara erstellt den Heil- und Kostenplan und holt das Maximum für Ihre Praxis heraus.</p>
     </div>
     <div class="hp-sk">
       <ol class="hp-schritte">
-        <li><span>1</span><div><h3>Patient nennen</h3><p>„Clara, HKP für Frau Berger.“ Deine KI-Assistentin Clara (Name frei wählbar) holt die Patientin aus deinem Praxissystem – Kasse, Bonus und Vorgeschichte inklusive.</p></div></li>
+        <li><span>1</span><div><h3>Patient nennen</h3><p>„Clara, HKP für Frau Berger.“ Ihre KI-Assistentin Clara (Name frei wählbar) holt die Patientin aus Ihrem Praxissystem – Kasse, Bonus und Vorgeschichte inklusive.</p></div></li>
         <li><span>2</span><div><h3>Befund sagen</h3><p>„14 bis 16 Brücke, 26 Krone, Vollkeramik.“ Befund, Regelversorgung, Festzuschüsse und alle Positionen nach BEMA, GOZ und BEL II stehen in Sekunden.</p></div></li>
-        <li><span>3</span><div><h3>Maximalen Umsatz errechnen lassen</h3><p>Deine KI-Assistentin Clara (Name frei wählbar) schlägt Zusatzleistungen, Faktor, Eigenlabor und Privatanteil vor – mit Begründungen und Mehrkostenvereinbarung. Du entscheidest per Regler.</p></div></li>
+        <li><span>3</span><div><h3>Maximalen Umsatz errechnen lassen</h3><p>Ihre KI-Assistentin Clara (Name frei wählbar) schlägt Zusatzleistungen, Faktor, Eigenlabor und Privatanteil vor – mit Begründungen und Mehrkostenvereinbarung. Sie entscheiden per Regler.</p></div></li>
       </ol>
       <div class="hp-buehne-bild hp-buehne-bild--rechts" aria-hidden="true">
         ${FORMEN}
@@ -390,7 +390,7 @@ export const HTML = `
   <section class="hp-sektion hp-spielwiese" id="spielwiese">
     <div class="hp-sektion-kopf">
       <p class="hp-eyebrow">Spielwiese</p>
-      <h2>Treib den Preis nach oben.</h2>
+      <h2>Treiben Sie den Preis nach oben.</h2>
       <p>Dieselben Regler wie im PlanR-Planer. Beispiel: Brücke 14–16 und Krone 26, Kassenpatient, Eigenlabor.</p>
     </div>
     <div class="hp-spiel">
@@ -422,16 +422,16 @@ export const HTML = `
         <button class="hp-link" type="button" data-zurueck>Regler zurücksetzen</button>
       </div>
     </div>
-    <p class="hp-fussnote">Vereinfachte Beispielrechnung. Im Planer rechnet PlanR mit deinen Preislisten, den Punktwerten deiner KZV und deinem Labor.
+    <p class="hp-fussnote">Vereinfachte Beispielrechnung. Im Planer rechnet PlanR mit Ihren Preislisten, den Punktwerten Ihrer KZV und Ihrem Labor.
       Faktoren über 2,3 brauchen eine Begründung je Position (§ 10 GOZ) – die schlägt PlanR gleich mit vor.</p>
   </section>
   <section class="hp-sektion hp-rueck hp-pink" id="pvs">
     <div class="hp-sektion-kopf">
       <p class="hp-eyebrow">Zurück ins Praxisprogramm</p>
-      <h2>Fertig geplant. Steht sofort in <em>deinem PVS.</em></h2>
-      <p>Freigegebene Pläne schreibt PlanR über die PlanR-Bridge direkt in die Patientenakte deines eigenen Praxisverwaltungssystems –
+      <h2>Fertig geplant. Steht sofort in <em>Ihrem PVS.</em></h2>
+      <p>Freigegebene Pläne schreibt PlanR über die PlanR-Bridge direkt in die Patientenakte Ihres eigenen Praxisverwaltungssystems –
         mit allen Positionen. Kein Abtippen, kein Export, kein offener Port. Abgerechnet wird wie gewohnt im PVS.</p>
-      <p>Die vollständige Anbindung an dein PVS ist inklusive. ${PVS_AUFZAEHLUNG} sind bereits angebunden; für jedes andere PVS stellen wir die Anbindung her.</p>
+      <p>Die vollständige Anbindung an Ihr PVS ist inklusive. ${PVS_AUFZAEHLUNG} sind bereits angebunden; für jedes andere PVS stellen wir die Anbindung her.</p>
     </div>
     <div class="hp-rueck-fluss" data-rueck>
       <div class="hp-rueck-planr">
@@ -467,8 +467,8 @@ export const HTML = `
     </div>
     <ol class="hp-rueck-schritte">
       <li><b>Plan in PlanR freigeben</b><span>Am PC oder per Link am Handy – egal welcher Plantyp.</span></li>
-      <li><b>Bridge überträgt</b><span>Die PlanR-Bridge auf deinem Praxisserver holt den Plan verschlüsselt ab.</span></li>
-      <li><b>Steht im PVS</b><span>Mit allen Positionen in der Patientenakte. Bereits angebunden: ${PVS_AUFZAEHLUNG}. Jedes andere PVS binden wir für dich an.</span></li>
+      <li><b>Bridge überträgt</b><span>Die PlanR-Bridge auf Ihrem Praxisserver holt den Plan verschlüsselt ab.</span></li>
+      <li><b>Steht im PVS</b><span>Mit allen Positionen in der Patientenakte. Bereits angebunden: ${PVS_AUFZAEHLUNG}. Jedes andere PVS binden wir für Sie an.</span></li>
     </ol>
   </section>
   <section class="hp-buehne hp-pink" id="doku">
@@ -476,11 +476,11 @@ export const HTML = `
       <div class="hp-buehne-text">
         <p class="hp-eyebrow">Dokumentation per Sprache</p>
         <h2>KI-Dokumentation per Headset.</h2>
-        <p>Deine KI-Assistentin Clara (Name frei wählbar) sucht den Patienten, gleicht ihn ab und schreibt dein Diktat als Prosa in die Akte. Direkt in Dampsoft, Z1.PRO und DENSoffice – ohne Kopieren und ohne Einfügen.</p>
+        <p>Ihre KI-Assistentin Clara (Name frei wählbar) sucht den Patienten, gleicht ihn ab und schreibt Ihr Diktat als Prosa in die Akte. Direkt in Dampsoft, Z1.PRO und DENSoffice – ohne Kopieren und ohne Einfügen.</p>
         <ol class="hp-schritte">
           <li><span>1</span><div><h3>Akte nennen</h3><p>„Clara, ich möchte etwas dokumentieren in die Akte von Frau Berger.“ Der Name ist frei wählbar.</p></div></li>
-          <li><span>2</span><div><h3>Patient abgleichen</h3><p>Deine KI-Assistentin findet die Kartei und nennt Name und Geburtsdatum. Bei zwei Treffern fragt sie, wer gemeint ist.</p></div></li>
-          <li><span>3</span><div><h3>Diktat eintragen</h3><p>„Was soll ich eintragen?“ Du sprichst den Text. Er steht in der Karteikarte, wortgetreu.</p></div></li>
+          <li><span>2</span><div><h3>Patient abgleichen</h3><p>Ihre KI-Assistentin findet die Kartei und nennt Name und Geburtsdatum. Bei zwei Treffern fragt sie, wer gemeint ist.</p></div></li>
+          <li><span>3</span><div><h3>Diktat eintragen</h3><p>„Was soll ich eintragen?“ Sie sprechen den Text. Er steht in der Karteikarte, wortgetreu.</p></div></li>
         </ol>
       </div>
       <div class="hp-buehne-bild hp-buehne-bild--pink hp-buehne-bild--rechts" aria-hidden="true">
@@ -519,12 +519,12 @@ export const HTML = `
       <article class="hp-spalte hp-spalte-planr">
         <header>
           <small>PlanR-Abo</small>
-          <h3>Das hast du mit PlanR.</h3>
+          <h3>Das haben Sie mit PlanR.</h3>
         </header>
         <ol>
           <li>
             <h4>PlanR</h4>
-            <p>Du nennst den Patienten und sagst den Befund. PlanR schreibt den Heil- und Kostenplan: Festzuschüsse, BEMA, GOZ, BEL II und dein Eigenlabor. Praxisindividuell, während der Patient noch im Stuhl sitzt.</p>
+            <p>Sie nennen den Patienten und sagen den Befund. PlanR schreibt den Heil- und Kostenplan: Festzuschüsse, BEMA, GOZ, BEL II und Ihr Eigenlabor. Praxisindividuell, während der Patient noch im Stuhl sitzt.</p>
           </li>
           <li>
             <h4>Genehmigung</h4>
@@ -532,7 +532,7 @@ export const HTML = `
           </li>
           <li class="hp-ziel" id="abrechnung">
             <h4>PVS-Abrechnung</h4>
-            <p>Der umgesetzte Plan steht mit allen Positionen in der Akte. Abgerechnet wird in Dampsoft, Z1.PRO oder DENSoffice – dort, wo du immer abrechnest. Hierhin kehrt am Ende alles zurück.</p>
+            <p>Der umgesetzte Plan steht mit allen Positionen in der Akte. Abgerechnet wird in Dampsoft, Z1.PRO oder DENSoffice – dort, wo Sie immer abrechnen. Hierhin kehrt am Ende alles zurück.</p>
           </li>
         </ol>
       </article>
@@ -552,11 +552,11 @@ export const HTML = `
           </li>
           <li>
             <h4>ClonR</h4>
-            <p>Neben der Unterschrift erklärt ClonR den Eingriff als Video, mit deinem Gesicht und deiner Stimme. Der Patient versteht die Behandlung, bevor er unterschreibt, und kehrt damit zu SignR zurück.</p>
+            <p>Neben der Unterschrift erklärt ClonR den Eingriff als Video, mit Ihrem Gesicht und Ihrer Stimme. Der Patient versteht die Behandlung, bevor er unterschreibt, und kehrt damit zu SignR zurück.</p>
           </li>
           <li>
             <h4>CampaignR</h4>
-            <p>Aus dem Plan wird eine Ansprache. CampaignR erreicht die Patienten, die zu dieser Behandlung gehören, und zeigt dir, wer das Video gesehen hat und bei wem Aufklärung oder Unterschrift noch offen sind.</p>
+            <p>Aus dem Plan wird eine Ansprache. CampaignR erreicht die Patienten, die zu dieser Behandlung gehören, und zeigt Ihnen, wer das Video gesehen hat und bei wem Aufklärung oder Unterschrift noch offen sind.</p>
           </li>
           <li>
             <h4>RecallR</h4>
@@ -583,11 +583,11 @@ export const HTML = `
     <div class="hp-buehne-innen">
       <div class="hp-buehne-text">
         <p class="hp-eyebrow">AnyConnect</p>
-        <h2>Eine Schnittstelle. Dein PVS. Beide Richtungen.</h2>
-        <p>AnyConnect ist die Schnittstelle von PlanR zu deinem Praxisverwaltungssystem und arbeitet in beide Richtungen. Du sprichst per Headset mit deiner KI-Assistentin Clara (Name frei wählbar). AnyConnect holt Patient, Befund und Preise aus dem PVS und schreibt den fertigen Plan zurück in die Akte. Die vollständige Anbindung an dein PVS ist inklusive: ${PVS_AUFZAEHLUNG} sind bereits angebunden, für jedes andere PVS stellen wir die Anbindung her.</p>
-        <p>Im Rahmen der Einrichtung wird die KI mit den Abrechnungen deiner Praxis trainiert. So tritt sie möglichst nahe an die Rechnungsstrukturen heran, die du schon kennst. <b>Analogpositionen und eigene Laborpositionen werden gescannt.</b> PlanR lernt, damit zu arbeiten, und setzt sie in den nächsten Plänen so ein, wie deine Praxis sie abrechnet.</p>
+        <h2>Eine Schnittstelle. Ihr PVS. Beide Richtungen.</h2>
+        <p>AnyConnect ist die Schnittstelle von PlanR zu Ihrem Praxisverwaltungssystem und arbeitet in beide Richtungen. Sie sprechen per Headset mit Ihrer KI-Assistentin Clara (Name frei wählbar). AnyConnect holt Patient, Befund und Preise aus dem PVS und schreibt den fertigen Plan zurück in die Akte. Die vollständige Anbindung an Ihr PVS ist inklusive: ${PVS_AUFZAEHLUNG} sind bereits angebunden, für jedes andere PVS stellen wir die Anbindung her.</p>
+        <p>Im Rahmen der Einrichtung wird die KI mit den Abrechnungen Ihrer Praxis trainiert. So tritt sie möglichst nahe an die Rechnungsstrukturen heran, die Sie schon kennen. <b>Analogpositionen und eigene Laborpositionen werden gescannt.</b> PlanR lernt, damit zu arbeiten, und setzt sie in den nächsten Plänen so ein, wie Ihre Praxis sie abrechnet.</p>
         <ul class="hp-haken">
-          <li>Hin: Patient, Befund, Preise und deine eigenen Positionen</li>
+          <li>Hin: Patient, Befund, Preise und Ihre eigenen Positionen</li>
           <li>Zurück: der freigegebene Plan, mit allen Positionen in der Akte</li>
           <li>Analog- und Laborpositionen werden mitgelernt, nicht nachgetragen</li>
         </ul>
@@ -612,7 +612,7 @@ export const HTML = `
           <article class="hp-any-schirm s3"><b>DENSoffice</b><small>Eigenes Labor · BEB</small><i></i><i></i></article>
           <article class="hp-any-schirm s4"><b>Dampsoft DS-Win</b><small>Analogposition · GOZ</small><i></i><i></i></article>
           <article class="hp-any-schirm s5"><b>CGM Z1.PRO</b><small>Befund · 01</small><i></i><i></i></article>
-          <article class="hp-any-schirm s6"><b>Dein PVS</b><small>Anbindung inklusive</small><i></i><i></i></article>
+          <article class="hp-any-schirm s6"><b>Ihr PVS</b><small>Anbindung inklusive</small><i></i><i></i></article>
         </div>
       </div>
     </div>
@@ -622,12 +622,12 @@ export const HTML = `
       <div class="hp-connect-text">
         <p class="hp-eyebrow">Die Brücke</p>
         <h2>Heute verbinden. Morgen mehr Umsatz.</h2>
-        <p>PlanR verbindet sich mit deinem Praxissystem – ohne offenen Port, ohne IT-Projekt.
+        <p>PlanR verbindet sich mit Ihrem Praxissystem – ohne offenen Port, ohne IT-Projekt.
           Mit ${PVS_AUFZAEHLUNG} in wenigen Minuten; für jedes andere PVS stellen wir die Anbindung her.
-          Exportiere deine ersten HKP und sieh schwarz auf weiß, <b>wie viel mehr Umsatz PlanR aus denselben Befunden holt.</b></p>
+          Exportieren Sie Ihre ersten HKP und sehen Sie schwarz auf weiß, <b>wie viel mehr Umsatz PlanR aus denselben Befunden holt.</b></p>
         <ol class="hp-connect-schritte">
           <li><b>Bridge installieren</b><span>Ein Doppelklick auf dem Praxisserver. Die Verbindung baut die Bridge selbst auf.</span></li>
-          <li><b>Erste HKP holen</b><span>Deine vorhandenen Pläne kommen direkt aus dem PVS in PlanR.</span></li>
+          <li><b>Erste HKP holen</b><span>Ihre vorhandenen Pläne kommen direkt aus dem PVS in PlanR.</span></li>
           <li><b>Mehrumsatz sehen</b><span>Regler ziehen, Differenz ablesen – und den besseren Plan zurück ins PVS geben.</span></li>
         </ol>
         <div class="hp-ctas">
@@ -636,7 +636,7 @@ export const HTML = `
         </div>
       </div>
       <div class="hp-connect-bild" aria-hidden="true">
-        <div class="hp-connect-pvs">${[...PVS_NAMEN, 'Dein PVS: Anbindung inklusive'].map((p) => `<span>${p}</span>`).join('')}</div>
+        <div class="hp-connect-pvs">${[...PVS_NAMEN, 'Ihr PVS: Anbindung inklusive'].map((p) => `<span>${p}</span>`).join('')}</div>
         <div class="hp-connect-linie"><i></i></div>
         <div class="hp-connect-planr"><span class="hp-logo">${logo()}</span>${wortmarke()}</div>
         <div class="hp-connect-vergleich">
@@ -650,17 +650,17 @@ export const HTML = `
     <div class="hp-stroeme" aria-hidden="true"><span></span><span></span><span></span><span class="mobil"></span><span class="mobil"></span><span class="mobil"></span></div>
     <div class="hp-sektion-kopf hp-ein">
       <p class="hp-eyebrow">Was PlanR kann</p>
-      <h2>Alles, wofür du bisher einen Abrechnungsdienst bezahlt hast.</h2>
+      <h2>Alles, wofür Sie bisher einen Abrechnungsdienst bezahlt haben.</h2>
     </div>
     <div class="hp-karten">
       <article class="hp-ein"><h3>${IKONEN.mikro}<span>Diktieren statt tippen</span></h3>
         <p>„Clara, HKP für Frau Berger: 14 bis 16 Brücke, 26 Krone.“ Der Name ist frei wählbar. Befund, Regelversorgung, Festzuschüsse und Positionen stehen in Sekunden.</p></article>
       <article class="hp-ein"><h3>${IKONEN.regler}<span>Regler für maximalen Umsatz</span></h3>
         <p>Zusatzleistungen, GOZ-Faktor, Eigenlabor und Privatanteil per Schieberegler – mit Begründungen und Mehrkostenvereinbarung.</p></article>
-      <article class="hp-ein"><h3>${IKONEN.zahn}<span>Alle Pläne deiner Praxis</span></h3>
+      <article class="hp-ein"><h3>${IKONEN.zahn}<span>Alle Pläne Ihrer Praxis</span></h3>
         <p>Kassen-HKP, Privat-ZE, Implantologie, PAR, Kieferbruch und Schienen, KFO sowie Kons und Mehrkosten – ein Werkzeug für alles.</p></article>
       <article class="hp-ein"><h3>${IKONEN.praxis}<span>Praxisindividuell</span></h3>
-        <p>Deine Preislisten, dein Eigenlabor-Katalog, BEL II für jede KZV und tagesaktuelle Punktwerte. Dein Stil, nicht der vom Dienstleister.</p></article>
+        <p>Ihre Preislisten, Ihr Eigenlabor-Katalog, BEL II für jede KZV und tagesaktuelle Punktwerte. Ihr Stil, nicht der vom Dienstleister.</p></article>
       <article class="hp-ein"><h3>${IKONEN.tausch}<span>Zurück ins PVS</span></h3>
         <p>Pläne aus dem Praxisprogramm holen und fertig zurückgeben – über die PlanR-Bridge, ohne offenen Port am Praxisserver.</p></article>
       <article class="hp-ein"><h3>${IKONEN.handy}<span>Freigabe am Handy</span></h3>
@@ -698,7 +698,7 @@ export const HTML = `
         <p class="hp-preis"><b data-planr-monat>${PLANR} €</b> / Monat</p>
         <p class="hp-volumen" data-planr-hinweis hidden></p>
         <p class="hp-volumen">+ <b>${cent(PRO_PLAN)}</b> je erstelltem Plan</p>
-        <ul><li>Alle Pläne erstellen</li><li>Inkl. vollständiger Anbindung an dein PVS</li><li>Deine KI-Assistentin Clara (Name frei wählbar) legt die Pläne per Sprache an</li></ul>
+        <ul><li>Alle Pläne erstellen</li><li>Inkl. vollständiger Anbindung an Ihr PVS</li><li>Ihre KI-Assistentin Clara (Name frei wählbar) legt die Pläne per Sprache an</li></ul>
         <a class="hp-knopf hp-knopf-voll" href="#buchen-clara" data-planr-buchen>PlanR buchen</a>
       </article>
       <a class="hp-klammer hp-ein" href="#buchen-test">
@@ -721,7 +721,7 @@ export const HTML = `
         <h3>Pickadoc MAS</h3>
         <p class="hp-preis"><b>PlanR inklusive</b></p>
         <p class="hp-volumen"><b>Unbegrenzt</b> Pläne erstellen</p>
-        <ul><li>Deine KI-Assistentin Clara (Name frei wählbar) als Leitstelle deiner Praxis</li><li>Acht KI-Spezialistinnen: Telefon, Recall, Post, QM, Doku, Abrechnung</li><li>Dokumentation per Sprache ist enthalten</li><li>PlanR direkt in Sophie, ohne zweite Anmeldung</li><li>Unbegrenzt Pläne, ohne Preis je Plan</li></ul>
+        <ul><li>Ihre KI-Assistentin Clara (Name frei wählbar) als Leitstelle Ihrer Praxis</li><li>Acht KI-Spezialistinnen: Telefon, Recall, Post, QM, Doku, Abrechnung</li><li>Dokumentation per Sprache ist enthalten</li><li>PlanR direkt in Sophie, ohne zweite Anmeldung</li><li>Unbegrenzt Pläne, ohne Preis je Plan</li></ul>
         <a class="hp-knopf" href="https://pickadoc.ai" target="_blank" rel="noopener">Auf pickadoc.ai ansehen</a>
       </article>
     </div>
@@ -730,21 +730,21 @@ export const HTML = `
     <div class="hp-stroeme" aria-hidden="true"><span></span><span></span><span class="mobil"></span><span class="mobil"></span><span class="mobil"></span></div>
     <div class="hp-sektion-kopf hp-ein">
       <p class="hp-eyebrow">Ein Pickadoc-Produkt</p>
-      <h2>Brauchst du mehr?</h2>
-      <p>PlanR ist erst der Anfang. Für jede Aufgabe in deiner Praxis hat Pickadoc eine KI-Kollegin – einzeln oder im Paket CORE, Frontdesk und MAS.</p>
+      <h2>Brauchen Sie mehr?</h2>
+      <p>PlanR ist erst der Anfang. Für jede Aufgabe in Ihrer Praxis hat Pickadoc eine KI-Kollegin – einzeln oder im Paket CORE, Frontdesk und MAS.</p>
     </div>
     <div class="hp-karten hp-karten-produkte">
       <article class="hp-ein"><small>Online-Termine</small><h3>CalendR</h3><p>Die beste Alternative zu Doctolib für Zahnärzte: Online-Buchung, Praxiskalender und Erinnerungen.</p></article>
       <article class="hp-ein"><small>Aufklärung &amp; Unterschrift</small><h3>SignR</h3><p>Aufklärungs-KI und digitale Unterschriften – Bögen am Tablet erklären, unterschreiben, ablegen.</p></article>
-      <article class="hp-ein"><small>KI-Videos</small><h3>ClonR</h3><p>Videos mit deinem Gesicht und deiner Stimme – für Aufklärung, Website und Social Media, ohne Drehtag.</p></article>
+      <article class="hp-ein"><small>KI-Videos</small><h3>ClonR</h3><p>Videos mit Ihrem Gesicht und Ihrer Stimme – für Aufklärung, Website und Social Media, ohne Drehtag.</p></article>
       <article class="hp-ein"><small>CallR · Telefon-KI eingehend</small><h3>Bianca</h3><p>Nimmt jeden Anruf an, vergibt Termine und beantwortet Fragen – rund um die Uhr.</p></article>
-      <article class="hp-ein"><small>CallR · Telefon-KI ausgehend</small><h3>Lisa</h3><p>Ruft für dich heraus: Recall, Terminerinnerungen und Rückrufe.</p></article>
+      <article class="hp-ein"><small>CallR · Telefon-KI ausgehend</small><h3>Lisa</h3><p>Ruft für Sie heraus: Recall, Terminerinnerungen und Rückrufe.</p></article>
       <article class="hp-ein"><small>Post-KI</small><h3>Nadine</h3><p>Liest Briefe, E-Mails und Faxe, sortiert sie zu und bereitet Antworten vor.</p></article>
       <article class="hp-ein"><small>Abrechnungs-KI</small><h3>Sophie</h3><p>Prüft die Abrechnung und findet vergessene Leistungen. PlanR läuft direkt in Sophie.</p></article>
-      <article class="hp-ein"><small>KI-Assistentin · Name frei wählbar</small><h3>Clara</h3><p>Deine KI-Assistentin Clara (Name frei wählbar). Sie kennt die Praxis und ruft die richtige Kollegin.</p></article>
+      <article class="hp-ein"><small>KI-Assistentin · Name frei wählbar</small><h3>Clara</h3><p>Ihre KI-Assistentin Clara (Name frei wählbar). Sie kennt die Praxis und ruft die richtige Kollegin.</p></article>
       <article class="hp-ein"><small>QM-KI</small><h3>Julia</h3><p>Qualitätsmanagement, Hygiene und Begehungen – Dokumente immer aktuell.</p></article>
       <article class="hp-ein"><small>Arbeitszeit-KI</small><h3>Marie</h3><p>Erfasst Arbeitszeiten und behält Urlaub und Dienstplan im Blick.</p></article>
-      <article class="hp-ein"><small>Sprechzimmer-KI</small><h3>Lena</h3><p>Hört bei der Behandlung mit und schreibt die Dokumentation für dich.</p></article>
+      <article class="hp-ein"><small>Sprechzimmer-KI</small><h3>Lena</h3><p>Hört bei der Behandlung mit und schreibt die Dokumentation für Sie.</p></article>
       <article class="hp-ein"><small>Empfang</small><h3>Self-Check-in</h3><p>Patienten melden sich an der Stele selbst an – Karte stecken, Anamnese ausfüllen, fertig.</p></article>
     </div>
     <p class="hp-mitte"><a class="hp-knopf" href="https://pickadoc.ai" target="_blank" rel="noopener">Alle Produkte auf pickadoc.ai</a></p>
@@ -752,8 +752,8 @@ export const HTML = `
   <section class="hp-sektion hp-kontakt hp-fluss" id="kontakt">
     <div class="hp-stroeme" aria-hidden="true"><span></span><span></span><span class="mobil"></span><span class="mobil"></span></div>
     <div class="hp-sektion-kopf hp-ein">
-      <h2>PlanR für deine Praxis</h2>
-      <p>Online buchen in fünf Minuten – Stammdaten, KZV, SEPA-Mandat, Passwort. Danach sofort anmelden: Der Einrichtungsassistent führt dich bis zum ersten HKP aus deinem PVS.</p>
+      <h2>PlanR für Ihre Praxis</h2>
+      <p>Online buchen in fünf Minuten – Stammdaten, KZV, SEPA-Mandat, Passwort. Danach sofort anmelden: Der Einrichtungsassistent führt Sie bis zum ersten HKP aus Ihrem PVS.</p>
     </div>
     <div class="hp-kontakt-wege hp-ein">
       <a class="hp-knopf hp-knopf-voll" href="#buchen-clara">Jetzt online buchen</a>

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { PVS_LISTE, pvsVon } from './einstellungen'
-import { HTML, PVS_ANGEBUNDEN } from './homepageHtml'
+import { HTML, PVS_ANGEBUNDEN, vergleich } from './homepageHtml'
 import { PVS_CONNECTOR } from './pvs'
+
+describe('Startseite: Anrede', () => {
+  it('spricht die Praxis durchgehend mit Sie an', () => {
+    const text = [HTML, ...vergleich(false).neu, ...vergleich(true).neu].join(' ').replace(/<[^>]+>/g, ' ')
+    expect(text.match(/\b(du|dir|dich|dein\w*)\b/gi) ?? []).toEqual([])
+  })
+})
 
 describe('Startseite: Aussagen zum Praxisprogramm', () => {
   it('nennt als angebunden genau die Programme mit Connector in der Bridge', () => {
@@ -18,7 +25,7 @@ describe('Startseite: Aussagen zum Praxisprogramm', () => {
 
   it('verspricht die Anbindung, nicht eine bestehende Kompatibilität mit jedem Programm', () => {
     expect(HTML).not.toMatch(/100\s*%\s*kompatibel|jedes PVS\b|gängigen PVS|jedem weiteren Programm|jedes Praxisverwaltungssystem/i)
-    expect(HTML).toContain('Inkl. vollständiger Anbindung an dein PVS')
+    expect(HTML).toContain('Inkl. vollständiger Anbindung an Ihr PVS')
     expect(HTML).toContain('für jedes andere PVS stellen wir die Anbindung her')
   })
 })
