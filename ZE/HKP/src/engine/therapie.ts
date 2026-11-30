@@ -134,6 +134,8 @@ export function andersartig(r: string, tp: string, prothesenKiefer: boolean): bo
 const REGELKRONE = /^KV?H?$/
 /** Teleskop- oder Konuskrone auf dem natürlichen Zahn */
 const TELESKOP = /^T(V|M|Z|ZV)?$/
+/** Krone mit Geschiebe auf dem natürlichen Zahn */
+const GESCHIEBE_ZAHN = /^K[VM]?O$/
 
 /**
  * Ausnahme nach Anlage 2 BMV-Z (Kompendium 5.5, S. 5-04, und 9-40): Sieht die Regelversorgung einen herausnehmbaren Zahnersatz
@@ -141,16 +143,38 @@ const TELESKOP = /^T(V|M|Z|ZV)?$/
  * »dies gilt nicht, wenn an allen Ankerzähnen Befunde nach der Nr. 1.1 ansetzbar sind. In diesen Fällen gilt die Versorgung
  * als gleichartig.« Laut DPF 3.2.3 (erfundene Lagen GA03–GA07, GA10–GA13, GA24, GA26, GA27 in
  * pruefsammlung/dpf-3.2.3-therapie.json): Teleskope an Zähnen, deren Zeile R eine Krone führt, sind gleichartig; trägt auch
- * nur ein Zahn ohne Kronenbefund (Zeile R: H) ein Verbindungselement, ist die Versorgung andersartig.
- * Liefert die Zähne eines Kiefers, deren Teleskop danach gleichartig ist.
+ * nur ein Zahn ohne Kronenbefund (Zeile R: H oder leer) ein Verbindungselement, ist die Versorgung andersartig – dann der
+ * ganze herausnehmbare Zahnersatz des Kiefers (siehe verbindungAndersartig).
+ *
+ * Sieht die Regelversorgung selbst Teleskopkronen vor (Befund 3.2), sind weitere Teleskope und Geschiebe an den übrigen Zähnen
+ * gleichartig, auch am Klammerzahn ohne Kronenbefund – laut DPF 3.2.3 (Lagen GD05, GD11–GD13, GD19, GD23; Entscheidung
+ * 30.11.2026: wie die Planungshilfe). Das Kompendium nennt für Befund 3.2 nur die Abwandlung der Teleskope selbst als gleichartig.
+ *
+ * Liefert die Zähne eines Kiefers, deren Verbindungselement danach gleichartig ist.
  */
 export function teleskopeGleichartig(zaehne: readonly string[], r: (z: string) => string, tp: (z: string) => string): Set<string> {
   const R = (z: string) => r(z).trim().toUpperCase()
   const T = (z: string) => tp(z).trim().toUpperCase()
-  if (!zaehne.some((z) => R(z) === 'E') || zaehne.some((z) => kuerzelArt(R(z)) === 'kombi')) return new Set()
-  const traeger = zaehne.filter((z) => T(z) !== R(z) && (TELESKOP.test(T(z)) || GESCHIEBE.test(T(z))))
+  if (!zaehne.some((z) => R(z) === 'E')) return new Set()
+  const traeger = zaehne.filter((z) => T(z) !== R(z) && (TELESKOP.test(T(z)) || GESCHIEBE_ZAHN.test(T(z))))
+  if (zaehne.some((z) => kuerzelArt(R(z)) === 'kombi')) return new Set(traeger.filter((z) => !R(z) || R(z) === 'H' || REGELKRONE.test(R(z))))
   if (!traeger.length || !traeger.every((z) => REGELKRONE.test(R(z)))) return new Set()
   return new Set(traeger.filter((z) => TELESKOP.test(T(z))))
+}
+
+/**
+ * Regelversorgung ist eine Prothese nur mit Halte- und Stützelementen (Befund 3.1 ohne 3.2), geplant ist ein Teleskop oder
+ * Geschiebe an einem Zahn, an dem kein Befund 1.1 ansetzbar ist: Die Versorgung ist andersartig (Anlage 2 BMV-Z, Kompendium 5.5),
+ * und zwar der ganze herausnehmbare Zahnersatz des Kiefers. Laut DPF 3.2.3 (Lagen GA06, GA13, GA27, GD01–GD04, GD06, GD08–GD10,
+ * GD14, GD16–GD18, GD20, GD21, GD26; Entscheidung 30.11.2026) rechnet er nach GOZ: 5210 und 5170 je Kiefer, 5070 je Sattel, je
+ * Teleskop 5040 und 2270, je Geschiebe 5010, 5080 und 2270 – ohne BEMA 96, 98a, 98g, 98h. Kronen und Brücken daneben bleiben BEMA.
+ */
+export function verbindungAndersartig(zaehne: readonly string[], r: (z: string) => string, tp: (z: string) => string): boolean {
+  const R = (z: string) => r(z).trim().toUpperCase()
+  const T = (z: string) => tp(z).trim().toUpperCase()
+  if (!zaehne.some((z) => R(z) === 'E') || zaehne.some((z) => kuerzelArt(R(z)) === 'kombi')) return false
+  const gleich = teleskopeGleichartig(zaehne, r, tp)
+  return zaehne.some((z) => T(z) !== R(z) && (TELESKOP.test(T(z)) || GESCHIEBE_ZAHN.test(T(z))) && !gleich.has(z) && andersartig(R(z), T(z), true))
 }
 
 /**
@@ -272,7 +296,9 @@ export function therapieplanAnwenden(regel: RegelErgebnis, zaehne: Record<string
     const istPfeiler = (x: string | undefined): x is string => !!x && (PFEILERKRONE.test(plan(x)) || plan(x) === 'A')
 
     const prothesenZaehne = sitz.filter((z) => PROTHESENZAHN.test(plan(z)) && !nurZeileR(z))
-    const prothese = implantatProthese || (!regelProthese && prothesenZaehne.length) ? 'andersartig' : entfaellt ? 'entfaellt' : regelProthese ? 'regel' : 'keine'
+    // Teleskop oder Geschiebe am Zahn ohne Kronenbefund: der ganze herausnehmbare Zahnersatz wird andersartig (laut DPF 3.2.3)
+    const nurVerbindung = !implantatProthese && !entfaellt && verbindungAndersartig(sitz, (z) => R[z] ?? '', (z) => tp[z] ?? R[z] ?? '')
+    const prothese = implantatProthese || nurVerbindung || (!regelProthese && prothesenZaehne.length) ? 'andersartig' : entfaellt ? 'entfaellt' : regelProthese ? 'regel' : 'keine'
     const markiert = brueckenBereiche(reihe, plan, (z) => zaehne[z]).filter((b) => b.explizit)
     const bruecken = laeufe((z) => GLIED.test(plan(z))).map((l) => {
       const m = markiert.find((b) => l.zaehne.every((z) => b.zaehne.includes(z)))
@@ -285,12 +311,15 @@ export function therapieplanAnwenden(regel: RegelErgebnis, zaehne: Record<string
     // ---- andersartige Bestandteile ----
     const gleichTeleskop = teleskopeGleichartig(sitz, (z) => R[z] ?? '', (z) => tp[z] ?? R[z] ?? '')
     if (gleichTeleskop.size)
-      hinweis(`${kieferName}: Teleskopkrone an ${[...gleichTeleskop].join(', ')} statt der Krone der Regelversorgung – gleichartig, weil an allen Ankerzähnen der Befund 1.1 ansetzbar ist (Anlage 2 BMV-Z). Teleskop nach GOZ, Prothese nach BEMA.`)
+      hinweis(sitz.some((z) => kuerzelArt(R[z] ?? '') === 'kombi')
+        ? `${kieferName}: Teleskop oder Geschiebe zusätzlich an ${[...gleichTeleskop].join(', ')} – gleichartig, weil die Regelversorgung dieses Kiefers selbst Teleskopkronen vorsieht (laut DPF 3.2.3). Verbindungselement nach GOZ, Prothese nach BEMA.`
+        : `${kieferName}: Teleskopkrone an ${[...gleichTeleskop].join(', ')} statt der Krone der Regelversorgung – gleichartig, weil an allen Ankerzähnen der Befund 1.1 ansetzbar ist (Anlage 2 BMV-Z). Teleskop nach GOZ, Prothese nach BEMA.`)
     const anders = new Set(sitz.filter((z) => tp[z] && !gleichTeleskop.has(z) && andersartig(R[z] ?? '', tp[z], regelProthese)))
     if (prothese === 'andersartig') {
       for (const z of sitz) {
         const k = plan(z)
-        if (PROTHESENZAHN.test(k) || /^S?T/.test(k) || GESCHIEBE.test(k) || /H$/.test(k) || stegAnker.has(z)) anders.add(z)
+        // Eine Krone mit Halteelement, die neben dem Teleskop unverändert bleibt, bleibt Regelversorgung (laut DPF 3.2.3: Lage GD03)
+        if (PROTHESENZAHN.test(k) || /^S?T/.test(k) || GESCHIEBE.test(k) || (/H$/.test(k) && !(nurVerbindung && !tp[z])) || stegAnker.has(z)) anders.add(z)
       }
     }
     for (const b of bruecken) {
@@ -403,8 +432,10 @@ export function therapieplanAnwenden(regel: RegelErgebnis, zaehne: Record<string
         neu.push(pos('BEB', '6001', kiefer), pos('BEB', '6002', kiefer, n), pos('BEB', '6301', kiefer), pos('BEB', '6302', kiefer, n))
       } else {
         neu.push(pos('GOZ', '5210', kiefer))
+        // laut DPF 3.2.3 dazu die Abformung mit individuellem Löffel (5170) und die Prothesenspanne je Sattel (5070)
+        if (nurVerbindung) neu.push(pos('GOZ', '5170', kiefer))
         for (const l of laeufe((z) => PROTHESENZAHN.test(plan(z)) && !STEGZAHN.test(plan(z)))) {
-          if (!prothesenSpannen.has(spanne(l.zaehne)) && [l.links, l.rechts].some((x) => !!x && PFEILERKRONE.test(plan(x)))) neu.push(pos('GOZ', '5070', spanne(l.zaehne)))
+          if (!prothesenSpannen.has(spanne(l.zaehne)) && (nurVerbindung || [l.links, l.rechts].some((x) => !!x && PFEILERKRONE.test(plan(x))))) neu.push(pos('GOZ', '5070', spanne(l.zaehne)))
         }
         neu.push(pos('BEB', '4001', kiefer), pos('BEB', '6001', kiefer), pos('BEB', '6003', kiefer, n), pos('BEB', '6311', kiefer), pos('BEB', '6312', kiefer, n))
       }

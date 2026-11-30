@@ -58,8 +58,8 @@ const OFFEN = new Set(['GB02', 'GB05', 'GB07', 'GC22'])
  */
 const ENGINE_MELDET = new Set(['GE11'])
 
-/** Noch nicht gebaut, folgt in eigenen Commits: Teleskop am Zahn ohne Kronenbefund (GA06, GA13, GA27, GD) und Adhäsivbrücke (GA, GC) */
-const FOLGT = (id: string) => /^(GA(06|08|09|1[3-9]|2[0-3]|25|27)|GC\d\d|GD\d\d)$/.test(id)
+/** Noch nicht gebaut, folgt in einem eigenen Commit: Adhäsivbrücke (GA, GC) */
+const FOLGT = (id: string) => /^(GA(08|09|1[4-9]|2[0-3]|25)|GC\d\d)$/.test(id)
 
 /** BEMA 7b (Planungsmodelle) nennt die DPF nicht; sie führt nur die Leistungen am Zahnersatz selbst. */
 const NUR_ENGINE = new Set(['7b'])
@@ -111,8 +111,8 @@ describe('Therapieplanung laut DPF 3.2.3 (KZBV): gleichartig oder andersartig', 
   const ABGELEHNT = FAELLE.filter((f) => !OFFEN.has(f.id) && !FOLGT(f.id) && !angenommen(f))
 
   it('die Sammlung ist vollständig eingeordnet', () => {
-    expect(FAELLE).toHaveLength(116)
-    expect(GEPRUEFT).toHaveLength(40)
+    expect(FAELLE).toHaveLength(122)
+    expect(GEPRUEFT).toHaveLength(69)
     expect(ABGELEHNT.map((f) => f.id)).toEqual([
       // Wurzelstiftkappen: zwei Kappen neben einem weiteren Zahn, Kappe nur an einem Teil der Restzähne geplant
       'GE08', 'GF09', 'GF15', 'GF18', 'GF20',
@@ -149,5 +149,36 @@ describe('Therapieplanung laut DPF 3.2.3 (KZBV): gleichartig oder andersartig', 
     expect(fall('GA06').art).toBe('andersartig')
     expect(fall('GA13').art).toBe('andersartig')
     expect(fall('GA06').hinweise.some((h) => h.includes('gleichartig, weil'))).toBe(false)
+  })
+
+  // Entscheidung 30.11.2026: wie die Planungshilfe. Vorher blieb die Prothese nach BEMA, nur die Teleskopzähne gingen nach GOZ.
+  it('Teleskop am Zahn ohne Kronenbefund: der ganze herausnehmbare Zahnersatz des Kiefers rechnet nach GOZ', () => {
+    const fall = (id: string) => rechnen(FAELLE.find((f) => f.id === id)!)
+    const beide = fall('GA13')
+    expect(beide.art).toBe('andersartig')
+    expect(beide.bema).toEqual({})
+    expect(beide.goz).toEqual({ '2270': 2, '5040': 2, '5070': 2, '5170': 1, '5210': 1 })
+    expect(beide.hinweise.some((h) => h.includes('Prothese mit anderer Verankerung'))).toBe(true)
+    // Geschiebe statt Teleskop: 5010 und 5080 je Zahn
+    expect(fall('GA27').goz).toEqual({ '2270': 2, '5010': 2, '5070': 2, '5080': 2, '5170': 1, '5210': 1 })
+    // Die Krone mit Halteelement daneben bleibt Regelversorgung nach BEMA (GD03), ebenso Brücke (GD21) und Einzelkrone (GD26)
+    expect(fall('GD03').bema).toEqual({ '19': 1, '20a': 1 })
+    expect(fall('GD21').bema).toEqual({ '19': 3, '91b': 2, '92': 1 })
+    expect(fall('GD26').bema).toEqual({ '19': 1, '20b': 1 })
+    // auch ein Teleskop an einem Zahn, der keine Klammer trägt, macht den Zahnersatz andersartig (GD20)
+    expect(fall('GD20').art).toBe('andersartig')
+  })
+
+  // Laut DPF 3.2.3 (Entscheidung 30.11.2026). Das Kompendium (5.5, S. 5-04) nennt bei Befund 3.2 nur die Abwandlung der
+  // Teleskope selbst als gleichartig; vorher wertete die Engine das zusätzliche Teleskop als andersartig.
+  it('Regelversorgung mit Teleskopkronen (Befund 3.2): weitere Teleskope und Geschiebe sind gleichartig, die Prothese bleibt BEMA', () => {
+    const fall = (id: string) => rechnen(FAELLE.find((f) => f.id === id)!)
+    for (const id of ['GD05', 'GD11', 'GD12', 'GD13', 'GD19', 'GD23']) expect(fall(id).art, id).toBe('gleichartig')
+    const e = fall('GD05')
+    expect(e.bema).toEqual({ '19': 2, '91d': 2, '96c': 1, '98a': 1, '98g': 1 })
+    expect(e.goz).toEqual({ '2270': 2, '5040': 2 })
+    expect(e.hinweise.some((h) => h.includes('selbst Teleskopkronen vorsieht'))).toBe(true)
+    // bleibt eine Klammer, bleibt BEMA 98h/1 (GD11)
+    expect(fall('GD11').bema['98h/1']).toBe(1)
   })
 })
