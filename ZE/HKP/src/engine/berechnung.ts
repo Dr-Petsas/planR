@@ -3,9 +3,9 @@ import type {
 } from '../types'
 import { kombinationenPruefen } from './kombinationen'
 import { zusatzleistungen } from './zusatzleistungen'
-import { andersartig } from './therapie'
+import { andersartig, teleskopeGleichartig } from './therapie'
 import { befundFehler } from './regeln'
-import { ALLE_ZAEHNE, kieferVon } from './zahnschema'
+import { ALLE_ZAEHNE, OBERKIEFER, UNTERKIEFER, kieferVon } from './zahnschema'
 import { standardBegruendung } from './begruendung'
 import { implantatZaehne, supraAlsRegelversorgung } from './implantat'
 import { eigenFinden, type EigenPosition, type FindenKontext } from './eigenlabor'
@@ -270,8 +270,13 @@ export function supraErneuerung(plan: HkpPlan): string[] {
 function andersartigeZaehne(plan: HkpPlan): Set<string> {
   const eintraege = Object.entries(plan.zaehne)
   const prothesenKiefer = new Set(eintraege.filter(([, v]) => v.R === 'E').map(([z]) => kieferVon(z)))
+  // Teleskope an Zähnen mit Kronenbefund bleiben gleichartig (Anlage 2 BMV-Z, siehe teleskopeGleichartig)
+  const gleichTeleskop = new Set([OBERKIEFER, UNTERKIEFER].flatMap((reihe) => {
+    const sitz = reihe.filter((z) => plan.zaehne[z] && plan.zaehne[z].B.trim() !== ')(')
+    return [...teleskopeGleichartig(sitz, (z) => plan.zaehne[z].R, (z) => plan.zaehne[z].TP.trim() || plan.zaehne[z].R)]
+  }))
   return new Set([
-    ...eintraege.filter(([z, v]) => v.TP.trim() && andersartig(v.R, v.TP, prothesenKiefer.has(kieferVon(z)))).map(([z]) => z),
+    ...eintraege.filter(([z, v]) => v.TP.trim() && !gleichTeleskop.has(z) && andersartig(v.R, v.TP, prothesenKiefer.has(kieferVon(z)))).map(([z]) => z),
     ...supraErneuerung(plan),
   ])
 }
