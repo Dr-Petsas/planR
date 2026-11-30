@@ -37,14 +37,12 @@ const fehler = []
 const melden = (wo, was) => { fehler.push(`${wo}: ${was}`) }
 const fzText = (o) => Object.entries(o).sort(([a], [b]) => a.localeCompare(b, 'de', { numeric: true })).map(([k, v]) => `${k}×${v}`).join(' ') || '–'
 const zeile = (zaehne, feld) => Object.entries(zaehne).filter(([, v]) => v[feld]).sort(([a], [b]) => a.localeCompare(b)).map(([z, v]) => `${z}:${v[feld]}`).join(' ')
-// BEMA wie in regelversorgung-dpf.test.ts: 7b setzt nur die Engine an (Planungsmodelle, in der DPF nicht geführt);
-// 98f der DPF an intakten Wurzelstiftkappen ist nicht übernommen (die Engine sagt es als Hinweis)
+// BEMA wie in regelversorgung-dpf.test.ts: 7b setzt nur die Engine an (Planungsmodelle, in der DPF nicht geführt)
 const bemaVon = (plan) => {
   const bema = {}
   for (const p of plan.positionen ?? []) if (p.ebene === 'BEMA' && p.nr !== '7b') bema[p.nr] = (bema[p.nr] ?? 0) + p.anzahl
   return bema
 }
-const ohne98f = (o) => Object.fromEntries(Object.entries(o ?? {}).filter(([nr]) => nr !== '98f'))
 const gozVon = (e) => {
   const goz = {}
   for (const p of e.positionen ?? []) if (p.ebene === 'GOZ') goz[p.nr] = (goz[p.nr] ?? 0) + p.anzahl
@@ -111,7 +109,7 @@ for (const f of sammlung.faelle) {
   if (zeile(r.plan.zaehne, 'R') !== sollR) melden(f.id, `Zeile R DPF ${sollR} / Engine ${zeile(r.plan.zaehne, 'R')}`)
   else if (zeile(r.plan.zaehne, 'TP') !== sollR) melden(f.id, `Zeile TP nicht mit der Regelversorgung gefüllt: ${zeile(r.plan.zaehne, 'TP') || 'leer'}`)
   else if (r.ergebnis.versorgungsart !== 'regel') melden(f.id, `Versorgungsart ${r.ergebnis.versorgungsart} statt regel`)
-  else if (f.dpf.bema && Object.values(f.dpf.gleichAnders ?? {}).every((a) => a === 'z' || a === 'e') && fzText(bemaVon(r.plan)) !== fzText(ohne98f(f.dpf.bema))) melden(f.id, `BEMA DPF ${fzText(ohne98f(f.dpf.bema))} / Engine ${fzText(bemaVon(r.plan))}`)
+  else if (f.dpf.bema && Object.values(f.dpf.gleichAnders ?? {}).every((a) => a === 'z' || a === 'e') && fzText(bemaVon(r.plan)) !== fzText(f.dpf.bema)) melden(f.id, `BEMA DPF ${fzText(f.dpf.bema)} / Engine ${fzText(bemaVon(r.plan))}`)
   else gleich++
 }
 console.log(`Sammlung über den Auftragsweg: ${gleich} Lagen stimmen mit der DPF überein, ${rueckfrage} nicht nachstellbar (Rückfrage des Auftragswegs)`)
@@ -236,6 +234,54 @@ else {
   const r = P.privatZeEntwurf('Brücke von 13 auf 15', befundVoll({ 14: 'f', 16: 'f', 17: 'f', 26: 'f', 27: 'f' }))
   if (r.status !== 'ok') melden('privat-ze-engine', `Rückfrage ${r.grund} auf »Brücke von 13 auf 15«`)
 }
+
+// 9. und 10. Runde 3 (Entscheidungen vom 30.11.2026, jeweils »laut DPF 3.2.3«): Lage der Therapie-Sammlung über den
+// Auftragsweg nachstellen und Versorgungsart, Festzuschuss, BEMA und GOZ mit der DPF vergleichen.
+// Die Wurzelstiftkappen (BEMA 98f, BEMA 21, GOZ 5030/5080) lassen sich über den Auftragsweg nicht nachstellen; sie sind in
+// src/engine/regelversorgung-dpf.test.ts und regelversorgung-dpf-therapie.test.ts Lage für Lage geprüft.
+const artLautDpf = (f) => {
+  const a = Object.values(f.dpf.gleichAnders ?? {})
+  return a.includes('a') ? 'andersartig' : a.includes('g') ? 'gleichartig' : 'regel'
+}
+function gegenLage(id, saetze, optionen = {}) {
+  const f = lage(id)
+  let r
+  for (const satz of saetze) {
+    r = E.hkpEntwurf(satz, befundVoll(f.befund), optionen)
+    if (r.status === 'ok') break
+  }
+  if (r.status !== 'ok') { melden(id, `Rückfrage ${r.grund} auf »${saetze.join('« / »')}«`); return undefined }
+  if (r.ergebnis.versorgungsart !== artLautDpf(f)) melden(id, `Versorgungsart ${r.ergebnis.versorgungsart} statt ${artLautDpf(f)}`)
+  if (fzText(fzVon(r.plan)) !== fzText(f.dpf.festzuschuss ?? {})) melden(id, `Festzuschuss DPF ${fzText(f.dpf.festzuschuss ?? {})} / Engine ${fzText(fzVon(r.plan))}`)
+  if (fzText(bemaVon(r.ergebnis)) !== fzText(f.dpf.bema ?? {})) melden(id, `BEMA DPF ${fzText(f.dpf.bema ?? {})} / Engine ${fzText(bemaVon(r.ergebnis))}`)
+  if (fzText(gozVon(r.ergebnis)) !== fzText(f.dpf.goz ?? {})) melden(id, `GOZ DPF ${fzText(f.dpf.goz ?? {})} / Engine ${fzText(gozVon(r.ergebnis))}`)
+  return r
+}
+
+// 9. Adhäsivbrücke: mit Metallgerüst an Schneidezähnen Regelversorgung (BEMA 93a/93b), mit Keramikgerüst gleichartig (GOZ 5150);
+//    was die DPF nicht annimmt, wird gefragt und nicht still zur üblichen Brücke
+{
+  const metall = gegenLage('GA08', ['Adhäsivbrücke von 11 auf 22'])
+  if (metall) {
+    if (zeile(metall.plan.zaehne, 'R') !== '11:A 21:ABV 22:A') melden('GA08', `Zeile R ${zeile(metall.plan.zaehne, 'R') || 'leer'}`)
+    // Laden nimmt die Kopie der Regelversorgung aus Zeile TP – Flügel und Glied bleiben, sonst rechnete der Plan die übliche Brücke
+    const geladen = E.planNormalisieren(metall.plan)
+    if (zeile(geladen.zaehne, 'TP') !== '11:A 21:ABV 22:A') melden('GA08', `nach dem Laden Zeile TP ${zeile(geladen.zaehne, 'TP') || 'leer'}`)
+    if (fzText(bemaVon(E.rechnen(geladen))) !== '93b×1') melden('GA08', `nach dem Laden BEMA ${fzText(bemaVon(E.rechnen(geladen)))}`)
+  }
+  gegenLage('GA09', ['Einflügelige Adhäsivbrücke an 11 für 21'])
+  const keramik = gegenLage('GA16', ['Adhäsivbrücke von 11 auf 22 aus Zirkon'])
+  if (keramik && zeile(keramik.plan.zaehne, 'TP') !== '11:A 21:ABM 22:A') melden('GA16', `Zeile TP ${zeile(keramik.plan.zaehne, 'TP') || 'leer'}`)
+  for (const [satz, befund] of [['Adhäsivbrücke von 45 auf 47', { 46: 'f' }], ['Adhäsivbrücke von 14 auf 12', { 13: 'f' }], ['Adhäsivbrücke von 11 auf 22', { 21: 'f', 22: 'ww' }]]) {
+    const r = E.hkpEntwurf(satz, befundVoll(befund))
+    if (r.status !== 'rueckfrage' || r.grund !== 'adhaesiv') melden('Adhäsivbrücke', `»${satz}«: ${r.status} ${r.grund ?? ''} statt Rückfrage adhaesiv`)
+  }
+}
+
+// 10. Teleskop am Zahn ohne Kronenbefund: andersartig, der herausnehmbare Zahnersatz des Kiefers nach GOZ (GD09);
+//     im Kiefer mit Regel-Teleskopen (Befund 3.2) sind weitere Teleskope gleichartig, die Prothese bleibt BEMA (GD05)
+gegenLage('GD09', ['Teleskopprothese im Unterkiefer mit Teleskopen auf 35 und 45'])
+gegenLage('GD05', ['Teleskopprothese im Oberkiefer mit Teleskopen auf 17, 13, 23 und 27'])
 
 if (fehler.length) {
   console.error(`\n${fehler.length} Abweichung${fehler.length > 1 ? 'en' : ''}:`)
