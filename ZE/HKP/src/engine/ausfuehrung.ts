@@ -148,22 +148,24 @@ const KERAMIK = new Set(WERKSTOFFE_FUER.keramik)
 /** Vollkeramik-Gerüst (nicht die metallische Vollverblendung TM/T2M/STM) */
 const KERAMIK_GERUEST = new Set(['KM', 'KMH', 'KMO', 'BM', 'PKM', 'SKM', 'SKMO', 'SBM', 'ABM'])
 
+// Adhäsivbrücke (A, ABV, ABM) steht in keiner der drei Tabellen: A ist der Flügel am Nachbarzahn, kein Brückenglied, und die
+// Kürzel bestimmen die Regelversorgung mit (laut DPF 3.2.3, siehe adhaesiv.ts). Eine gesprochene Verblendart ändert sie nicht.
 const VERBLEND_V: Record<string, string> = {
-  K: 'KV', KH: 'KVH', B: 'BV', PK: 'PKV', SK: 'SKV', SB: 'SBV', ST: 'STV', T: 'TV', T2: 'T2V', A: 'ABV',
-  KM: 'KV', KMH: 'KVH', BM: 'BV', PKM: 'PKV', SKM: 'SKV', SBM: 'SBV', STM: 'STV', TM: 'TV', T2M: 'T2V', ABM: 'ABV',
-  KV: 'KV', KVH: 'KVH', BV: 'BV', PKV: 'PKV', SKV: 'SKV', SBV: 'SBV', STV: 'STV', TV: 'TV', T2V: 'T2V', ABV: 'ABV',
+  K: 'KV', KH: 'KVH', B: 'BV', PK: 'PKV', SK: 'SKV', SB: 'SBV', ST: 'STV', T: 'TV', T2: 'T2V',
+  KM: 'KV', KMH: 'KVH', BM: 'BV', PKM: 'PKV', SKM: 'SKV', SBM: 'SBV', STM: 'STV', TM: 'TV', T2M: 'T2V',
+  KV: 'KV', KVH: 'KVH', BV: 'BV', PKV: 'PKV', SKV: 'SKV', SBV: 'SBV', STV: 'STV', TV: 'TV', T2V: 'T2V',
 }
 const VERBLEND_M: Record<string, string> = {
   K: 'KM', KV: 'KM', KM: 'KM', KH: 'KMH', KVH: 'KMH', KMH: 'KMH',
   B: 'BM', BV: 'BM', BM: 'BM', PK: 'PKM', PKV: 'PKM', PKM: 'PKM',
   SK: 'SKM', SKV: 'SKM', SKM: 'SKM', SB: 'SBM', SBV: 'SBM', SBM: 'SBM',
   ST: 'STM', STV: 'STM', STM: 'STM', T: 'TM', TV: 'TM', TM: 'TM',
-  T2: 'T2M', T2V: 'T2M', T2M: 'T2M', A: 'ABM', ABV: 'ABM', ABM: 'ABM',
+  T2: 'T2M', T2V: 'T2M', T2M: 'T2M',
 }
 const VERBLEND_OHNE: Record<string, string> = {
   KV: 'K', KM: 'K', KVH: 'KH', KMH: 'KH', BV: 'B', BM: 'B', PKV: 'PK', PKM: 'PK',
   SKV: 'SK', SKM: 'SK', SBV: 'SB', SBM: 'SB', STV: 'ST', STM: 'ST',
-  TV: 'T', TM: 'T', T2V: 'T2', T2M: 'T2', ABV: 'A', ABM: 'A',
+  TV: 'T', TM: 'T', T2V: 'T2', T2M: 'T2',
 }
 
 function codeFuerVerblendung(code: string, zahn: string, art: Verblendung): string | undefined {
@@ -205,7 +207,7 @@ export function verblendungLage(plan: HkpPlan): Verblendung | undefined {
     if (!VERBLEND_V[c] && !VERBLEND_M[c] && !VERBLEND_OHNE[c]) continue
     const keramik = !!(plan.werkstoffe?.[z] && KERAMIK.has(plan.werkstoffe[z]))
     if (/M$/.test(c) && !keramik && VERBLEND_M[c]) { voll = true; continue }
-    if (/V$/.test(c) || c === 'KVH' || c === 'ABV') {
+    if (/V$/.test(c) || c === 'KVH') {
       irgend = true
       if (!imVerblendbereich(z)) aussen = true
     }

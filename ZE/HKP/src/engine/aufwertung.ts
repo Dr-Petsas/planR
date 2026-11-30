@@ -18,11 +18,13 @@ export function regelversorgungPlanen(alt: HkpPlan): { plan: HkpPlan; hinweise: 
   // »Regelversorgung planen« plant den ganzen Befund: eine frühere Teilplanung (unversorgte Lücken) gilt nicht weiter.
   const { unversorgt: _teil, ...ganz } = alt
   const plan: HkpPlan = ganz
-  const regel = regelversorgungErmitteln(plan.zaehne, regelOptionen(plan))
+  // Gerechnet wird ohne Zeile TP: Eine dort geplante Adhäsivbrücke oder Wurzelstiftkappe bestimmt die Regelversorgung mit
+  // (laut DPF 3.2.3) und wird hier mit der Therapieplanung geleert.
+  const zaehne = Object.fromEntries(Object.entries(plan.zaehne).map(([z, v]) => [z, { ...v, TP: '' }]))
+  const regel = regelversorgungErmitteln(zaehne, regelOptionen(plan))
   // Lässt sich die Regelversorgung aus dem Befund nicht sicher bestimmen, darf keine frühere stehen bleiben.
   if (regel.fehler?.length) return { plan: regelUebernehmen({ ...plan, versorgungsart: 'auto' }, regel), hinweise: regel.hinweise }
   if (!Object.values(regel.R).some(Boolean) && !regel.befunde.length) return { plan, hinweise: regel.hinweise }
-  const zaehne = Object.fromEntries(Object.entries(plan.zaehne).map(([z, v]) => [z, { ...v, TP: '' }]))
   return { plan: regelUebernehmen({ ...plan, versorgungsart: 'auto' }, regel, zaehne), hinweise: regel.hinweise }
 }
 

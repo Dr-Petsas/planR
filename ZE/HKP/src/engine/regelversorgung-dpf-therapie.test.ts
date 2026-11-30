@@ -58,8 +58,6 @@ const OFFEN = new Set(['GB02', 'GB05', 'GB07', 'GC22'])
  */
 const ENGINE_MELDET = new Set(['GE11'])
 
-/** Noch nicht gebaut, folgt in einem eigenen Commit: Adhäsivbrücke (GA, GC) */
-const FOLGT = (id: string) => /^(GA(08|09|1[4-9]|2[0-3]|25)|GC\d\d)$/.test(id)
 
 /** BEMA 7b (Planungsmodelle) nennt die DPF nicht; sie führt nur die Leistungen am Zahnersatz selbst. */
 const NUR_ENGINE = new Set(['7b'])
@@ -106,14 +104,17 @@ const artDpf = (f: Fall) => {
 const angenommen = (f: Fall) => !f.dpf.ohneErgebnis && (!f.therapie || gleich(f.dpf.therapie, f.therapie))
 
 describe('Therapieplanung laut DPF 3.2.3 (KZBV): gleichartig oder andersartig', () => {
-  const GEPRUEFT = FAELLE.filter((f) => !OFFEN.has(f.id) && !ENGINE_MELDET.has(f.id) && !FOLGT(f.id) && angenommen(f))
+  const GEPRUEFT = FAELLE.filter((f) => !OFFEN.has(f.id) && !ENGINE_MELDET.has(f.id) && angenommen(f))
   /** Lagen, die die DPF nicht zurückgibt oder still auf eine andere Versorgung umstellt: Dort setzt die Engine keine Regelversorgung. */
-  const ABGELEHNT = FAELLE.filter((f) => !OFFEN.has(f.id) && !FOLGT(f.id) && !angenommen(f))
+  const ABGELEHNT = FAELLE.filter((f) => !OFFEN.has(f.id) && !angenommen(f))
 
   it('die Sammlung ist vollständig eingeordnet', () => {
-    expect(FAELLE).toHaveLength(122)
-    expect(GEPRUEFT).toHaveLength(69)
+    expect(FAELLE).toHaveLength(129)
+    expect(GEPRUEFT).toHaveLength(109)
     expect(ABGELEHNT.map((f) => f.id)).toEqual([
+      // Adhäsivbrücke: unverblendetes Glied, Seitenzahn, fehlender Eckzahn, Nachbar mit ww, einflügelig über zwei Glieder,
+      // drei Schneidezähne, Anker mit kw, Erneuerung einer alten Adhäsivbrücke
+      'GA14', 'GA15', 'GA20', 'GA21', 'GA22', 'GA23', 'GC05', 'GC06', 'GC09', 'GC29',
       // Wurzelstiftkappen: zwei Kappen neben einem weiteren Zahn, Kappe nur an einem Teil der Restzähne geplant
       'GE08', 'GF09', 'GF15', 'GF18', 'GF20',
     ])

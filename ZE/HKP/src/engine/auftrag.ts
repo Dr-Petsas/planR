@@ -12,6 +12,7 @@ import { WERKSTOFFE, WERKSTOFFE_FUER, kronenEinheiten, type Werkstoff } from './
 import { ausfuehrungIn, zaehneFuerVerblendung, type Verblendung } from './ausfuehrung'
 import { ALLON_SITZ, prothetikIn, type AbutmentArt, type AnkerArt, type KronenArt, type Retention } from './vokabular'
 import { planungAmtlich } from './tpAmtlich'
+import { adhaesivPlanung } from './adhaesiv'
 
 export type Versorgung = 'teleskopprothese' | 'totalprothese' | 'kronen' | 'bruecke' | 'implantatkronen' | 'locator' | 'steg' | 'allon' | 'inlay'
 export type Kiefer = 'OK' | 'UK'
@@ -68,7 +69,7 @@ export type Befund = Record<string, string>
 
 export interface Rueckfrage {
   status: 'rueckfrage'
-  grund: 'versorgung' | 'kiefer' | 'pfeiler' | 'befund_fehlt' | 'pfeiler_fehlt' | 'restzaehne' | 'krone_befund' | 'nicht_unterstuetzt' | 'glied_vorhanden' | 'glied_unbekannt' | 'zahn_vorhanden' | 'weitere_luecke'
+  grund: 'versorgung' | 'kiefer' | 'pfeiler' | 'befund_fehlt' | 'pfeiler_fehlt' | 'restzaehne' | 'krone_befund' | 'nicht_unterstuetzt' | 'glied_vorhanden' | 'glied_unbekannt' | 'zahn_vorhanden' | 'weitere_luecke' | 'adhaesiv'
   frage: string
   zaehne?: string[]
   /** weitere_luecke: Versorgung, die bei Ja an den Auftrag kommt, z. B. 'Brücke von 25 auf 27' */
@@ -515,6 +516,17 @@ function brueckeVerstehen(t: string, a: HkpAuftrag) {
     dazu(zahnSpanne(pfeiler[0], pfeiler[1]).slice(1, -1))
   a.pfeiler = pfeiler
   a.glieder = glieder
+  // Adhäsivbrücke mit genannten Flügeln („einflügelig an 11 für 21“, „Flügel an 11 und 22, Glied 21“): Die Flügelzähne sind
+  // die Anker, die übrigen genannten Zähne die Brückenglieder.
+  if (ADHAESIV_WORT.test(t) && !spannen.length) {
+    const m = t.match(/fl(?:ü|ue)g\S*(?:\s+(?:adh(?:ä|ae)siv|klebe|maryland)\S*)?\s+(?:an|am|auf)\s+(?:zahn\s+)?([1-4][1-8](?:\s+und\s+[1-4][1-8])?)\b/)
+    const fluegel = m ? nummern(m[1]) : []
+    const rest = [...new Set(nummern(t))].filter((z) => !fluegel.includes(z))
+    if (fluegel.length && rest.length) {
+      a.pfeiler = fluegel
+      a.glieder = rest
+    }
+  }
 }
 
 const BEFUND_BEGINN = /\b(?:ersetz\w*|(?:es )?fehl\w*|vorhanden|extrah\w*|entfern\w*)\b/
@@ -875,7 +887,29 @@ export function planAusAuftrag(auftrag: HkpAuftrag, befundRoh: Befund, optionen:
     const frage = weitereLueckeFragen(auftrag, teile, befund, tp)
     if (frage) return frage
   }
-  return planRechnen(auftrag, teile, befund, tp, hinweise, optionen)
+  const ergebnis = planRechnen(auftrag, teile, befund, tp, hinweise, optionen)
+  // Adhäsivbrücke bestellt, die Regelversorgung ließ sich mit ihr aber nicht bestimmen (Lage, die in der Planungshilfe der KZBV
+  // nicht nachgestellt ist): fragen, statt einen Plan ohne Zeile R zurückzugeben.
+  const offen = teile.some(adhaesivBestellt) && ergebnis.hinweise.find((h) => h.includes('Adhäsivbrücke') && h.includes('Zeile R und Festzuschuss bleiben leer'))
+  if (offen) return adhaesivFrage([offen.replace(/\s*Für diese Planung lässt sich.*$/, '').replace(/\s*Die Planungshilfe der KZBV \(DPF 3\.2\.3\) nimmt diese Planung nicht an\..*$/, '').replace(/\.$/, '')], teile.find(adhaesivBestellt)!)
+  return ergebnis
+}
+
+/** Bestellt ist eine Adhäsivbrücke (Klebebrücke, Marylandbrücke) – nicht die übliche Brücke mit Ankerkronen */
+const ADHAESIV_WORT = /adh(?:ä|ae)siv|klebe[- ]?br(?:ü|ue)cke|maryland/i
+const adhaesivBestellt = (a: HkpAuftrag) => a.versorgung === 'bruecke' && ADHAESIV_WORT.test(a.text)
+
+/**
+ * Die bestellte Adhäsivbrücke nimmt die Planungshilfe der KZBV (DPF 3.2.3) so nicht an (siehe adhaesiv.ts). Still die übliche
+ * Brücke zu planen wäre eine andere Versorgung, als bestellt ist – deshalb die Rückfrage (Entscheidung 30.11.2026).
+ */
+function adhaesivFrage(gruende: string[], auftrag: HkpAuftrag): Rueckfrage {
+  const [a, b] = auftrag.pfeiler
+  const beispiel = a && b ? `Brücke von ${a} auf ${b}` : 'Brücke von 11 auf 22'
+  return {
+    status: 'rueckfrage', grund: 'adhaesiv', zaehne: auftrag.glieder ?? [],
+    frage: `Die Adhäsivbrücke kann ich so nicht planen. ${gruende.join('. ')}. Die Planungshilfe der KZBV nimmt sie nur an, wenn sie einen oder zwei nebeneinander fehlende Schneidezähne ersetzt und die Flügel an Zähnen ohne Befund oder mit intakter Krone sitzen. Soll es stattdessen eine übliche Brücke werden? Dann sagen Sie zum Beispiel: ${beispiel}.`,
+  }
 }
 
 /** Brücke, Kronen, Implantatkronen, Inlays nennen ihre Zähne: die übrigen Lücken der geplanten Kiefer. */
@@ -927,7 +961,11 @@ function weitereLueckeFragen(auftrag: HkpAuftrag, teile: HkpAuftrag[], befund: B
 function brueckePlanen(auftrag: HkpAuftrag, befund: Befund, tp: Record<string, string>, hinweise: string[]): Rueckfrage | undefined {
   const anker = auftrag.pfeiler
   const glieder = auftrag.glieder ?? []
-  if (anker.length < 2 || !glieder.length || new Set([...anker, ...glieder].map(kieferVon)).size > 1)
+  const adhaesiv = adhaesivBestellt(auftrag)
+  // Adhäsivbrücke: zwei Flügel oder einer (einflügelig), eine Brücke je Auftragsteil
+  if (adhaesiv && (anker.length < 1 || anker.length > 2 || !glieder.length || new Set([...anker, ...glieder].map(kieferVon)).size > 1))
+    return { status: 'rueckfrage', grund: 'pfeiler', frage: 'An welchen Zähnen sitzen die Flügel der Adhäsivbrücke, und welcher Zahn wird ersetzt – zum Beispiel: Adhäsivbrücke von 11 auf 22?' }
+  if (!adhaesiv && (anker.length < 2 || !glieder.length || new Set([...anker, ...glieder].map(kieferVon)).size > 1))
     return { status: 'rueckfrage', grund: 'pfeiler', frage: 'Von welchem bis zu welchem Zahn soll die Brücke gehen – zum Beispiel von 14 auf 16?' }
   const implant = !!auftrag.aufImplantat || anker.some((z) => befund[z] === 'i' || (befund[z] ?? '').startsWith('s'))
   const ankerFehlt = anker.filter((z) => fehlt(befund, z) && befund[z] !== 'x' && !implant)
@@ -943,6 +981,19 @@ function brueckePlanen(auftrag: HkpAuftrag, befund: Befund, tp: Record<string, s
     return { status: 'rueckfrage', grund: 'glied_unbekannt', zaehne: unbekannt, frage: `${unbekannt.length > 1 ? 'Die Zähne' : 'Zahn'} ${liste(unbekannt)} ${unbekannt.length > 1 ? 'liegen' : 'liegt'} in der bestellten Brücke, ${unbekannt.length > 1 ? 'sind' : 'ist'} im Befund aber nicht genannt. ${unbekannt.length > 1 ? 'Fehlen sie, oder stehen sie' : 'Fehlt er, oder steht er'} noch? Sagen Sie zum Beispiel: ${unbekannt[0]} fehlt.` }
   const keramik = !!(auftrag.werkstoff && WERKSTOFFE[auftrag.werkstoff].art === 'keramik')
   const vollverblendet = auftrag.verblendung === 'voll'
+  if (adhaesiv) {
+    // Flügel A, Glied ABV (Metallgerüst) oder ABM (Keramikgerüst, keramisch voll verblendet). Was die Planungshilfe der KZBV
+    // nicht annimmt, wird gefragt und nicht still zur üblichen Brücke.
+    for (const z of anker) tp[z] = 'A'
+    for (const z of glieder) tp[z] = keramik || vollverblendet || auftrag.form === 'vollanatomisch' ? 'ABM' : 'ABV'
+    const reihe = (kieferVon(glieder[0]) === 'OK' ? OBERKIEFER : UNTERKIEFER).filter((z) => befund[z] !== ')(')
+    const pruefung = adhaesivPlanung(reihe, (z) => befund[z] ?? '', (z) => tp[z] ?? '')
+    if (pruefung.fehler.length) {
+      for (const z of [...anker, ...glieder]) delete tp[z]
+      return adhaesivFrage(pruefung.fehler, auftrag)
+    }
+    return undefined
+  }
   if (implant) {
     for (const z of anker) {
       if (!(z in befund)) befund[z] = 'f'

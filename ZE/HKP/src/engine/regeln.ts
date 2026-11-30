@@ -3,6 +3,7 @@ import { reparaturenAnwenden } from './reparaturen'
 import { implantatPositionen, supraAlsRegelversorgung } from './implantat'
 import { abformungAnwenden, implantatAbformung } from './abformung'
 import { TP_ZUORDNUNG, therapieplanAnwenden } from './therapie'
+import { ADHAESIV_NICHT_ANGENOMMEN, adhaesivPlanung, type AdhaesivBruecke } from './adhaesiv'
 import {
   FEHLEND, KRONE_NOETIG, OBERKIEFER, TEILKRONE_NOETIG, UNTERKIEFER, VERSORGUNG_NOETIG,
   imVerblendbereich, istFrontzahn, istWeisheitszahn, kieferVon,
@@ -152,7 +153,7 @@ const fehlerMerker = new Map<string, string[]>()
  */
 export function befundFehler(plan: Pick<HkpPlan, 'zaehne' | 'weitere' | 'klinisch' | 'reparaturen'> & Partial<Pick<HkpPlan, 'unversorgt'>>): string[] {
   const optionen = regelOptionen(plan)
-  // Zeile TP gehört dazu: eine geplante Wurzelstiftkappe bestimmt die Regelversorgung mit
+  // Zeile TP gehört dazu: eine geplante Wurzelstiftkappe oder Adhäsivbrücke bestimmt die Regelversorgung mit
   const schluessel = JSON.stringify([Object.entries(plan.zaehne).map(([z, v]) => [z, v.B, v.TP]), optionen])
   let f = fehlerMerker.get(schluessel)
   if (!f) {
@@ -285,6 +286,12 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
   const anker = new Set<string>()
   const glieder = new Set<string>()
   const teleskope = new Set<string>()
+  /** Brückenglieder einer Adhäsivbrücke, die Regelversorgung ist */
+  const adhGlieder = new Set<string>()
+  /** Adhäsivbrücken aus Zeile TP, die im Kiefer noch keine belegte Stelle gefunden haben */
+  const adhOffen: { kieferName: string; bruecke: AdhaesivBruecke }[] = []
+  /** Adhäsivbrücken, die als Regelversorgung gesetzt sind */
+  const adhGesetzt: { kieferName: string; bruecke: AdhaesivBruecke }[] = []
   /** Restzähne, die eine Wurzelstiftkappe bekommen (Befund 4.8) */
   const kappenZaehne = new Set<string>()
   const verblend27: string[] = []
@@ -318,6 +325,22 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
   }
 
   /**
+   * Adhäsivbrücke über eine Lücke aus ein oder zwei Schneidezähnen, wie sie in Zeile TP geplant ist (siehe adhaesiv.ts) –
+   * laut DPF 3.2.3 Regelversorgung: Zeile R mit Flügel A und Glied ABV (auch beim Keramikgerüst, das dann gleichartig ist),
+   * BEMA 93a mit einem, 93b mit zwei Flügeln. Der Flügelzahn ist kein Brückenanker: keine Ankerkrone, kein Provisorium (BEMA 19)
+   * und kein Verblendzuschlag 2.7 (FZ-RL B 2.7: »nicht ansetzbar für Flügel einer Adhäsivbrücke«).
+   */
+  const adhaesivSetzen = (l: Luecke, x: AdhaesivBruecke) => {
+    for (const z of x.fluegel) R[z] = 'A'
+    for (const z of l.zaehne) {
+      adhGlieder.add(z)
+      R[z] = 'ABV'
+    }
+    positionen.push(pos('BEMA', x.fluegel.length === 2 ? '93b' : '93a', l.zaehne.length === 1 ? l.zaehne[0] : `${l.zaehne[0]}-${l.zaehne[l.zaehne.length - 1]}`))
+    hinweise.push(`Adhäsivbrücke für Zahn ${l.zaehne.join(', ')} mit ${x.fluegel.length === 2 ? 'zwei Flügeln' : 'einem Flügel'} an ${x.fluegel.join(' und ')}: laut Planungshilfe der KZBV (DPF 3.2.3) ${x.keramik ? 'mit Keramikgerüst gleichartig (GOZ 5150)' : `Regelversorgung (BEMA ${x.fluegel.length === 2 ? '93b' : '93a'})`}, Festzuschuss 2.7 nur für das Brückenglied. Voraussetzung ist ausreichendes orales Schmelzangebot an den Pfeilerzähnen (ZE-Richtlinie Nr. 22).${!x.keramik && l.zaehne.length === 2 ? ' Das KZBV-Kompendium (5.5) führt die Adhäsivbrücke mit Metallgerüst für zwei nebeneinander fehlende Schneidezähne ab dem 21. Lebensjahr als gleichartig – bitte prüfen.' : ''}`)
+  }
+
+  /**
    * Befunde, aus denen sich keine Regelversorgung sicher bestimmen lässt. Dann setzt die Engine nichts –
    * keine Zeile R, keinen Festzuschuss – und sagt es im Klartext (die DPF 3.2.3 der KZBV meldet dieselben Lagen als Fehler).
    */
@@ -336,6 +359,25 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
     const echtesFreiend = a.freiend.some((f) => !f.nur7)
     const neuVersorgung = a.luecken.length > 0 || echtesFreiend
     for (const z of a.sitz) if (b(z) === 'x' && lueckeErsetzen(z, optionen)) hinweise.push(`Zahn ${z} ist nicht erhaltungswürdig (x) und wird als fehlend geplant.`)
+
+    // ---- Adhäsivbrücke in Zeile TP: nur, was die Planungshilfe annimmt ----
+    const adh = adhaesivPlanung(a.sitz, b, (z) => zaehne[z]?.TP ?? '')
+    if (adh.fehler.length) {
+      for (const f of adh.fehler) planungsFehler(`${f}. ${ADHAESIV_NICHT_ANGENOMMEN}`)
+      continue
+    }
+    const adhHier = adh.bruecken.map((bruecke) => ({ kieferName, bruecke }))
+    adhOffen.push(...adhHier)
+    const adhFuer = (l: Luecke) => adhHier.find((x) => x.bruecke.glieder.length === l.zaehne.length && x.bruecke.glieder.every((z) => l.zaehne.includes(z)))
+    const adhErledigt = (x: { bruecke: AdhaesivBruecke }) => adhOffen.splice(adhOffen.findIndex((y) => y.bruecke === x.bruecke), 1)
+    /** Brücke der Regelversorgung über die Lücke: üblich, oder als Adhäsivbrücke, wenn sie so geplant und angenommen ist */
+    const lueckeUeberbruecken = (l: Luecke) => {
+      const x = adhFuer(l)
+      if (!x) return brueckeSetzen(l)
+      adhaesivSetzen(l, x.bruecke)
+      adhGesetzt.push(x)
+      adhErledigt(x)
+    }
 
     // ---- Befundklasse 5: Interimsversorgung ----
     if (kiefer === 'OK' ? optionen.interimOK : optionen.interimUK) {
@@ -547,7 +589,7 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
           const n = l.zaehne.length
           const nr = l === zusatz ? '2.5' : n === 1 ? '2.1' : n === 2 ? '2.2' : n === 3 ? '2.3' : '2.4'
           befunde.push(befund(nr, `${l.vor}-${l.nach}`))
-          brueckeSetzen(l)
+          lueckeUeberbruecken(l)
         }
       }
       continue
@@ -588,13 +630,13 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
       if (front.length === 1 && l.zaehne.length <= 2 && l.zaehne.every(istSchneidezahn) && l.zaehne.every((z) => lueckeErsetzen(z, optionen)) &&
         ![l.vor, l.nach].some((z) => telePfeiler.has(z) || ankerHindernis(z))) {
         befunde.push(befund(l.zaehne.length === 1 ? '2.1' : '2.2', `${l.vor}-${l.nach}`))
-        brueckeSetzen(l)
+        lueckeUeberbruecken(l)
         festsitzend = true
       }
     }
 
     // fehlender 8er am Ende einer Freiendlücke zählt mit (E für BEMA 96, ohne Einfluss auf den Festzuschuss)
-    const zuErsetzen = a.sitz.filter((z) => a.fehlt(z) && !glieder.has(z) && lueckeErsetzen(z, optionen) &&
+    const zuErsetzen = a.sitz.filter((z) => a.fehlt(z) && !glieder.has(z) && !adhGlieder.has(z) && lueckeErsetzen(z, optionen) &&
       (!istWeisheitszahn(z) || (a.sitz.includes(`${z[0]}7`) && a.fehlt(`${z[0]}7`))))
     for (const z of zuErsetzen) R[z] = 'E'
     const ersetzt = new Set(zuErsetzen)
@@ -655,6 +697,14 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
     // Klammerzähne mit Kronenbedarf (auch tw: das alte Teleskop wird durch eine Krone mit Halteelement ersetzt)
     // ebenso Brückenanker, die zugleich die Klammer tragen (Krone mit Halteelement)
     for (const z of halte) R[z] = KRONE_NOETIG.has(b(z)) || b(z) === 'tw' || anker.has(z) ? (imVerblendbereich(z) ? 'KVH' : 'KH') : 'H'
+    // Adhäsivbrücke über eine Lücke, die die Regelversorgung mit der Modellgussprothese schließt: Brücke statt Prothesenzahn,
+    // andersartig mit GOZ 5150 (laut DPF 3.2.3: Lagen GC33, GC38, GC40–GC43). Zeile R bleibt die Prothese; gerechnet wird das in
+    // therapie.ts. Nachgestellt ist das im Kiefer ohne Teleskope und mit Flügelzähnen, die die Prothese nicht halten.
+    for (const x of adhHier.filter((y) => adhOffen.includes(y))) {
+      if (telePfeiler.size || !x.bruecke.glieder.every((z) => R[z] === 'E') || x.bruecke.fluegel.some((z) => R[z])) continue
+      adhErledigt(x)
+      hinweise.push(`${kieferName}: Adhäsivbrücke für Zahn ${x.bruecke.glieder.join(', ')} statt der Prothese der Regelversorgung – andersartig, zahnärztlich GOZ 5150 (laut DPF 3.2.3).`)
+    }
     const n = zuErsetzen.length
     positionen.push(pos('BEMA', n <= 4 ? '96a' : n <= 8 ? '96b' : '96c', kiefer))
     // Abformung mit individuellem Löffel gehört zu jeder Modellgussprothese (laut DPF 3.2.3: BEMA 98a; dazu der Löffel, BEL 0211)
@@ -667,6 +717,18 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
     )
     if (halte.size) positionen.push(pos('BEL', '2031', a.sitz.filter((z) => halte.has(z)).join(','), halte.size))
     positionen.push(pos('BEL', '3010', kiefer), pos('BEL', '3030', kiefer, n), pos('BEL', '3610', kiefer), pos('BEL', '3620', kiefer, n))
+  }
+
+  // Adhäsivbrücke an einer Stelle, für die keine nachgestellte Lage der Planungshilfe vorliegt: nichts setzen.
+  // Dazu gehört der Flügelzahn, der zugleich Anker einer üblichen Brücke, Klammer- oder Teleskopzahn würde.
+  for (const x of adhGesetzt) {
+    const b = x.bruecke
+    if (b.fluegel.every((z) => R[z] === 'A' && !anker.has(z) && !teleskope.has(z)) && b.glieder.every((z) => R[z] === 'ABV')) continue
+    adhOffen.push(x)
+  }
+  for (const x of adhOffen) {
+    fehler.push(`${x.kieferName}: Adhäsivbrücke für Zahn ${x.bruecke.glieder.join(', ')}: Für diesen Befund ist nicht belegt, wie die Planungshilfe der KZBV (DPF 3.2.3) sie rechnet. ${ADHAESIV_NICHT_ANGENOMMEN}`)
+    ausPlanung.add(fehler[fehler.length - 1])
   }
 
   if (fehler.length) {
@@ -791,6 +853,8 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
     positionen.push(pos('BEMA', '19', z))
     if (imVerblendbereich(z)) verblend27.push(z)
   }
+  // Glied einer Adhäsivbrücke: Verblendzuschlag 2.7, aber kein Provisorium (laut DPF 3.2.3)
+  for (const z of adhGlieder) if (imVerblendbereich(z)) verblend27.push(z)
   if (verblend27.length) befunde.push(befund('2.7', verblend27.join(','), verblend27.length))
 
   // ---- Laborleistungen festsitzender Zahnersatz (BEL II) ----
@@ -801,9 +865,13 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
     if (r === 'PK') positionen.push(pos('BEL', '1022', z))
     if (r === 'B') positionen.push(pos('BEL', '1100', z))
     if (r === 'BV') positionen.push(pos('BEL', '1100', z), pos('BEL', '1620', z))
+    // Adhäsivbrücke mit Metallgerüst: Flügel und verblendetes Brückenglied
+    // (BEL 1023 Flügel für Adhäsivbrücke, 1550 Konditionierung je Flügel: KZBV-Kompendium, abrechenbare BEL-Leistungen zu BEMA 93a/93b)
+    if (r === 'A') positionen.push(pos('BEL', '1023', z), pos('BEL', '1550', z))
+    if (r === 'ABV') positionen.push(pos('BEL', '1100', z), pos('BEL', '1620', z))
     if (supraRegel.has(z)) positionen.push(...(r === 'SKV' ? [pos('BEL', '1024', z), pos('BEL', '1620', z)] : [pos('BEL', '1021', z)]))
   }
-  const einheit = (z: string) => /^(K|KV|KH|KVH|PK|B|BV)$/.test(R[z]) || supraRegel.has(z)
+  const einheit = (z: string) => /^(K|KV|KH|KVH|PK|B|BV|A|ABV)$/.test(R[z]) || supraRegel.has(z)
   const einheiten = Object.keys(R).filter(einheit).length
   if (festsitzend && einheiten) {
     const kiefer = new Set(Object.keys(R).filter(einheit).map((z) => (z[0] <= '2' ? 'OK' : 'UK')))

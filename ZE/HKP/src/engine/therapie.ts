@@ -80,11 +80,11 @@ const IMPLANTAT_PROTHESE = /^(SE|SEO|SO|ST[VM]?|STZ|STZV)$/
 const PROTHESEN_TP = /^(S?EO?|SO|S?T|S?K[VM]?O|K[VM]?H|H)$/
 
 const ZAHN_BEMA = /^(20[abc]|91[abd]|90)$/
-const ZAHN_BEL = /^(1013|1021|1022|1024|1026|1100|1200|1201|1343|1620)$/
+const ZAHN_BEL = /^(1013|1021|1022|1023|1024|1026|1100|1200|1201|1343|1550|1620)$/
 const PROTHESE_BEMA = /^(96[abc]|97[ab]|98[abcefg]|98h\/[12])$/
 const PROTHESE_BEL = new Set(['0010', '0021', '0211', '0213', '0220', '0120', '2010', '3010', '3020', '3030', '3610', '3620'])
 const EINHEIT_BEL = new Set(['1021', '1022', '1024', '1100'])
-const ZAHNARBEIT_BEL = /^(1013|1021|1022|1024|1026|1100|1200|1201)$/
+const ZAHNARBEIT_BEL = /^(1013|1021|1022|1023|1024|1026|1100|1200|1201)$/
 
 let zaehler = 0
 function pos(ebene: Ebene, nr: string, zahn: string, anzahl = 1): Position {
@@ -305,6 +305,17 @@ export function therapieplanAnwenden(regel: RegelErgebnis, zaehne: Record<string
       return { ...l, anker: m ? pfeilerIm(m, plan) : [l.links, l.rechts].filter(istPfeiler) }
     })
     const brueckenAnker = new Set(bruecken.flatMap((b) => b.anker))
+    // Adhäsivbrücken (Glieder ABV/ABM, Flügel A). Ist die Brücke so, wie sie geplant ist, Regelversorgung (Metallgerüst, siehe
+    // adhaesiv.ts), bleibt alles BEMA/BEL. Weicht sie ab – Keramikgerüst (gleichartig) oder Brücke statt Prothese (andersartig) –,
+    // rechnet sie laut DPF 3.2.3 mit GOZ 5150 je Brücke, ohne BEMA 93a/93b, ohne Provisorium und ohne 5070/5140.
+    const adhBruecken = bruecken.filter((b) => b.zaehne.every((z) => /^AB[VM]?$/.test(plan(z))))
+    const adhGeaendert = adhBruecken.filter((b) => [...b.zaehne, ...b.anker].some((z) => tp[z]))
+    const adhZaehne = new Set(adhGeaendert.flatMap((b) => [...b.zaehne, ...b.anker.filter((z) => plan(z) === 'A')]))
+    for (const b of adhGeaendert) {
+      entfernen((p) => p.ebene === 'BEMA' && /^93[ab]$/.test(p.nr) && p.zahn === spanne(b.zaehne))
+      neu.push(pos('GOZ', '5150', spanne(b.zaehne)))
+      hinweis(`Adhäsivbrücke für Zahn ${b.zaehne.join(', ')}: zahnärztlich GOZ 5150 je Brücke (laut DPF 3.2.3), Flügel und Brückenglied nach BEB.`)
+    }
     const stege = laeufe((z) => STEGZAHN.test(plan(z)))
     const stegAnker = new Set(stege.flatMap((s) => [s.links, s.rechts]).filter((x): x is string => !!x))
 
@@ -356,7 +367,7 @@ export function therapieplanAnwenden(regel: RegelErgebnis, zaehne: Record<string
 
     // ---- Zähne mit eigener Planung oder als Teil einer andersartigen Versorgung ----
     for (const z of sitz) {
-      if (!tp[z] && !anders.has(z)) continue
+      if (!tp[z] && !anders.has(z) && !adhZaehne.has(z)) continue
       const k = plan(z)
       const andersZ = anders.has(z)
       const hatte19 = positionen.some((p) => p.ebene === 'BEMA' && p.nr === '19' && p.zahn === z)
@@ -375,7 +386,6 @@ export function therapieplanAnwenden(regel: RegelErgebnis, zaehne: Record<string
         }
       }
       if (!k || PROTHESENZAHN.test(k) || k === 'H' || k === 'R' || k === ')(') continue
-      if (k === 'A') hinweis('Adhäsivbrücke: GOZ 5150 (erste Spanne) bzw. 5160 (jede weitere) je Spanne ansetzen.')
       const zuo = TP_ZUORDNUNG[k]
       if (!zuo) {
         hinweis(`Für Therapiekürzel ${k} (Zahn ${z}) ist keine GOZ/BEB-Zuordnung hinterlegt – bitte manuell ergänzen.`)
@@ -400,6 +410,7 @@ export function therapieplanAnwenden(regel: RegelErgebnis, zaehne: Record<string
     // ---- neue Brücken (nicht in der Regelversorgung) ----
     const regelSpannen = new Set(spannen.map((p) => p.zahn))
     for (const b of bruecken) {
+      if (adhBruecken.includes(b)) continue
       const ankerSpanne = `${b.links && b.anker.includes(b.links) ? b.links : b.zaehne[0]}-${b.rechts && b.anker.includes(b.rechts) ? b.rechts : b.zaehne[b.zaehne.length - 1]}`
       const andersB = b.zaehne.some((z) => anders.has(z))
       if (!regelSpannen.has(ankerSpanne) && (b.zaehne.some((z) => tp[z]) || andersB)) neu.push(pos('GOZ', '5070', spanne(b.zaehne)))
