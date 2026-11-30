@@ -201,6 +201,12 @@ export interface KlinischeAngaben {
   atrophieOK: boolean
   atrophieUK: boolean
   /**
+   * 4.1/4.3: Bei Restzähnen ist eine schleimhautgetragene Deckprothese (Cover-Denture, BEMA 97a/97b) geplant statt der
+   * parodontal-dental abgestützten Prothese mit Modellgussbasis (BEMA 96c, 98g). In der DPF 3.2.3 das Kästchen »Deckprothese«.
+   */
+  deckprotheseOK?: boolean
+  deckprotheseUK?: boolean
+  /**
    * 7.1: Zähne, deren erneuerte Suprakonstruktion Regelversorgung ist (Ausnahmefall Nr. 36 a ZE-Richtlinie:
    * zahnbegrenzte Einzelzahnlücke, keine parodontale Behandlungsbedürftigkeit, Nachbarzähne kariesfrei,
    * nicht überkronungsbedürftig bzw. überkront)
@@ -268,6 +274,16 @@ export interface HkpPlan {
   /** bewusst entfernte Positionen der Regelengine („ebene|nr|zahn“) – kommen beim Neuberechnen nicht wieder */
   ausgeschlossen: string[]
   zuschuss: { bonus: '60' | '70' | '75'; haertefall: boolean }
+  /**
+   * Teilplanung: fehlende Zähne, die in diesem Plan ausdrücklich ohne Ersatz bleiben (bestellt ist z. B. nur eine Brücke,
+   * andere Lücken desselben Kiefers werden nicht versorgt). Festzuschuss und Leistungen gelten nur dem geplanten Teil.
+   */
+  unversorgt?: string[]
+  /**
+   * Zeile R, wie sie auf dem HKP steht, wo sie von der Rechengrundlage in zaehne[z].R abweicht: bei einer Teilplanung die
+   * vollständige Regelversorgung des betroffenen Kiefers (je Zahn dieses Kiefers, auch leer). Von der Regelengine gesetzt.
+   */
+  zeileR?: Record<string, string>
   versorgungsart: 'auto' | Versorgungsart
   fremdlabor: Fremdlabor
   einstellungen: Einstellungen

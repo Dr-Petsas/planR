@@ -13,7 +13,7 @@ import { dsWinPlanText } from './pvsText.ts'
 import { GOZ_KLASSEN_IDS } from './src/gozKlassen.ts'
 import { einstellungenPruefen, LEER, MANDANT_RE, pvsFreiKonten, pvsStehtFest, pvsVon } from './src/einstellungen.ts'
 import {
-  PVS_BEFUND, PVS_OFFEN, PVS_CONNECTOR, PVS_PLANER, PVS_SUCHE, NACHSTELL_PATIENT, bridgeFolgtEinstellung, bridgeKann, bridgeKannGemeldet, bridgePvsGemeldet, bridgeSollPvs, bridgeWaehlen, nachstellen, planInsPvsMoeglich, pvsFuerBridge, befundAuftrag, befundAusPvs, hkpFuerPvs, patientWaehlen, vermerkText, type PlanPatient, type PvsBefund, type PvsTreffer, type PvsVermerk, type PvsWahl,
+  PVS_BEFUND, PVS_OFFEN, PVS_CONNECTOR, PVS_PLANER, PVS_SUCHE, TEILPLANUNG_NUR_GEPLANT, zeileRNurGeplant, NACHSTELL_PATIENT, bridgeFolgtEinstellung, bridgeKann, bridgeKannGemeldet, bridgePvsGemeldet, bridgeSollPvs, bridgeWaehlen, nachstellen, planInsPvsMoeglich, pvsFuerBridge, befundAuftrag, befundAusPvs, hkpFuerPvs, patientWaehlen, vermerkText, type PlanPatient, type PvsBefund, type PvsTreffer, type PvsVermerk, type PvsWahl,
 } from './src/pvs.ts'
 import { patientFuerLesen } from './src/pvsLesen.ts'
 import { zaehlungSicher } from './src/pvsZaehlung.ts'
@@ -1049,7 +1049,8 @@ async function insPvs(req: IncomingMessage, w: Wer, modul: string, nummer: strin
     if (!wahl.id) return json(res, wahl.status ?? 409, { ok: false, meldung: wahl.meldung })
 
     // DS-Win nimmt HKPs nur über den Import-Endpunkt mit Schreibfreigabe an (Connector mit --enable-write).
-    const gesendet = hkpFuerPvs(plan, r.daten.ergebnis as Record<string, unknown>)
+    const ergebnis = r.daten.ergebnis as Record<string, unknown>
+    const gesendet = hkpFuerPvs(plan, ergebnis, pvs.id)
     const anlage = await c.rufen<{ number?: number; hinweise?: string[] }>(`/patients/${encodeURIComponent(wahl.id)}/hkps${dampsoft ? '/import' : ''}`, {
       method: 'POST', body: { json: gesendet }, ms: SCHREIB_MS,
       headers: dampsoft ? { 'X-DSWIN-EDIT': '1' } : undefined,
@@ -1069,7 +1070,8 @@ async function insPvs(req: IncomingMessage, w: Wer, modul: string, nummer: strin
       : pvs.id === 'cgm-z1pro'
         ? `Dort: Patient (Nr. ${wahl.id}) öffnen und Plan ${vermerk.planNr} in der Planauswahl neu laden.`
         : `Dort: Patient (Nr. ${wahl.id}) → Prothetik → Plan ${vermerk.planNr} öffnen.`
-    const hinweise = anlage.daten.hinweise?.length ? ` Hinweise: ${anlage.daten.hinweise.join(' ')}` : ''
+    const zuSagen = [...(anlage.daten.hinweise ?? []), ...(zeileRNurGeplant(plan, ergebnis, pvs.id) ? [TEILPLANUNG_NUR_GEPLANT] : [])]
+    const hinweise = zuSagen.length ? ` Hinweise: ${zuSagen.join(' ')}` : ''
     json(res, 200, { ok: true, meldung: `HKP ${fremd ? 'von' : 'für'} ${wer} in ${pvs.name} als Plan Nr. ${vermerk.planNr} angelegt. ${dort}${hinweise}` })
   } catch (e) {
     json(res, 503, { ok: false, meldung: stumm(c, e) })

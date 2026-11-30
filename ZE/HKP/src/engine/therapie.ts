@@ -130,6 +130,29 @@ export function andersartig(r: string, tp: string, prothesenKiefer: boolean): bo
   return a !== b
 }
 
+/** Krone der Regelversorgung am Zahn (Befund 1.1), auch als Klammerzahn der Prothese */
+const REGELKRONE = /^KV?H?$/
+/** Teleskop- oder Konuskrone auf dem natürlichen Zahn */
+const TELESKOP = /^T(V|M|Z|ZV)?$/
+
+/**
+ * Ausnahme nach Anlage 2 BMV-Z (Kompendium 5.5, S. 5-04, und 9-40): Sieht die Regelversorgung einen herausnehmbaren Zahnersatz
+ * nur mit Halte- und Stützelementen vor (Befund 3.1 ohne 3.2), machen Verbindungselemente die Versorgung andersartig –
+ * »dies gilt nicht, wenn an allen Ankerzähnen Befunde nach der Nr. 1.1 ansetzbar sind. In diesen Fällen gilt die Versorgung
+ * als gleichartig.« Laut DPF 3.2.3 (erfundene Lagen GA03–GA07, GA10–GA13, GA24, GA26, GA27 in
+ * pruefsammlung/dpf-3.2.3-therapie.json): Teleskope an Zähnen, deren Zeile R eine Krone führt, sind gleichartig; trägt auch
+ * nur ein Zahn ohne Kronenbefund (Zeile R: H) ein Verbindungselement, ist die Versorgung andersartig.
+ * Liefert die Zähne eines Kiefers, deren Teleskop danach gleichartig ist.
+ */
+export function teleskopeGleichartig(zaehne: readonly string[], r: (z: string) => string, tp: (z: string) => string): Set<string> {
+  const R = (z: string) => r(z).trim().toUpperCase()
+  const T = (z: string) => tp(z).trim().toUpperCase()
+  if (!zaehne.some((z) => R(z) === 'E') || zaehne.some((z) => kuerzelArt(R(z)) === 'kombi')) return new Set()
+  const traeger = zaehne.filter((z) => T(z) !== R(z) && (TELESKOP.test(T(z)) || GESCHIEBE.test(T(z))))
+  if (!traeger.length || !traeger.every((z) => REGELKRONE.test(R(z)))) return new Set()
+  return new Set(traeger.filter((z) => TELESKOP.test(T(z))))
+}
+
 /**
  * Wendet die Therapieplanung (Zeile TP) auf die Regelversorgung an – nach den Berechnungsbeispielen
  * des KZBV-Kompendiums: Zähne mit abweichender Planung werden nach GOZ/BEB berechnet, gleichartige
@@ -260,7 +283,10 @@ export function therapieplanAnwenden(regel: RegelErgebnis, zaehne: Record<string
     const stegAnker = new Set(stege.flatMap((s) => [s.links, s.rechts]).filter((x): x is string => !!x))
 
     // ---- andersartige Bestandteile ----
-    const anders = new Set(sitz.filter((z) => tp[z] && andersartig(R[z] ?? '', tp[z], regelProthese)))
+    const gleichTeleskop = teleskopeGleichartig(sitz, (z) => R[z] ?? '', (z) => tp[z] ?? R[z] ?? '')
+    if (gleichTeleskop.size)
+      hinweis(`${kieferName}: Teleskopkrone an ${[...gleichTeleskop].join(', ')} statt der Krone der Regelversorgung – gleichartig, weil an allen Ankerzähnen der Befund 1.1 ansetzbar ist (Anlage 2 BMV-Z). Teleskop nach GOZ, Prothese nach BEMA.`)
+    const anders = new Set(sitz.filter((z) => tp[z] && !gleichTeleskop.has(z) && andersartig(R[z] ?? '', tp[z], regelProthese)))
     if (prothese === 'andersartig') {
       for (const z of sitz) {
         const k = plan(z)

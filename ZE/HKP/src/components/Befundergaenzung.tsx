@@ -108,7 +108,7 @@ export function Befundergaenzung({ plan, setPlan, onAbformung }: Props & { onAbf
   const setReps = (f: (r: HkpPlan['reparaturen']) => HkpPlan['reparaturen']) => setPlan((p) => ({ ...p, reparaturen: f(p.reparaturen) }))
   const spaeter = plan.positionen.filter((p) => p.nachtraeglich && !p.auto)
   const anzahl = k.stiftKonfektioniert.length + k.stiftGegossen.length + k.stiftAdhaesiv.length + k.disparallel.length
-    + [k.metallbasisOK, k.metallbasisUK, k.stuetzstift, k.atrophieOK, k.atrophieUK].filter(Boolean).length + reps.length + spaeter.length
+    + [k.metallbasisOK, k.metallbasisUK, k.stuetzstift, k.atrophieOK, k.atrophieUK, k.deckprotheseOK, k.deckprotheseUK].filter(Boolean).length + reps.length + spaeter.length
     + (k.supraRegel?.length ?? 0)
   /** Befund 7.1: erneuerungsbedürftige Implantatkronen in einer Einzelzahnlücke – plus bereits gesetzte */
   const supraRegel = k.supraRegel ?? []
@@ -124,9 +124,11 @@ export function Befundergaenzung({ plan, setPlan, onAbformung }: Props & { onAbf
   const zeigeDisparallel = rel.pfeiler.length > 0 || k.disparallel.length > 0
   const zeigeProtheseAbformung = rel.prothese.length > 0 || !!plan.abformungProthese
   const metallKiefer = kieferFuer(rel.deckprothese, 'metallbasisOK', 'metallbasisUK')
+  /** Deckprothese statt Modellgussbasis: nur, wo noch Restzähne stehen */
+  const deckKiefer = kieferFuer(rel.deckprothese.filter((x) => !rel.zahnlos.includes(x)), 'deckprotheseOK', 'deckprotheseUK')
   const atrophieKiefer = kieferFuer(rel.zahnlos, 'atrophieOK', 'atrophieUK')
   const zeigeStuetzstift = rel.prothese.length > 0 || k.stuetzstift
-  const zeigeKiefer = metallKiefer.length > 0 || atrophieKiefer.length > 0 || zeigeStuetzstift
+  const zeigeKiefer = metallKiefer.length > 0 || deckKiefer.length > 0 || atrophieKiefer.length > 0 || zeigeStuetzstift
   const passtNicht = (passend: boolean) => (passend ? '' : ' be-unpassend')
   const einheiten = kronenEinheiten(plan.positionen.map((p) => ({ zahn: p.zahn, ebene: p.ebene, nr: p.nr, labor: laborVon(p, plan) })))
   const materialOffen = einheiten.filter((e) => !werkstoffVon(e, plan.werkstoffe).gewaehlt).length
@@ -146,6 +148,7 @@ export function Befundergaenzung({ plan, setPlan, onAbformung }: Props & { onAbf
     k.stiftGegossen.length && `1.5: ${k.stiftGegossen.join(', ')}`,
     k.stiftNachtraeglich.length && `Stift nachträglich: ${k.stiftNachtraeglich.join(', ')}`,
     k.disparallel.length && `2.6: ${k.disparallel.join(', ')}`,
+    (k.deckprotheseOK || k.deckprotheseUK) && `Deckprothese: ${[k.deckprotheseOK && 'OK', k.deckprotheseUK && 'UK'].filter(Boolean).join(', ')}`,
     (k.metallbasisOK || k.metallbasisUK) && `4.5: ${[k.metallbasisOK && 'OK', k.metallbasisUK && 'UK'].filter(Boolean).join(', ')}`,
     k.stuetzstift && '4.9',
     (k.atrophieOK || k.atrophieUK) && `7.6: ${[k.atrophieOK && 'OK', k.atrophieUK && 'UK'].filter(Boolean).join(', ')}`,
@@ -228,6 +231,7 @@ export function Befundergaenzung({ plan, setPlan, onAbformung }: Props & { onAbf
         {zeigeKiefer && (
         <div className="be-karte">
           <h4>Prothese / Kiefer</h4>
+          {deckKiefer.length > 0 && <div className={passtNicht(rel.deckprothese.length > 0).trim()}>{kieferZeile('4.1/4.3', 'Deckprothese', 'Schleimhautgetragene Deckprothese (Cover-Denture, BEMA 97a/97b) statt der Prothese mit Modellgussbasis (BEMA 96c, 98g)', kieferSchalter(deckKiefer, 'deckprotheseOK', 'deckprotheseUK'))}</div>}
           {metallKiefer.length > 0 && <div className={passtNicht(rel.deckprothese.length > 0).trim()}>{kieferZeile('4.5', 'Metallbasis', 'Metallbasis notwendig (Total-/Deckprothese)', kieferSchalter(metallKiefer, 'metallbasisOK', 'metallbasisUK'))}</div>}
           {atrophieKiefer.length > 0 && <div className={passtNicht(rel.zahnlos.length > 0).trim()}>{kieferZeile('7.6', 'Atrophie zahnlos', 'Atrophierter zahnloser Kiefer (Nr. 36)', kieferSchalter(atrophieKiefer, 'atrophieOK', 'atrophieUK'))}</div>}
           {zeigeStuetzstift && <div className={passtNicht(rel.prothese.length > 0).trim()}>{kieferZeile('4.9', 'Stützstiftregistrierung', 'Stützstiftregistrierung bei schwieriger Kieferrelation', schalter('stuetzstift', 'ja'))}</div>}

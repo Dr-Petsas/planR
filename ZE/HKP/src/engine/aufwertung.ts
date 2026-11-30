@@ -14,7 +14,10 @@ import { bereich } from './zusatzleistungen'
  * Eine leere Therapieplanung ist die Regelversorgung. Eine schon eingetragene TP würde
  * gleichartig oder andersartig, deshalb wird sie dabei geleert.
  */
-export function regelversorgungPlanen(plan: HkpPlan): { plan: HkpPlan; hinweise: string[] } {
+export function regelversorgungPlanen(alt: HkpPlan): { plan: HkpPlan; hinweise: string[] } {
+  // »Regelversorgung planen« plant den ganzen Befund: eine frühere Teilplanung (unversorgte Lücken) gilt nicht weiter.
+  const { unversorgt: _teil, ...ganz } = alt
+  const plan: HkpPlan = ganz
   const regel = regelversorgungErmitteln(plan.zaehne, regelOptionen(plan))
   // Lässt sich die Regelversorgung aus dem Befund nicht sicher bestimmen, darf keine frühere stehen bleiben.
   if (regel.fehler?.length) return { plan: regelUebernehmen({ ...plan, versorgungsart: 'auto' }, regel), hinweise: regel.hinweise }
@@ -38,8 +41,11 @@ export function regelUebernehmen(p: HkpPlan, regel: RegelErgebnis, zaehne: Recor
       ...(labor && (x.ebene === 'BEL' || x.ebene === 'BEB') ? { labor } : {}),
     }
   }).filter((x) => !(p.fremdlabor.import && (x.ebene === 'BEL' || x.ebene === 'BEB' || x.ebene === 'MAT') && laborVon(x, p) === 'fremd'))
+  const { zeileR: _vorher, ...ohne } = p
   return {
-    ...p,
+    ...ohne,
+    // Teilplanung: Zeile R des HKP (vollständige Regelversorgung des Kiefers) neben der Rechengrundlage in zaehne[z].R
+    ...(regel.zeileR && Object.keys(regel.zeileR).some((z) => regel.zeileR![z] !== (regel.R[z] ?? '')) ? { zeileR: regel.zeileR } : {}),
     zaehne: Object.fromEntries(Object.entries(zaehne).map(([z, v]) => [z, { ...v, R: regel.R[z] ?? '' }])),
     befunde: [...regel.befunde, ...p.befunde.filter((b) => !b.auto)],
     positionen: [...neu, ...p.positionen.filter((x) => !x.auto)],

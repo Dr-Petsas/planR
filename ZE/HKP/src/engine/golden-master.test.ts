@@ -191,6 +191,8 @@ describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
     `)
   })
 
+  // Stand 30.11.2026: BEMA 98a und BEL 0211 (Abformung mit individuellem Löffel) gehören zu jeder Modellgussprothese –
+  // laut DPF 3.2.3 (erfundene Lage GB02/GB03 in pruefsammlung/dpf-3.2.3-therapie.json), Entscheidung Michael 30.11.2026.
   it('4. Teleskopprothese OK auf 13 und 23 (Restzähne fehlend)', () => {
     const fehlend: Record<string, string> = {}
     for (const z of ['17', '16', '15', '14', '12', '11', '21', '22', '24', '25', '26', '27']) fehlend[z] = 'f'
@@ -208,10 +210,12 @@ describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
           "BEMA:19@13×1=22.50",
           "BEMA:19@23×1=22.50",
           "BEMA:96c@OK×1=136.21",
+          "BEMA:98a@OK×1=34.35",
           "BEMA:98g@OK×1=52.11",
           "BEMA:98h/2@OK×1=59.22",
           "BEL:0010@OK×2=16.90",
           "BEL:0021@OK×1=17.78",
+          "BEL:0211@OK×1=28.87",
           "BEL:0213@OK×1=28.87",
           "BEL:0220@OK×1=8.32",
           "BEL:0120@OK×1=12.42",
@@ -230,19 +234,21 @@ describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
           "MAT:@23×1.8=1.53",
         ],
         "summen": {
-          "bema": 315.05,
-          "eigenanteil": 255.35,
+          "bema": 349.4,
+          "eigenanteil": 320.59,
           "festzuschuss": 1753.93,
-          "gesamt": 2009.28,
+          "gesamt": 2074.52,
           "goz": 673.94,
-          "labor": 1020.29,
+          "labor": 1051.18,
         },
         "versorgungsart": "gleichartig",
       }
     `)
   })
 
-  it('5. Zahnloser Oberkiefer: Totalprothese', () => {
+  // Stand 30.11.2026: Im Befund stehen 18 und 28 noch. Mit Restzähnen ist die Regelversorgung die Prothese mit
+  // Modellgussbasis auf Teleskopen: BEMA 96c, 98g, 98b statt 97a – laut DPF 3.2.3 (erfundene Lage GB01), Kompendium 9-16.
+  it('5. Oberkiefer bis auf 18 und 28 zahnlos: Prothese mit Modellgussbasis auf Teleskopen', () => {
     const fehlend: Record<string, string> = {}
     for (const z of ['17', '16', '15', '14', '13', '12', '11', '21', '22', '23', '24', '25', '26', '27']) fehlend[z] = 'f'
     const r = rechne(fehlend, {})
@@ -253,6 +259,53 @@ describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
           "4.1×1",
           "4.6×1",
           "4.6×1",
+        ],
+        "positionen": [
+          "BEMA:7b×1=22.50",
+          "BEMA:96c@OK×1=136.21",
+          "BEMA:98b@OK×1=67.51",
+          "BEMA:98g@OK×1=52.11",
+          "BEL:0010@OK×2=16.90",
+          "BEL:0021@OK×1=17.78",
+          "BEL:0211@OK×1=28.87",
+          "BEL:0213@OK×1=28.87",
+          "BEL:0220@OK×1=8.32",
+          "BEL:0120@OK×1=12.42",
+          "BEL:2010@OK×1=180.04",
+          "BEL:3010@OK×1=43.44",
+          "BEL:3030@OK×14=43.68",
+          "BEL:3610@OK×1=65.39",
+          "BEL:3620@OK×14=57.26",
+          "BEMA:91d@18×1=225.04",
+          "BEMA:19@18×1=22.50",
+          "BEL:1200@18×1=325.75",
+          "BEMA:91d@28×1=225.04",
+          "BEMA:19@28×1=22.50",
+          "BEL:1200@28×1=325.75",
+          "BEL:9330×2=14.34",
+        ],
+        "summen": {
+          "bema": 773.41,
+          "eigenanteil": 369.82,
+          "festzuschuss": 1654.22,
+          "gesamt": 2024.04,
+          "goz": 0,
+          "labor": 1250.63,
+        },
+        "versorgungsart": "regel",
+      }
+    `)
+  })
+
+  it('5b. Zahnloser Oberkiefer (auch 18 und 28 fehlen): Totalprothese', () => {
+    const fehlend: Record<string, string> = {}
+    for (const z of ['18', '17', '16', '15', '14', '13', '12', '11', '21', '22', '23', '24', '25', '26', '27', '28']) fehlend[z] = 'f'
+    const r = rechne(fehlend, {})
+    expect(r.versorgungsart).toBe('regel')
+    expect(r).toMatchInlineSnapshot(`
+      {
+        "befunde": [
+          "4.2×1",
         ],
         "positionen": [
           "BEMA:7b×1=22.50",
@@ -267,21 +320,15 @@ describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
           "BEL:3020@OK×14=33.32",
           "BEL:3610@OK×1=65.39",
           "BEL:3620@OK×14=57.26",
-          "BEMA:91d@18×1=225.04",
-          "BEMA:19@18×1=22.50",
-          "BEL:1200@18×1=325.75",
-          "BEMA:91d@28×1=225.04",
-          "BEMA:19@28×1=22.50",
-          "BEL:1200@28×1=325.75",
           "BEL:9330×2=14.34",
         ],
         "summen": {
-          "bema": 881.19,
-          "eigenanteil": 254.84,
-          "festzuschuss": 1654.22,
-          "gesamt": 1909.06,
+          "bema": 386.11,
+          "eigenanteil": 44.36,
+          "festzuschuss": 672.52,
+          "gesamt": 716.88,
           "goz": 0,
-          "labor": 1027.87,
+          "labor": 330.77,
         },
         "versorgungsart": "regel",
       }

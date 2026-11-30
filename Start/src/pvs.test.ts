@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { planungAmtlich as planungDerEngine } from '../../ZE/HKP/src/engine/tpAmtlich'
 import { planungAmtlich } from './tpAmtlich'
-import { befundAuftrag, befundAusPvs, bridgeFolgtEinstellung, bridgeKann, bridgeKannGemeldet, bridgePvsGemeldet, bridgeSollPvs, bridgeWaehlen, datumIso, dsWinKuerzel, hkpFuerPvs, nachstellen, patientWaehlen, planInsPvsMoeglich, planungJeZahn, pvsFuerBridge, supraErneuerung, vermerkText } from './pvs'
+import { befundAuftrag, befundAusPvs, bridgeFolgtEinstellung, bridgeKann, bridgeKannGemeldet, bridgePvsGemeldet, bridgeSollPvs, bridgeWaehlen, datumIso, dsWinKuerzel, hkpFuerPvs, nachstellen, patientWaehlen, planInsPvsMoeglich, planungJeZahn, pvsFuerBridge, supraErneuerung, vermerkText, zeileRNurGeplant } from './pvs'
 
 describe('PVS-Vermerk', () => {
   it('ein fremdes Konto wird nur auf der Bridge dieses PCs in DENS nachgestellt', () => {
@@ -261,6 +261,41 @@ describe('PVS-Export: HKP-Daten', () => {
     const eigen = JSON.parse(hkpFuerPvs({ zaehne: { ...zaehne, 14: { B: 'ww', R: 'KV', TP: 'KM' } } }, ergebnis))
     expect(eigen.zaehne['14'].TP).toBe('KM')
     expect(eigen.zaehne['16'].TP).toBe('')
+  })
+
+  // Teilplanung (Michael 30.11.2026): bestellt ist nur die Brücke 13–15, die Lücke 25 bleibt ohne Ersatz. Der Plan führt die
+  // ganze Regelversorgung des Kiefers in zeileR; gerechnet und in TP eingetragen ist nur der geplante Teil.
+  it('Teilplanung: Zeile R geht mit der ganzen Regelversorgung des Kiefers hinaus, Zeile TP nur mit dem geplanten Teil', () => {
+    const ergebnis = { versorgungsart: 'regel', summen: { festzuschuss: 1 }, befunde: [{ nr: '2.1' }], positionen: [{ id: 'b', ebene: 'BEMA', nr: '91b', anzahl: 2, zahn: '13,15' }, { id: 'c', ebene: 'BEMA', nr: '92', anzahl: 1, zahn: '15-13' }] }
+    const zaehne = {
+      15: { B: '', R: 'KV', TP: '' }, 14: { B: 'f', R: 'BV', TP: '' }, 13: { B: '', R: 'KV', TP: '' },
+      24: { B: '', R: '', TP: '' }, 25: { B: 'f', R: '', TP: '' }, 26: { B: '', R: '', TP: '' },
+    }
+    const zeileR = { 15: 'KV', 14: 'BV', 13: 'KV', 24: 'KV', 25: 'BV', 26: 'K' }
+    const d = JSON.parse(hkpFuerPvs({ zaehne, unversorgt: ['25'], zeileR }, ergebnis))
+    expect(Object.fromEntries(Object.entries(d.zaehne).map(([z, v]) => [z, (v as { R: string }).R]))).toEqual(zeileR)
+    expect(d.zaehne['14']).toMatchObject({ R: 'BV', TP: 'BV', planung: 'BV' })
+    expect(d.zaehne['25']).toMatchObject({ R: 'BV', TP: '', planung: '' })
+    expect(d.zaehne['24']).toMatchObject({ R: 'KV', TP: '', planung: '' })
+    // ohne zeileR bleibt alles wie bisher
+    expect(JSON.parse(hkpFuerPvs({ zaehne }, ergebnis)).zaehne['25']).toMatchObject({ R: '', TP: '' })
+    // DS-Win und Z1 wie oben; DENS führt bei reiner Regelversorgung keine Zeile TP (Bridge, DensHkp.EncodeHkpBundle) –
+    // die ganze Regelversorgung in Zeile R läse sich dort als geplant. DENS bekommt nur den geplanten Teil, mit Hinweis.
+    const plan = { zaehne, unversorgt: ['25'], zeileR }
+    expect(JSON.parse(hkpFuerPvs(plan, ergebnis, 'dampsoft')).zaehne['25'].R).toBe('BV')
+    expect(JSON.parse(hkpFuerPvs(plan, ergebnis, 'cgm-z1pro')).zaehne['25'].R).toBe('BV')
+    expect(zeileRNurGeplant(plan, ergebnis, 'dampsoft')).toBe(false)
+    expect(zeileRNurGeplant(plan, ergebnis)).toBe(false)
+    const dens = JSON.parse(hkpFuerPvs(plan, ergebnis, 'dens'))
+    expect(dens.zaehne['25']).toMatchObject({ R: '', TP: '', planung: '' })
+    expect(dens.zaehne['24']).toMatchObject({ R: '', TP: '' })
+    expect(dens.zaehne['14']).toMatchObject({ R: 'BV', TP: 'BV', planung: 'BV' })
+    expect(zeileRNurGeplant(plan, ergebnis, 'dens')).toBe(true)
+    expect(zeileRNurGeplant({ zaehne }, ergebnis, 'dens')).toBe(false)
+    // andersartig (Brücke statt Prothese): DENS schreibt Zeile TP, dort geht die ganze Regelversorgung in Zeile R hinaus
+    const anders = { ...ergebnis, versorgungsart: 'andersartig' }
+    expect(zeileRNurGeplant(plan, anders, 'dens')).toBe(false)
+    expect(JSON.parse(hkpFuerPvs(plan, anders, 'dens')).zaehne['25']).toMatchObject({ R: 'BV', planung: '' })
   })
 
   it('Zeile TP: Implantat statt Regelbrücke lässt die Anker leer, Regelbrücke und Prothese bleiben', () => {

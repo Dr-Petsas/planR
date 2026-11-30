@@ -160,8 +160,11 @@ export function supraErneuerung(plan: Obj): string[] {
  *
  * Erneuerte Suprakonstruktionen gehen so hinaus, wie sie auf dem HKP stehen (BMV-Z Anlage 14d): Zeile R leer,
  * Suprakonstruktion in Zeile TP, Versorgung andersartig. Im Plan steht das Kürzel als Rechengrundlage in Zeile R.
+ *
+ * Teilplanung (plan.zeileR): Zeile R geht mit der ganzen Regelversorgung des Kiefers hinaus, Zeile TP nur mit dem
+ * geplanten Teil. Ausnahme ist das Ziel »dens« bei reiner Regelversorgung, siehe zeileRNurGeplant.
  */
-export function hkpFuerPvs(plan: Obj, ergebnis: Obj): string {
+export function hkpFuerPvs(plan: Obj, ergebnis: Obj, ziel?: string): string {
   const berechnet = Array.isArray(ergebnis.positionen) ? (ergebnis.positionen as Obj[]) : []
   const zaehne = (plan.zaehne ?? {}) as Record<string, Obj>
   const planung = planungJeZahn(zaehne, berechnet)
@@ -170,11 +173,14 @@ export function hkpFuerPvs(plan: Obj, ergebnis: Obj): string {
   // Nur die Regelversorgung geplant (in Zeile TP steht nichts Eigenes): Zeile TP geht mit Zeile R ausgefüllt hinaus.
   const kz = (s: unknown) => String(s ?? '').trim().toUpperCase()
   const nurRegel = !Object.values(zaehne).some((v) => kz(v.TP) && kz(v.TP) !== kz(v.R))
+  // Teilplanung: Zeile R des HKP zeigt die vollständige Regelversorgung des Kiefers (plan.zeileR), Zeile TP nur den geplanten Teil.
+  const zeileR = (plan.zeileR && typeof plan.zeileR === 'object' && !zeileRNurGeplant(plan, ergebnis, ziel) ? plan.zeileR : {}) as Record<string, unknown>
   return JSON.stringify({
     verwaltung: nur(plan.verwaltung, ['ausstellungsdatum']),
     zuschuss: plan.zuschuss,
     zaehne: Object.fromEntries(Object.entries(zaehne).map(([z, v]) => {
-      const { labor: _weg, ...zahn } = v
+      const { labor: _weg, ...roh } = v
+      const zahn = typeof zeileR[z] === 'string' ? { ...roh, R: zeileR[z] } : roh
       const gezeigt = (amtlich[z]?.TP ?? '').trim() || (nurRegel ? kz(v.R) : '')
       if (!supra.has(z)) return [z, { ...zahn, ...(gezeigt ? { TP: gezeigt } : {}), planung: planung[z] }]
       const tp = gezeigt || String(v.R ?? '').trim()
@@ -189,6 +195,21 @@ export function hkpFuerPvs(plan: Obj, ergebnis: Obj): string {
     },
   })
 }
+
+/**
+ * Teilplanung an ein Praxisprogramm, das bei reiner Regelversorgung keine Zeile TP führt: DENS (Bridge,
+ * DensHkp.EncodeHkpBundle schreibt TP nur bei gleich- und andersartiger Versorgung). Stünde dort die ganze
+ * Regelversorgung des Kiefers in Zeile R, läse sie sich als geplant, obwohl Festzuschuss und Leistungen nur dem
+ * geplanten Teil gelten. DENS bekommt deshalb Zeile R nur für den geplanten Teil, und die Übergabe sagt es.
+ */
+export function zeileRNurGeplant(plan: Obj, ergebnis: Obj, ziel?: string): boolean {
+  if (ziel !== 'dens' || !plan.zeileR || typeof plan.zeileR !== 'object') return false
+  const zaehne = (plan.zaehne ?? {}) as Record<string, Obj>
+  const mehr = Object.entries(plan.zeileR as Record<string, unknown>).some(([z, k]) => String(k ?? '').trim() && String(k).trim() !== String(zaehne[z]?.R ?? '').trim())
+  return mehr && !supraErneuerung(plan).length && ergebnis.versorgungsart === 'regel'
+}
+
+export const TEILPLANUNG_NUR_GEPLANT = 'Teilplanung: Zeile R enthält hier nur den geplanten Teil der Regelversorgung, weil dieses Praxisprogramm bei Regelversorgung keine Zeile TP führt. Die übrigen Lücken des Kiefers bleiben in diesem Plan ohne Ersatz – bitte prüfen.'
 
 /** Planer, deren Plan beim Speichern schon fürs Praxisprogramm gerechnet wird (pvsplan.ts) */
 export const PVS_PLANER: Record<string, string> = {
