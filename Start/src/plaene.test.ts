@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kassenStand, kassenZeileAusBridge, kassenZeileZeigen, KASSE_ERLEDIGT_FRIST_TAGE, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, tagVon, wnaStand, WNA_MIT_ZUSCHUSS, WNA_OHNE_ZUSCHUSS, WNA_UNBEKANNT,
+  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kassenAusschnitt, kassenListeGekuerzt, kassenStand, kassenZeileAusBridge, kassenZeileZeigen, KASSE_ERLEDIGT_FRIST_TAGE, KASSE_HOECHSTENS, KASSE_ZEILEN_SCHRITT, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, tagVon, wnaStand, WNA_MIT_ZUSCHUSS, WNA_OHNE_ZUSCHUSS, WNA_UNBEKANNT,
   spaltenFilterAlsText, spaltenFilterAusText, spaltenFilterLesen, spaltenFiltern, spaltenFilterWorte, spaltenVon, uebersichtPruefen, uebersichtZaehlen,
   type Eingang, type PlanKarte, type SpaltenFilter,
 } from './plaene'
@@ -265,6 +265,51 @@ describe('Pläne', () => {
       expect(kassenZeileZeigen('dampsoft', zeile({ antrag: '2024-05-01' }), 60, heute)).toBe(true)
       expect(kassenZeileZeigen('dampsoft', zeile({ antrag: '2024-05-01', genehmigt: '2024-05-10', wna: 'N' }), 60, heute)).toBe(true)
       expect(kassenZeileZeigen('dens', zeile({ antrag: '2026-04-02' }), 60, heute)).toBe(false)
+    })
+
+    it('alte Pläne bleiben stehen: Auch ein Antrag von vor zehn Jahren ohne Zuschuss ist eine Zeile', () => {
+      const alt = zeile({ antrag: '2016-03-01' })
+      expect(kassenZeileZeigen('dampsoft', alt, KASSE_ERLEDIGT_FRIST_TAGE, new Date('2026-11-29T12:00:00'))).toBe(true)
+      expect(hkpOffenKarten([alt])).toHaveLength(1)
+    })
+
+    it('3.113 Zeilen werden 3.113 Karten, gezeichnet wird in Portionen', () => {
+      const viele = Array.from({ length: 3113 }, (_, i) => zeile({ number: 3113 - i, patient: String(i + 1), antrag: '2016-03-01' }))
+      const karten = hkpOffenKarten(viele)
+      expect(karten).toHaveLength(3113)
+      const erste = kassenAusschnitt(karten, KASSE_ZEILEN_SCHRITT)
+      expect(erste.gezeigt).toHaveLength(300)
+      expect(erste.rest).toBe(2813)
+      expect(erste.gezeigt[0]).toBe(karten[0])
+      const zweite = kassenAusschnitt(karten, 2 * KASSE_ZEILEN_SCHRITT)
+      expect(zweite.gezeigt).toHaveLength(600)
+      expect(zweite.gezeigt[599]).toBe(karten[599])
+      const alle = kassenAusschnitt(karten, 11 * KASSE_ZEILEN_SCHRITT)
+      expect(alle.gezeigt).toBe(karten)
+      expect(alle.rest).toBe(0)
+      // Die Suche läuft über alle Karten, nicht nur über die gezeichneten: Der älteste Plan wird gefunden.
+      expect(planFiltern(karten, '3113', '')).toContain(karten[3112])
+      expect(kassenAusschnitt(planFiltern(karten, '3113', ''), KASSE_ZEILEN_SCHRITT).rest).toBe(0)
+    })
+
+    it('eine kurze Liste oder eine unsinnige Grenze zeichnet nie weniger als die erste Portion', () => {
+      const karten = hkpOffenKarten(Array.from({ length: 40 }, (_, i) => zeile({ number: i + 1, antrag: '2026-09-02' })))
+      expect(kassenAusschnitt(karten, KASSE_ZEILEN_SCHRITT)).toEqual({ gezeigt: karten, rest: 0 })
+      expect(kassenAusschnitt(karten, 0).gezeigt).toHaveLength(40)
+      expect(kassenAusschnitt(Array.from({ length: 301 }, (_, i) => i), Number.NaN)).toMatchObject({ rest: 1 })
+      expect(kassenAusschnitt(Array.from({ length: 301 }, (_, i) => i), -5).gezeigt).toHaveLength(300)
+    })
+
+    it('fehlen Pläne, weiß PlanR das: Gesamtzahl der Bridge, sonst die alte Grenze von 2.000', () => {
+      expect(kassenListeGekuerzt(3113, 3113)).toBe(false)
+      expect(kassenListeGekuerzt(20_000, 20_450)).toBe(true)
+      expect(kassenListeGekuerzt(0, 0)).toBe(false)
+      expect(kassenListeGekuerzt(2000, undefined)).toBe(true)
+      expect(kassenListeGekuerzt(1999, undefined)).toBe(false)
+      expect(kassenListeGekuerzt(2000, 2000)).toBe(false)
+      expect(kassenListeGekuerzt(2000, '2000')).toBe(true)
+      expect(kassenListeGekuerzt(2000, -1)).toBe(true)
+      expect(KASSE_HOECHSTENS).toBeGreaterThanOrEqual(20_000)
     })
   })
 

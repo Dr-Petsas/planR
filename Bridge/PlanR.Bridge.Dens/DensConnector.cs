@@ -105,9 +105,22 @@ public sealed class DensConnector : IConnector
         return result;
     }
 
-    List<object?> HkpsOffen()
+    /// <summary>Sicherung gegen eine ausufernde Antwort. Wie in DS-Win: Die Liste „Bei der Kasse“ ist sonst vollständig.</summary>
+    public const int OffenHoechstens = 20_000;
+
+    Dictionary<string, object?> HkpsOffen()
     {
         var rows = ((List<object?>)Native("open-plans", new Dictionary<string, object?>())!).Cast<Dictionary<string, object?>>();
+        var items = OffenListe(rows, out var gesamt);
+        return new Dictionary<string, object?> { ["items"] = items, ["total"] = gesamt };
+    }
+
+    /// <summary>
+    /// Offene Pläne für die Liste „Bei der Kasse“: neueste zuerst nach Bewilligungs-, sonst Antragsdatum, dann Plannummer
+    /// absteigend. <paramref name="gesamt"/> nennt, wie viele es sind, auch wenn die Sicherung greift.
+    /// </summary>
+    public static List<object?> OffenListe(IEnumerable<Dictionary<string, object?>> rows, out int gesamt)
+    {
         var items = rows.Select(r => new Dictionary<string, object?>
         {
             ["patient"] = r["patient"], ["number"] = r["number"], ["title"] = r["title"],
@@ -124,7 +137,8 @@ public sealed class DensConnector : IConnector
             var cmp = string.CompareOrdinal(string.IsNullOrEmpty(sb) ? Convert.ToString(b["antrag"]) : sb, string.IsNullOrEmpty(sa) ? Convert.ToString(a["antrag"]) : sa);
             return cmp != 0 ? cmp : Convert.ToInt32(b["number"]).CompareTo(Convert.ToInt32(a["number"]));
         });
-        return items.Take(2000).Cast<object?>().ToList();
+        gesamt = items.Count;
+        return items.Take(OffenHoechstens).Cast<object?>().ToList();
     }
 
     Dictionary<string, object?> PraxisKatalog()
@@ -647,7 +661,7 @@ public sealed class DensConnector : IConnector
         }
         try
         {
-            if (pfad == "/hkps/offen") return (200, new Dictionary<string, object?> { ["items"] = HkpsOffen() });
+            if (pfad == "/hkps/offen") return (200, HkpsOffen());
             if (pfad == "/leistungskatalog") return (200, LeistungsKatalog());
             if (pfad == "/praxis/katalog") return (200, PraxisKatalog());
             if (pfad == "/patients")
