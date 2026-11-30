@@ -274,6 +274,16 @@ export interface HkpPlan {
   /** bewusst entfernte Positionen der Regelengine („ebene|nr|zahn“) – kommen beim Neuberechnen nicht wieder */
   ausgeschlossen: string[]
   zuschuss: { bonus: '60' | '70' | '75'; haertefall: boolean }
+  /**
+   * Teilplanung: fehlende Zähne, die in diesem Plan ausdrücklich ohne Ersatz bleiben (bestellt ist z. B. nur eine Brücke,
+   * andere Lücken desselben Kiefers werden nicht versorgt). Festzuschuss und Leistungen gelten nur dem geplanten Teil.
+   */
+  unversorgt?: string[]
+  /**
+   * Zeile R, wie sie auf dem HKP steht, wo sie von der Rechengrundlage in zaehne[z].R abweicht: bei einer Teilplanung die
+   * vollständige Regelversorgung des betroffenen Kiefers (je Zahn dieses Kiefers, auch leer). Von der Regelengine gesetzt.
+   */
+  zeileR?: Record<string, string>
   versorgungsart: 'auto' | Versorgungsart
   fremdlabor: Fremdlabor
   einstellungen: Einstellungen

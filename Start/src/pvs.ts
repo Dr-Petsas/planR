@@ -170,11 +170,14 @@ export function hkpFuerPvs(plan: Obj, ergebnis: Obj): string {
   // Nur die Regelversorgung geplant (in Zeile TP steht nichts Eigenes): Zeile TP geht mit Zeile R ausgefüllt hinaus.
   const kz = (s: unknown) => String(s ?? '').trim().toUpperCase()
   const nurRegel = !Object.values(zaehne).some((v) => kz(v.TP) && kz(v.TP) !== kz(v.R))
+  // Teilplanung: Zeile R des HKP zeigt die vollständige Regelversorgung des Kiefers (plan.zeileR), Zeile TP nur den geplanten Teil.
+  const zeileR = (plan.zeileR && typeof plan.zeileR === 'object' ? plan.zeileR : {}) as Record<string, unknown>
   return JSON.stringify({
     verwaltung: nur(plan.verwaltung, ['ausstellungsdatum']),
     zuschuss: plan.zuschuss,
     zaehne: Object.fromEntries(Object.entries(zaehne).map(([z, v]) => {
-      const { labor: _weg, ...zahn } = v
+      const { labor: _weg, ...roh } = v
+      const zahn = typeof zeileR[z] === 'string' ? { ...roh, R: zeileR[z] } : roh
       const gezeigt = (amtlich[z]?.TP ?? '').trim() || (nurRegel ? kz(v.R) : '')
       if (!supra.has(z)) return [z, { ...zahn, ...(gezeigt ? { TP: gezeigt } : {}), planung: planung[z] }]
       const tp = gezeigt || String(v.R ?? '').trim()

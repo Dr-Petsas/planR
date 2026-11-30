@@ -1280,6 +1280,11 @@ function planRechnen(auftrag: HkpAuftrag, teile: HkpAuftrag[], befund: Befund, t
   const andereLuecken = lueckenAusserhalb(teile, befund, tp)
   const nichtErsetzen = [...new Set([...auftrag.erhalten, ...andereLuecken])]
   const unversorgt = andereLuecken.filter((z) => !/8$/.test(z) && (befund[z] === 'f' || befund[z] === 'x'))
+  // Teilbestellung (Entscheidung Michael 30.11.2026): Bestellt ist nur eine Brücke, andere Lücken desselben Kiefers bleiben
+  // ohne Ersatz. Der Plan merkt sich diese Lücken – Zeile R zeigt dann die ganze Regelversorgung des Kiefers, der Planer warnt.
+  const brueckenKiefer = new Set(teile.filter((t) => t.versorgung === 'bruecke').flatMap((t) => [...t.pfeiler, ...(t.glieder ?? [])].map(kieferVon)))
+  const teilbestellung = unversorgt.filter((z) => brueckenKiefer.has(kieferVon(z)))
+  if (teilbestellung.length) plan.unversorgt = teilbestellung
   if (unversorgt.length)
     hinweise.push(`${liste(unversorgt)} ${unversorgt.length > 1 ? 'fehlen' : 'fehlt'} ebenfalls, ${unversorgt.length > 1 ? 'gehören' : 'gehört'} aber nicht zum Auftrag und ${unversorgt.length > 1 ? 'bleiben' : 'bleibt'} ohne Ersatz.`)
   const regelOpt = {

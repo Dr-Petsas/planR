@@ -234,6 +234,7 @@ export function Teil1({ plan, setPlan, ergebnis, listen, onAbformung, onRegelver
         )}
         <Zahnschema
           zaehne={plan.zaehne}
+          zeileR={plan.zeileR}
           onChange={(zahn, aenderung) => setPlan((p) => ({ ...p, zaehne: { ...p.zaehne, [zahn]: { ...(p.zaehne[zahn] ?? { B: '', R: '', TP: '' }), ...aenderung } } }))}
         />
         <Feld titel="Bemerkungen (bei Wiederherstellung Art der Leistung)" className="hb-bemerkungen">

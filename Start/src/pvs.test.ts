@@ -263,6 +263,24 @@ describe('PVS-Export: HKP-Daten', () => {
     expect(eigen.zaehne['16'].TP).toBe('')
   })
 
+  // Teilplanung (Michael 30.11.2026): bestellt ist nur die Brücke 13–15, die Lücke 25 bleibt ohne Ersatz. Der Plan führt die
+  // ganze Regelversorgung des Kiefers in zeileR; gerechnet und in TP eingetragen ist nur der geplante Teil.
+  it('Teilplanung: Zeile R geht mit der ganzen Regelversorgung des Kiefers hinaus, Zeile TP nur mit dem geplanten Teil', () => {
+    const ergebnis = { versorgungsart: 'regel', summen: { festzuschuss: 1 }, befunde: [{ nr: '2.1' }], positionen: [{ id: 'b', ebene: 'BEMA', nr: '91b', anzahl: 2, zahn: '13,15' }, { id: 'c', ebene: 'BEMA', nr: '92', anzahl: 1, zahn: '15-13' }] }
+    const zaehne = {
+      15: { B: '', R: 'KV', TP: '' }, 14: { B: 'f', R: 'BV', TP: '' }, 13: { B: '', R: 'KV', TP: '' },
+      24: { B: '', R: '', TP: '' }, 25: { B: 'f', R: '', TP: '' }, 26: { B: '', R: '', TP: '' },
+    }
+    const zeileR = { 15: 'KV', 14: 'BV', 13: 'KV', 24: 'KV', 25: 'BV', 26: 'K' }
+    const d = JSON.parse(hkpFuerPvs({ zaehne, unversorgt: ['25'], zeileR }, ergebnis))
+    expect(Object.fromEntries(Object.entries(d.zaehne).map(([z, v]) => [z, (v as { R: string }).R]))).toEqual(zeileR)
+    expect(d.zaehne['14']).toMatchObject({ R: 'BV', TP: 'BV', planung: 'BV' })
+    expect(d.zaehne['25']).toMatchObject({ R: 'BV', TP: '', planung: '' })
+    expect(d.zaehne['24']).toMatchObject({ R: 'KV', TP: '', planung: '' })
+    // ohne zeileR bleibt alles wie bisher
+    expect(JSON.parse(hkpFuerPvs({ zaehne }, ergebnis)).zaehne['25']).toMatchObject({ R: '', TP: '' })
+  })
+
   it('Zeile TP: Implantat statt Regelbrücke lässt die Anker leer, Regelbrücke und Prothese bleiben', () => {
     const implantat = planungJeZahn(
       { 35: { R: 'K' }, 36: { B: 'f', R: 'B', TP: 'SK' }, 37: { R: 'K' } },

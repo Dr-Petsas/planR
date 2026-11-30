@@ -9,6 +9,8 @@ const ZEILEN_NAME: Record<Zeile, string> = { TP: 'Therapieplanung', R: 'Regelver
 
 interface Props {
   zaehne: Record<string, ZahnZeilen>
+  /** Teilplanung: Zeile R des HKP (vollständige Regelversorgung des Kiefers), wo sie von der Rechengrundlage abweicht */
+  zeileR?: Record<string, string>
   onChange: (zahn: string, aenderung: Partial<ZahnZeilen>) => void
 }
 
@@ -79,11 +81,12 @@ const RECHTS_OK = OBERKIEFER.slice(8)
 const LINKS_UK = UNTERKIEFER.slice(0, 8)
 const RECHTS_UK = UNTERKIEFER.slice(8)
 
-export function Zahnschema({ zaehne, onChange }: Props) {
+export function Zahnschema({ zaehne, zeileR, onChange }: Props) {
   const lagen = { TP: lagenDerPlanung(zaehne, 'TP'), R: lagenDerPlanung(zaehne, 'R'), B: {} as Record<string, Lage> }
   const nurRegel = !hatEigeneTp(zaehne)
   // Nur Regelversorgung geplant: Zeile TP zeigt, was beim Speichern eingetragen wird (Zeile R).
-  const regel = (n: string, z: Zeile) => (z === 'TP' && nurRegel ? zaehne[n]?.R || undefined : undefined)
+  // Teilplanung: Zeile R zeigt an den nicht geplanten Zähnen die Regelversorgung des Kiefers (grau, nicht gerechnet).
+  const regel = (n: string, z: Zeile) => (z === 'TP' && nurRegel ? zaehne[n]?.R || undefined : z === 'R' && !zaehne[n]?.R ? zeileR?.[n] || undefined : undefined)
   const zeile = (links: string[], rechts: string[], z: Zeile, erste = false) => (
     <tr key={z + links[0]}>
       {erste && <th className="zs-art" rowSpan={8}><span>Art der Versorgung</span></th>}

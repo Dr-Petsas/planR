@@ -18,6 +18,11 @@ export interface RegelErgebnis {
    * Dann sind R, befunde und positionen leer; die Gründe stehen hier und in den Hinweisen.
    */
   fehler?: string[]
+  /**
+   * Teilplanung (Option unversorgt): Zeile R der betroffenen Kiefer, wie sie auf dem HKP steht – die vollständige
+   * Regelversorgung des Kiefers, je Zahn (auch leer). R, befunde und positionen gelten nur dem geplanten Teil.
+   */
+  zeileR?: Record<string, string>
 }
 
 let zaehler = 0
@@ -127,20 +132,25 @@ export interface RegelOptionen {
   nurKiefer?: ('OK' | 'UK')[]
   /** Zähne aus dem Werkzeugfeld erhalten und Lücken außerhalb eines Auftrags auf einzelne Zähne: auch fehlende bleiben ohne Ersatz. */
   nichtErsetzen?: string[]
+  /**
+   * Teilplanung: fehlende Zähne, die in diesem Plan ohne Ersatz bleiben. Gerechnet wird wie mit nichtErsetzen; Zeile R zeigt
+   * trotzdem die vollständige Regelversorgung des Kiefers (Ergebnisfeld zeileR), und ein Hinweis sagt es.
+   */
+  unversorgt?: string[]
   klinisch?: Partial<KlinischeAngaben>
   reparaturen?: Reparatur[]
 }
 
 /** Alle planbezogenen Eingaben der Regelengine außer dem Zahnschema */
-export const regelOptionen = (plan: Pick<HkpPlan, 'weitere' | 'klinisch' | 'reparaturen'>): RegelOptionen =>
-  ({ ...plan.weitere, klinisch: plan.klinisch, reparaturen: plan.reparaturen })
+export const regelOptionen = (plan: Pick<HkpPlan, 'weitere' | 'klinisch' | 'reparaturen'> & Partial<Pick<HkpPlan, 'unversorgt'>>): RegelOptionen =>
+  ({ ...plan.weitere, klinisch: plan.klinisch, reparaturen: plan.reparaturen, ...(plan.unversorgt?.length ? { unversorgt: plan.unversorgt } : {}) })
 
 const fehlerMerker = new Map<string, string[]>()
 /**
  * Gründe, aus denen sich für diesen Befund keine Regelversorgung sicher bestimmen lässt (leer = bestimmbar).
  * Gemerkt je Befund, weil die Rechnung bei jedem Reglerschritt neu läuft.
  */
-export function befundFehler(plan: Pick<HkpPlan, 'zaehne' | 'weitere' | 'klinisch' | 'reparaturen'>): string[] {
+export function befundFehler(plan: Pick<HkpPlan, 'zaehne' | 'weitere' | 'klinisch' | 'reparaturen'> & Partial<Pick<HkpPlan, 'unversorgt'>>): string[] {
   const optionen = regelOptionen(plan)
   const schluessel = JSON.stringify([Object.entries(plan.zaehne).map(([z, v]) => [z, v.B]), optionen])
   let f = fehlerMerker.get(schluessel)
@@ -233,7 +243,39 @@ function lueckeErsetzen(z: string, optionen: RegelOptionen): boolean {
   return !optionen.nichtErsetzen?.includes(z)
 }
 
+/** Fehlende Zähne der Option unversorgt, die in einem gerechneten Kiefer liegen */
+export function unversorgteLuecken(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptionen): string[] {
+  const dran = (z: string) => !optionen.nurKiefer?.length || optionen.nurKiefer.includes(kieferVon(z))
+  const genannt = new Set(optionen.unversorgt ?? [])
+  return [...OBERKIEFER, ...UNTERKIEFER].filter((z) => genannt.has(z) && dran(z) && FEHLEND.has(kuerzel(zaehne[z])))
+}
+
+/**
+ * Regelversorgung aus Zeile B.
+ *
+ * Teilplanung (Option unversorgt, Entscheidung Michael 30.11.2026): Bleiben Lücken eines Kiefers in diesem Plan ohne Ersatz,
+ * gelten Festzuschuss-Befunde und Leistungen nur dem geplanten Teil – »im Datenfeld ›Befunde für Festzuschüsse‹ diejenigen
+ * Befund-Nrn., die für den geplanten Therapieschritt angesetzt werden können« (KZBV-Kompendium, Kapitel 3). Zeile R zeigt
+ * trotzdem die vollständige Regelversorgung des Kiefers (Ergebnisfeld zeileR), damit sichtbar bleibt, was der Befund verlangt.
+ */
 export function regelversorgungErmitteln(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptionen = {}): RegelErgebnis {
+  const offen = unversorgteLuecken(zaehne, optionen)
+  if (!offen.length) return regelRechnen(zaehne, optionen)
+  const voll = regelRechnen(zaehne, { ...optionen, nichtErsetzen: (optionen.nichtErsetzen ?? []).filter((z) => !offen.includes(z)) })
+  const teil = regelRechnen(zaehne, { ...optionen, nichtErsetzen: [...new Set([...(optionen.nichtErsetzen ?? []), ...offen])] })
+  if (teil.fehler?.length || voll.fehler?.length) return teil
+  const zeileR: Record<string, string> = {}
+  const hinweise = [...teil.hinweise]
+  for (const [kiefer, reihe] of [['OK', OBERKIEFER], ['UK', UNTERKIEFER]] as const) {
+    const ohne = reihe.filter((z) => offen.includes(z))
+    if (!ohne.length) continue
+    for (const z of reihe) zeileR[z] = voll.R[z] ?? ''
+    hinweise.push(`${kiefer === 'OK' ? 'Oberkiefer' : 'Unterkiefer'}: Teilplanung – ${ohne.join(', ')} ${ohne.length > 1 ? 'bleiben' : 'bleibt'} in diesem Plan ohne Ersatz. Zeile R zeigt die vollständige Regelversorgung des Kiefers; Festzuschuss und Leistungen gelten nur dem geplanten Teil.`)
+  }
+  return { ...teil, hinweise, zeileR }
+}
+
+function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptionen = {}): RegelErgebnis {
   zaehler = 0
   const R: Record<string, string> = {}
   const befunde: FestzuschussBefund[] = []

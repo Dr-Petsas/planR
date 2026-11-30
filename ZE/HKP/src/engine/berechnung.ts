@@ -4,7 +4,7 @@ import type {
 import { kombinationenPruefen } from './kombinationen'
 import { zusatzleistungen } from './zusatzleistungen'
 import { andersartig, teleskopeGleichartig } from './therapie'
-import { befundFehler } from './regeln'
+import { befundFehler, regelOptionen, unversorgteLuecken } from './regeln'
 import { ALLE_ZAEHNE, OBERKIEFER, UNTERKIEFER, kieferVon } from './zahnschema'
 import { standardBegruendung } from './begruendung'
 import { implantatZaehne, supraAlsRegelversorgung } from './implantat'
@@ -563,6 +563,12 @@ export function berechnen(plan: HkpPlan, listen: Listen): Ergebnis {
   for (const f of befundFehler(plan))
     hinweise.push({ stufe: 'fehler', text: `Keine Regelversorgung gesetzt – ${f} Bitte Zeile B prüfen.` })
   if (!plan.befunde.length) hinweise.push({ stufe: 'fehler', text: 'Ein Antrag ohne Befund-Nr. für Festzuschüsse ist nicht zulässig.' })
+  // Teilplanung: Lücken, die dieser Plan ausdrücklich nicht versorgt – warnen, weil der Festzuschuss an der vollständigen Versorgung hängt
+  for (const [kiefer, name] of [['OK', 'Oberkiefer'], ['UK', 'Unterkiefer']] as const) {
+    const ohne = unversorgteLuecken(plan.zaehne, regelOptionen(plan)).filter((z) => kieferVon(z) === kiefer)
+    if (!ohne.length) continue
+    hinweise.push({ stufe: 'warnung', text: `Teilplanung ${name}: ${ohne.join(', ')} ${ohne.length > 1 ? 'bleiben' : 'bleibt'} in diesem Plan ohne Ersatz. Zeile R zeigt die vollständige Regelversorgung des Kiefers, Festzuschuss und Leistungen gelten nur dem geplanten Teil. Festzuschüsse werden gewährt, wenn die auslösenden Befunde so versorgt sind, dass keine weitere Versorgungsnotwendigkeit besteht (Festzuschuss-Richtlinie A Nr. 2) – bitte prüfen, ob der ganze Befund zu planen ist, gegebenenfalls in Therapieschritten. »Regelversorgung planen« plant den ganzen Befund.` })
+  }
   if (zusatz.positionen.length)
     hinweise.push({ stufe: 'info', text: `Zusätzliche GOZ-Leistungen (${zusatz.positionen.length}): nur berechnen, wenn sie tatsächlich erbracht werden. Sie gehen über die Regelversorgung hinaus – die Versorgung wird gleichartig (Teil 2 ausfüllen, Patient aufklären).` })
   if (fremdNetto > 0) {
