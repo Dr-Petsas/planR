@@ -539,6 +539,8 @@ main { padding: 16px 20px 60px; max-width: 1320px; margin: 0 auto; }
 .zahnschema .zs-zelle input { height: 100%; text-align: center; padding: 0; font-size: 9.5pt; }
 .zahnschema .zs-R input, .zahnschema .zs-TP input { color: var(--hb-wert); }
 .zahnschema .zs-zelle input.ungueltig { background: #ffd9d9; color: #b00; }
+/* Nur Regelversorgung geplant: Zeile TP zeigt Zeile R wie einen Eintrag (so wird sie gespeichert und gedruckt) */
+.hkp-blatt .zahnschema .zs-TP input::placeholder { color: inherit; opacity: 1; font-weight: inherit; }
 .zahnschema .zs-nummern td, .zahnschema .zs-nummern th { background: transparent; font-size: 7.5pt; height: 4.4mm; border: none; }
 .zahnschema .zs-nummern td.zs-luecke { background: var(--hb-m); }
 .zahnschema .zs-nummern td.verblend { box-shadow: none; }
@@ -779,6 +781,7 @@ code { background: #f0f1f3; padding: 0 3px; border-radius: 3px; }
   .hkp-blatt { zoom: 1; box-shadow: none; page-break-after: always; border-top: none; --hb-wert: #000; }
   .hkp-blatt .vorschau { visibility: hidden; }
   .hkp-blatt input::placeholder { color: transparent; }
+  .hkp-blatt .zahnschema .zs-TP input::placeholder { color: inherit; }
   .hkp-seite { gap: 0; }
   .teil2 { padding: 10mm !important; }
   .nur-druck { display: block; }

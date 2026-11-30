@@ -1,9 +1,9 @@
 /** Prüfmodul der Privat-Planer: Regeln, die an jeder Positionsliste gelten. Ausschlüsse kommen vom Server dazu. */
-import { kiName, type KiPosition, type Meldung } from './planKi'
+import { kiName, nieAbhilfe, type KiPosition, type Meldung, type RechnungsHinweis } from './planKi'
 
 export interface PruefOptionen {
-  /** Hinweise der Rechen-Engine des Planers */
-  hinweise?: string[]
+  /** Hinweise der Rechen-Engine des Planers. Als Text gilt die Stufe Info; mit Stufe bleibt ein Fehler ein Fehler. */
+  hinweise?: (string | RechnungsHinweis)[]
   /** der Planer führt Begründungen je Position (§ 10 Abs. 3 GOZ) */
   begruendung?: boolean
   /** Vereinbarung nach § 2 GOZ ist in der Praxis zugelassen */
@@ -57,8 +57,22 @@ export function planPruefen(positionen: KiPosition[], o: PruefOptionen = {}): Me
     const mal = da.length === 2 ? 'zweimal' : `${da.length}-mal`
     m.push({ stufe: 'warnung', art: 'doppelt', ids: da, text: `${kiName(p)} steht ${mal} im Plan${p.zahn ? ' am selben Zahn oder Gebiet' : ' ohne Zahnangabe'}. Zulässig, wenn die Leistung dort mehrfach erbracht wird (je Implantat, Stelle oder Sitzung); sonst ist eine Zeile zu viel.` })
   }
-  for (const h of new Set(o.hinweise ?? [])) m.push({ stufe: 'info', art: 'rechnung', text: h })
   const rang = { fehler: 0, warnung: 1, info: 2 }
+  const texte = new Set<string>()
+  for (const roh of o.hinweise ?? []) {
+    const h: RechnungsHinweis = typeof roh === 'string' ? { stufe: 'info', text: roh } : roh
+    if (!h.text || texte.has(h.text)) continue
+    texte.add(h.text)
+    const ids = (h.ids ?? []).filter((id) => auto.has(id))
+    // Meldet die Zeilenprüfung dasselbe an derselben Position, steht es nicht zweimal da; es gilt die strengere Stufe.
+    const gleich = h.art && h.art !== 'rechnung' && ids.length ? m.findIndex((x) => !!x.art?.startsWith(h.art!) && ids.every((id) => x.ids?.includes(id))) : -1
+    if (gleich >= 0) {
+      if (rang[h.stufe] < rang[m[gleich].stufe]) m[gleich] = { ...m[gleich], stufe: h.stufe }
+      continue
+    }
+    const abhilfe = (h.abhilfe ?? []).filter((name) => !nieAbhilfe(name))
+    m.push({ stufe: h.stufe, art: h.art ?? 'rechnung', text: h.text, ...(ids.length ? { ids } : {}), ...(abhilfe.length ? { abhilfe } : {}) })
+  }
   return m.sort((a, b) => rang[a.stufe] - rang[b.stufe])
 }
 

@@ -1280,7 +1280,17 @@ function planRechnen(auftrag: HkpAuftrag, teile: HkpAuftrag[], befund: Befund, t
     ...(geplant.size ? { nurKiefer: [...geplant] } : {}),
     ...(nichtErsetzen.length ? { nichtErsetzen } : {}),
   }
-  const regel = therapieAnwenden(regelversorgungErmitteln(plan.zaehne, regelOpt), plan.zaehne, plan)
+  let regel = therapieAnwenden(regelversorgungErmitteln(plan.zaehne, regelOpt), plan.zaehne, plan)
+  // Bestellt ist eine Brücke, die Regelversorgung dieses Befunds ist aber eine Prothese (Befund 3.1 oder 4.x). Ohne Eintrag in
+  // Zeile TP stünde die Prothese im Plan, obwohl der Auftrag eine Brücke nennt. Die Brücke bleibt bestellt und steht
+  // ausdrücklich in Zeile TP (andersartige Versorgung, Kompendium 5.4); der Festzuschuss richtet sich weiter nach dem Befund.
+  const stattProthese = teile.filter((t) => t.versorgung === 'bruecke' && (t.glieder ?? []).some((z) => !plan.zaehne[z]?.TP.trim() && regel.R[z] === 'E'))
+  for (const t of stattProthese) {
+    for (const z of t.pfeiler) if (plan.zaehne[z] && !plan.zaehne[z].TP.trim()) plan.zaehne[z] = { ...plan.zaehne[z], TP: imVerblendbereich(z) ? 'KV' : 'K' }
+    for (const z of t.glieder ?? []) if (plan.zaehne[z] && !plan.zaehne[z].TP.trim()) plan.zaehne[z] = { ...plan.zaehne[z], TP: imVerblendbereich(z) ? 'BV' : 'B' }
+    hinweise.push(`Bestellt ist eine Brücke ${liste([...t.pfeiler, ...(t.glieder ?? [])].sort())}. Regelversorgung ist bei diesem Befund eine Prothese – die Brücke steht deshalb als andersartige Versorgung in Zeile TP, der Festzuschuss richtet sich nach dem Befund.`)
+  }
+  if (stattProthese.length) regel = therapieAnwenden(regelversorgungErmitteln(plan.zaehne, regelOpt), plan.zaehne, plan)
   let fertig = regelUebernehmen(plan, regel)
   hinweise.push(...regel.hinweise)
   if (auftrag.verblendung) {

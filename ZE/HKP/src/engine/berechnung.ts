@@ -4,6 +4,7 @@ import type {
 import { kombinationenPruefen } from './kombinationen'
 import { zusatzleistungen } from './zusatzleistungen'
 import { andersartig } from './therapie'
+import { befundFehler } from './regeln'
 import { ALLE_ZAEHNE, kieferVon } from './zahnschema'
 import { standardBegruendung } from './begruendung'
 import { implantatZaehne, supraAlsRegelversorgung } from './implantat'
@@ -104,6 +105,10 @@ export function befundeZusammenfassen(befunde: BerechneterBefund[]): BefundZeile
 export interface Hinweis {
   stufe: 'fehler' | 'warnung' | 'info'
   text: string
+  /** Positionen, an denen der Hinweis hängt (für die KI-Zeile; an der Rechnung ändert das nichts) */
+  ids?: string[]
+  /** gesetzt, wenn die Zeilenprüfung dasselbe meldet oder die Positionen einander ausschließen */
+  art?: 'faktor_ueber_35' | 'faktor_unter_1' | 'ausschluss'
 }
 
 export interface Ergebnis {
@@ -450,8 +455,10 @@ export function rollenMaterial(plan: HkpPlan, positionen: Position[], listen: Li
   }
   const prothesenKiefer = (['OK', 'UK'] as const).filter((k) => positionen.some((p) => p.zahn === k && PROTHESE(p)))
   for (const k of prothesenKiefer) {
+    // Befundklasse 4: Ein fehlender Weisheitszahn trägt in Zeile R ein E, aufgestellt wird er nicht.
+    const total = plan.befunde.some((b) => /^4\.[1-4]$/.test(b.nr) && b.zahnGebiet === k)
     const ersetzt = Object.entries(plan.zaehne)
-      .filter(([z, v]) => kieferVon(z) === k && (v.TP.trim() || v.R || '').toUpperCase() === 'E')
+      .filter(([z, v]) => kieferVon(z) === k && (v.TP.trim() || v.R || '').toUpperCase() === 'E' && !(total && z[1] === '8' && !v.TP.trim()))
       .map(([z]) => z)
     const laborPos = positionen.find((p) => p.zahn === k && (p.ebene === 'BEL' || p.ebene === 'BEB'))
     const labor = laborPos ? laborVon(laborPos, plan) : plan.einstellungen.labor === 'praxis' ? 'eigen' : 'fremd'
@@ -542,11 +549,14 @@ export function berechnen(plan: HkpPlan, listen: Listen): Ergebnis {
   // ---- Prüfungen ----
   hinweise.push(...(listen.hinweise ?? []))
   for (const text of mat.hinweise) hinweise.push({ stufe: text.startsWith('Kronenmaterial nicht') || text.startsWith('Lithium') ? 'warnung' : 'info', text })
-  for (const p of positionen) if (p.fehler) hinweise.push({ stufe: 'fehler', text: p.fehler })
+  for (const p of positionen) if (p.fehler) hinweise.push({ stufe: 'fehler', text: p.fehler, ids: [p.id] })
   const richtpreise = [...new Set(positionen.filter((p) => p.richtpreis).map((p) => p.nr))].sort()
   if (richtpreise.length)
     hinweise.push({ stufe: 'info', text: `BEB ${richtpreise.join(', ')}: Richtpreis der Standardposition – Preis in der BEB-Liste (Preislisten) prüfen und eintragen.` })
   for (const b of befunde) if (b.fehler) hinweise.push({ stufe: 'fehler', text: b.fehler })
+  // Befund, aus dem sich keine Regelversorgung sicher bestimmen lässt: als Fehler zeigen, nicht still übergehen
+  for (const f of befundFehler(plan))
+    hinweise.push({ stufe: 'fehler', text: `Keine Regelversorgung gesetzt – ${f} Bitte Zeile B prüfen.` })
   if (!plan.befunde.length) hinweise.push({ stufe: 'fehler', text: 'Ein Antrag ohne Befund-Nr. für Festzuschüsse ist nicht zulässig.' })
   if (zusatz.positionen.length)
     hinweise.push({ stufe: 'info', text: `Zusätzliche GOZ-Leistungen (${zusatz.positionen.length}): nur berechnen, wenn sie tatsächlich erbracht werden. Sie gehen über die Regelversorgung hinaus – die Versorgung wird gleichartig (Teil 2 ausfüllen, Patient aufklären).` })
@@ -561,8 +571,8 @@ export function berechnen(plan: HkpPlan, listen: Listen): Ergebnis {
     hinweise.push({ stufe: 'warnung', text: 'Zeile B (Befund) ist leer – der Befund des gesamten Gebisses ist anzugeben.' })
   for (const p of positionen.filter((x) => x.ebene === 'GOZ')) {
     const f = p.faktor ?? 0
-    if (f > 3.5) hinweise.push({ stufe: 'warnung', text: `GOZ ${p.nr} (Zahn ${p.zahn || '–'}): Faktor ${f} über 3,5 – schriftliche Vereinbarung nach § 2 GOZ vor Behandlung nötig.` })
-    if (f < 1) hinweise.push({ stufe: 'fehler', text: `GOZ ${p.nr}: Faktor unter 1,0 ist nicht zulässig.` })
+    if (f > 3.5) hinweise.push({ stufe: 'warnung', text: `GOZ ${p.nr} (Zahn ${p.zahn || '–'}): Faktor ${f} über 3,5 – schriftliche Vereinbarung nach § 2 GOZ vor Behandlung nötig.`, ids: [p.id], art: 'faktor_ueber_35' })
+    if (f < 1) hinweise.push({ stufe: 'fehler', text: `GOZ ${p.nr}: Faktor unter 1,0 ist nicht zulässig.`, ids: [p.id], art: 'faktor_unter_1' })
   }
   const begruendet = positionen.filter((p) => p.ebene === 'GOZ' && p.faktorBegruendung)
   if (begruendet.length) {
@@ -571,7 +581,7 @@ export function berechnen(plan: HkpPlan, listen: Listen): Ergebnis {
   }
   const je9050 = new Map<string, number>()
   for (const p of positionen) if (p.ebene === 'GOZ' && p.nr === '9050') for (const z of p.zahn.split(/[^0-9]+/).filter(Boolean)) je9050.set(z, (je9050.get(z) ?? 0) + p.anzahl)
-  for (const [z, n] of je9050) if (n > 3) hinweise.push({ stufe: 'warnung', text: `GOZ 9050 an Implantat ${z}: ${n}× – höchstens dreimal je Implantat und einmal je Sitzung.` })
+  for (const [z, n] of je9050) if (n > 3) hinweise.push({ stufe: 'warnung', text: `GOZ 9050 an Implantat ${z}: ${n}× – höchstens dreimal je Implantat und einmal je Sitzung.`, ids: positionen.filter((p) => p.ebene === 'GOZ' && p.nr === '9050' && p.zahn.split(/[^0-9]+/).includes(z)).map((p) => p.id) })
   const ohne9050 = implantatZaehne(plan.zaehne).filter((z) => !je9050.has(z) && positionen.some((p) => p.ebene === 'GOZ' && p.zahn.split(/[^0-9]+/).includes(z)))
   if (ohne9050.length) hinweise.push({ stufe: 'info', text: `GOZ 9050 fehlt an Implantat ${ohne9050.join(', ')} – in der Regel 2× je Implantat (Abformung und Eingliederung).` })
   if (versorgungsart === 'regel' && (gozHonorar > 0 || bebNetto > 0))
@@ -593,8 +603,9 @@ export function berechnen(plan: HkpPlan, listen: Listen): Ergebnis {
     hinweise.push({ stufe: 'info', text: `Erneuerung der Suprakonstruktion (${supra.join(', ')}): andersartige Versorgung. Auf dem HKP bleibt Zeile R an diesen Zähnen leer, die Suprakonstruktion steht in Zeile TP (BMV-Z Anlage 14d) – so geht der Plan auch an das PVS. Regelversorgung ist sie nur im Ausnahmefall nach Nr. 36 ZE-Richtlinie.` })
   if (plan.zuschuss.haertefall && versorgungsart !== 'regel')
     hinweise.push({ stufe: 'info', text: 'Härtefall bei gleich-/andersartiger Versorgung: Zuschuss ist auf den Festzuschuss in Höhe von 100 % begrenzt.' })
-  if (positionen.some(GIPSMODELL) && positionen.some((p) => p.ebene === 'BEB' && p.nr === '0009'))
-    hinweise.push({ stufe: 'fehler', text: 'Gipsmodell und gedrucktes Modell (BEB 0009) zugleich – entweder klassische Abformung oder Intraoralscan, nie beide Modelle.' })
+  const gedruckt = (p: Position) => p.ebene === 'BEB' && p.nr === '0009'
+  if (positionen.some(GIPSMODELL) && positionen.some(gedruckt))
+    hinweise.push({ stufe: 'fehler', text: 'Gipsmodell und gedrucktes Modell (BEB 0009) zugleich – entweder klassische Abformung oder Intraoralscan, nie beide Modelle.', ids: positionen.filter((p) => GIPSMODELL(p) || gedruckt(p)).map((p) => p.id), art: 'ausschluss' })
   if (!plan.verwaltung.herstellungsort.trim())
     hinweise.push({ stufe: 'warnung', text: 'Herstellungsort bzw. -land des Zahnersatzes fehlt.' })
 

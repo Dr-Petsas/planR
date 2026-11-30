@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ohneRegelInTp, planMitRegelInTp } from '../engine/regelInTp'
 import type { HkpPlan } from '../types'
 import { ALLE_ZAEHNE } from '../engine/zahnschema'
 import { befundOhneStrich, markeLesen } from '../engine/bruecken'
@@ -57,6 +58,8 @@ function abformungMigrieren(p: Partial<HkpPlan>): Pick<HkpPlan, 'abformung' | 'a
 }
 
 /** Ergänzt fehlende Felder, z. B. nach dem Import eines älteren Plans. */
+export { planMitRegelInTp }
+
 export function planNormalisieren(p: Partial<HkpPlan>): HkpPlan {
   const leer = leererPlan()
   return {
@@ -64,7 +67,8 @@ export function planNormalisieren(p: Partial<HkpPlan>): HkpPlan {
     ...p,
     patient: patientMigrieren(p.patient),
     verwaltung: { ...leer.verwaltung, ...p.verwaltung },
-    zaehne: planungAmtlich(Object.fromEntries(ALLE_ZAEHNE.map((z) => {
+    // Gespeicherte Pläne tragen bei reiner Regelversorgung Zeile R auch in Zeile TP; gerechnet wird ohne diese Kopie.
+    zaehne: ohneRegelInTp(planungAmtlich(Object.fromEntries(ALLE_ZAEHNE.map((z) => {
       const zahn = p.zaehne?.[z]
       const d = {
         ...leer.zaehne[z], ...zahn,
@@ -74,7 +78,7 @@ export function planNormalisieren(p: Partial<HkpPlan>): HkpPlan {
       if (!d.TP.includes('-')) return [z, d]
       const m = markeLesen(d.TP)
       return [z, { ...d, TP: m.kuerzel, bAnfang: d.bAnfang || m.bAnfang, bEnde: d.bEnde || m.bEnde }]
-    }))),
+    })))),
     weitere: { ...leer.weitere, ...p.weitere },
     klinisch: { ...leer.klinisch, ...p.klinisch },
     reparaturen: p.reparaturen ?? [],

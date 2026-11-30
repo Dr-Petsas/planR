@@ -212,7 +212,8 @@ describe('PVS-Export: HKP-Daten', () => {
     expect(supraErneuerung({ zaehne, klinisch: { atrophieUK: true } })).toEqual(['13'])
     const d = JSON.parse(hkpFuerPvs({ zaehne, klinisch: { atrophieOK: true, atrophieUK: true } }, ergebnis))
     expect(d.zaehne['33'].R).toBe('SO')
-    expect(d.zaehne['34']).toMatchObject({ B: 'sew', R: 'SE', TP: '' })
+    // Seit 29.11.2026: Ist nur die Regelversorgung geplant, geht Zeile TP mit Zeile R ausgefüllt hinaus (vorher leer).
+    expect(d.zaehne['34']).toMatchObject({ B: 'sew', R: 'SE', TP: 'SE' })
     expect(d.ergebnis.versorgungsart).toBe('gleichartig')
     const hand = JSON.parse(hkpFuerPvs({ zaehne: { 36: { B: 'skw', R: 'SK', TP: '' } }, versorgungsart: 'gleichartig' }, ergebnis))
     expect(hand.zaehne['36'].R).toBe('SK')
@@ -222,17 +223,44 @@ describe('PVS-Export: HKP-Daten', () => {
 
   it('Befund 7.1 im Ausnahmefall Nr. 36 a (klinisch.supraRegel): Implantatkrone bleibt in Zeile R, Plan nicht andersartig', () => {
     const ergebnis = { versorgungsart: 'gleichartig', summen: {}, befunde: [{ nr: '7.1' }], positionen: [{ id: 'b', ebene: 'BEMA', nr: '20b', anzahl: 1, zahn: '21' }] }
-    const zaehne = { 21: { B: 'skw', R: 'SKV', TP: '' }, 22: { B: 'k', R: '', TP: '' }, 36: { B: 'skw', R: 'SK', TP: '' } }
+    const zaehne = { 21: { B: 'skw', R: 'SKV', TP: '' }, 22: { B: '', R: '', TP: '' }, 36: { B: 'skw', R: 'SK', TP: '' } }
     expect(supraErneuerung({ zaehne, klinisch: { supraRegel: ['21'] } })).toEqual(['36'])
     const d = JSON.parse(hkpFuerPvs({ zaehne: { 21: zaehne['21'], 22: zaehne['22'] }, klinisch: { supraRegel: ['21'] } }, ergebnis))
-    expect(d.zaehne['21']).toMatchObject({ B: 'skw', R: 'SKV', TP: '' })
+    // Zeile TP wiederholt die Regelversorgung (seit 29.11.2026, vorher leer)
+    expect(d.zaehne['21']).toMatchObject({ B: 'skw', R: 'SKV', TP: 'SKV' })
     expect(d.ergebnis.versorgungsart).toBe('gleichartig')
+    // Geänderte Erwartung (29.11.2026): Ein überkronter Nachbarzahn (Befund k) ist nicht kariesfrei im Sinne der Nr. 36 a
+    // ZE-Richtlinie – kein Ausnahmefall (Kompendium 9-69; DPF 3.2.3 lässt Zeile R dann leer). Vorher galt k als zulässig.
+    const mitKrone = { 21: zaehne['21'], 22: { B: 'k', R: '', TP: '' } }
+    expect(supraErneuerung({ zaehne: mitKrone, klinisch: { supraRegel: ['21'] } })).toEqual(['21'])
+    const k = JSON.parse(hkpFuerPvs({ zaehne: mitKrone, klinisch: { supraRegel: ['21'] } }, ergebnis))
+    expect(k.zaehne['21']).toMatchObject({ B: 'skw', R: '', TP: 'SKV' })
+    expect(k.ergebnis.versorgungsart).toBe('andersartig')
     // Markierung ohne Voraussetzungen: überkronungsbedürftiger Nachbar, Nachbar-Implantat, kein skw
     expect(supraErneuerung({ zaehne: { 21: zaehne['21'], 22: { B: 'kw', R: 'KV', TP: '' } }, klinisch: { supraRegel: ['21'] } })).toEqual(['21'])
     expect(supraErneuerung({ zaehne: { 24: { B: 'skw', R: 'SKV', TP: '' }, 25: { B: 'skw', R: 'SK', TP: '' } }, klinisch: { supraRegel: ['24', '25'] } })).toEqual(['24', '25'])
     expect(supraErneuerung({ zaehne: { 25: { B: 'sbw', R: 'SBV', TP: '' } }, klinisch: { supraRegel: ['25'] } })).toEqual(['25'])
     // Endständiger Zahn (kein distaler Nachbar) ist keine zahnbegrenzte Lücke
     expect(supraErneuerung({ zaehne: { 18: { B: 'skw', R: 'SK', TP: '' } }, klinisch: { supraRegel: ['18'] } })).toEqual(['18'])
+  })
+
+  it('nur Regelversorgung geplant: Zeile TP geht mit Zeile R ausgefüllt ans Praxisprogramm; eine eigene Planung bleibt unberührt', () => {
+    const ergebnis = { versorgungsart: 'regel', summen: { festzuschuss: 1 }, befunde: [{ nr: '2.1' }], positionen: [{ id: 'b', ebene: 'BEMA', nr: '91b', anzahl: 2, zahn: '14,16' }] }
+    const zaehne = { 14: { B: 'ww', R: 'KV', TP: '' }, 15: { B: 'f', R: 'BV', TP: '' }, 16: { B: 'ww', R: 'K', TP: '' }, 17: { B: '', R: '', TP: '' } }
+    const d = JSON.parse(hkpFuerPvs({ zaehne }, ergebnis))
+    expect(d.zaehne['14']).toMatchObject({ R: 'KV', TP: 'KV' })
+    expect(d.zaehne['15']).toMatchObject({ R: 'BV', TP: 'BV' })
+    expect(d.zaehne['16']).toMatchObject({ R: 'K', TP: 'K' })
+    expect(d.zaehne['17']).toMatchObject({ R: '', TP: '' })
+    // Art der Versorgung, Befunde und Beträge gehen unverändert hinaus
+    expect(d.ergebnis).toMatchObject({ versorgungsart: 'regel', summen: { festzuschuss: 1 }, befunde: [{ nr: '2.1' }] })
+    // schon gefüllt gespeichert: dasselbe Ergebnis
+    const gefuellt = Object.fromEntries(Object.entries(zaehne).map(([z, v]) => [z, { ...v, TP: v.R }]))
+    expect(JSON.parse(hkpFuerPvs({ zaehne: gefuellt }, ergebnis)).zaehne['15']).toMatchObject({ R: 'BV', TP: 'BV' })
+    // eigene Planung an einem Zahn: die übrigen Zähne werden nicht nachgetragen
+    const eigen = JSON.parse(hkpFuerPvs({ zaehne: { ...zaehne, 14: { B: 'ww', R: 'KV', TP: 'KM' } } }, ergebnis))
+    expect(eigen.zaehne['14'].TP).toBe('KM')
+    expect(eigen.zaehne['16'].TP).toBe('')
   })
 
   it('Zeile TP: Implantat statt Regelbrücke lässt die Anker leer, Regelbrücke und Prothese bleiben', () => {

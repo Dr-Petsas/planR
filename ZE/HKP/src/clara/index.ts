@@ -6,6 +6,7 @@ import type { Ebene, HkpPlan, Preisliste } from '../types'
 import { PRAXIS_GOZ_ID, STANDARD_LISTEN, listenFuerPlan } from '../store/preislisten'
 import { belPreise, eigenlaborMischen, praxisGozListe, type PraxisKatalog } from '../store/praxiskatalogDaten'
 import { planNormalisieren } from '../store/plan'
+import { fuellstandWie, planMitRegelInTp } from '../engine/regelInTp'
 import { analogUebernehmen, berechnen, belNrNorm, type Ergebnis, type Listen } from '../engine/berechnung'
 import type { EigenPosition } from '../engine/eigenlabor'
 import { auftragVerstehen, befundAusAuftrag, befundVerstehen, planAusAuftrag, type Befund, type PlanOptionen, type Rueckfrage } from '../engine/auftrag'
@@ -15,7 +16,7 @@ import {
   LABOR_SPRECH, VERBLENDUNG_SPRECH, WERKSTOFF_SPRECH, type Ausfuehrung, type AusfuehrungStand,
 } from '../engine/ausfuehrung'
 
-export { auftragVerstehen, befundAusAuftrag, befundVerstehen, planAusAuftrag, planNormalisieren, berechnen, STANDARD_LISTEN, BEFUND_KUERZEL }
+export { auftragVerstehen, befundAusAuftrag, befundVerstehen, planAusAuftrag, planNormalisieren, planMitRegelInTp, berechnen, STANDARD_LISTEN, BEFUND_KUERZEL }
 export { ausfuehrungIn, ausfuehrungSatz, ausfuehrungVon, systemSprech, LABOR_SPRECH, WERKSTOFF_SPRECH }
 export { befundDatei, befundDateiName } from './befundDatei'
 export { aufZielpreis, preisSpanne, EIGEN_KASSE_MIN, type ReglerStand, type ZielpreisErgebnis } from './zielpreis'
@@ -157,7 +158,8 @@ export function hkpEntwurf(auftragText: string, befund: Befund, optionen: PlanOp
   }
   if (plan.positionen !== r.plan.positionen) hinweise.push('Analogpositionen der Praxis ersetzen die zugehörigen GOZ-Nummern.')
   const ergebnis = rechnen(plan, praxis)
-  return { status: 'ok', plan, ergebnis, zusammenfassung: zusammenfassen(plan, ergebnis), hinweise }
+  // Der Entwurf geht mit ausgefüllter Zeile TP hinaus, wenn nur die Regelversorgung geplant ist (Rechnung unverändert).
+  return { status: 'ok', plan: planMitRegelInTp(plan), ergebnis, zusammenfassung: zusammenfassen(plan, ergebnis), hinweise }
 }
 
 const EINER: Record<string, number> = {
@@ -306,7 +308,7 @@ export function positionAendern(planRoh: HkpPlan, a: Aenderung, praxis: PraxisLi
   const ergebnis = berechnen(neu, listen)
   const nachher = zusammenfassen(neu, ergebnis)
   warnungen.push(...nachher.warnungen.filter((w) => !vorher.warnungen.includes(w)))
-  return { ok: true, plan: neu, ergebnis, beschreibung, vorher, nachher, warnungen }
+  return { ok: true, plan: fuellstandWie(planRoh, neu), ergebnis, beschreibung, vorher, nachher, warnungen }
 }
 
 export type AusfuehrungsErgebnis =
@@ -330,7 +332,7 @@ export function ausfuehrungAendern(planRoh: HkpPlan, a: Ausfuehrung, praxis: Pra
   if (!beschreibung)
     return { ok: false, grund: 'unveraendert', meldung: r.hinweise.length ? r.hinweise.join(' ') : `Das ist schon so geplant: ${ausfuehrungSatz(neu)}.` }
   const warnungen = [...r.hinweise, ...nachher.warnungen.filter((w) => !vorher.warnungen.includes(w))]
-  return { ok: true, plan: r.plan, ergebnis, beschreibung, vorher, nachher, ausfuehrung: neu, warnungen }
+  return { ok: true, plan: fuellstandWie(planRoh, r.plan), ergebnis, beschreibung, vorher, nachher, ausfuehrung: neu, warnungen }
 }
 
 /** Leistungstext sprechbar kürzen: ohne Klammerzusätze, höchstens ~80 Zeichen an einer Wortgrenze. */

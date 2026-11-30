@@ -8,6 +8,7 @@ import { BEB_AUFSCHLAG_MAX, GOZ_HOECHSTSATZ, GOZ_SCHWELLENWERT, berechnen, type 
 import { ZUSATZ_STUFEN } from '../engine/zusatzleistungen'
 import { PRIVAT_STUFE_MAX, privatStufeAnwenden } from '../engine/aufwertung'
 import { planNormalisieren } from '../store/plan'
+import { fuellstandWie } from '../engine/regelInTp'
 import { listenFuer, type PraxisListen } from './index'
 
 export const EIGEN_KASSE_MIN = 50
@@ -97,7 +98,7 @@ export function aufZielpreis(plan: HkpPlan, ziel: number, praxis: PraxisListen =
   }
   const b = beste!
   return {
-    plan: b.plan, ergebnis: b.ergebnis, stand: b.stand, eigenanteil: b.ergebnis.summen.eigenanteil,
+    plan: fuellstandWie(plan, b.plan), ergebnis: b.ergebnis, stand: b.stand, eigenanteil: b.ergebnis.summen.eigenanteil,
     min, max, ziel, unterMin: ziel < min - 0.005, ueberMax: ziel > max + 0.005, hinweise: b.hinweise,
   }
 }

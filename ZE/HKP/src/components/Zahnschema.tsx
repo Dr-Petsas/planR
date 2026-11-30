@@ -1,4 +1,5 @@
 import type { ZahnZeilen } from '../types'
+import { hatEigeneTp } from '../engine/regelInTp'
 import { BEFUND_KUERZEL, OBERKIEFER, THERAPIE_KUERZEL, THERAPIE_VORSCHLAG, UNTERKIEFER, imVerblendbereich } from '../engine/zahnschema'
 import { befundOhneStrich, brueckenLagen, markeLesen, planungText } from '../engine/bruecken'
 
@@ -36,7 +37,7 @@ function lagenDerPlanung(zaehne: Record<string, ZahnZeilen>, zeile: 'TP' | 'R'):
   return lagen
 }
 
-function Zelle({ zahn, zeile, daten, lage, onChange }: { zahn: string; zeile: Zeile; daten: ZahnZeilen | undefined; lage?: Lage; onChange: Props['onChange'] }) {
+function Zelle({ zahn, zeile, daten, lage, regel, onChange }: { zahn: string; zeile: Zeile; daten: ZahnZeilen | undefined; lage?: Lage; regel?: string; onChange: Props['onChange'] }) {
   const roh = daten?.[zeile] ?? ''
   const kuerzel = zeile === 'B' ? befundOhneStrich(roh) : markeLesen(roh.toUpperCase()).kuerzel
   const wert = zeile === 'B' ? kuerzel : planungText(kuerzel, lage)
@@ -56,6 +57,7 @@ function Zelle({ zahn, zeile, daten, lage, onChange }: { zahn: string; zeile: Ze
     <td className={klassen}>
       <input
         value={wert}
+        placeholder={regel}
         list={zeile === 'B' ? 'kuerzel-befund' : 'kuerzel-therapie'}
         aria-label={`${ZEILEN_NAME[zeile]} Zahn ${zahn}`}
         title={ok ? `${beschreibung ?? `${ZEILEN_NAME[zeile]} ${zahn}`}${brueckenTitel}` : `Ungültiges Kürzel „${kuerzel}“`}
@@ -79,13 +81,16 @@ const RECHTS_UK = UNTERKIEFER.slice(8)
 
 export function Zahnschema({ zaehne, onChange }: Props) {
   const lagen = { TP: lagenDerPlanung(zaehne, 'TP'), R: lagenDerPlanung(zaehne, 'R'), B: {} as Record<string, Lage> }
+  const nurRegel = !hatEigeneTp(zaehne)
+  // Nur Regelversorgung geplant: Zeile TP zeigt, was beim Speichern eingetragen wird (Zeile R).
+  const regel = (n: string, z: Zeile) => (z === 'TP' && nurRegel ? zaehne[n]?.R || undefined : undefined)
   const zeile = (links: string[], rechts: string[], z: Zeile, erste = false) => (
     <tr key={z + links[0]}>
       {erste && <th className="zs-art" rowSpan={8}><span>Art der Versorgung</span></th>}
       <th className="zs-label" title={ZEILEN_NAME[z]}>{z}</th>
-      {links.map((n) => <Zelle key={n} zahn={n} zeile={z} daten={zaehne[n]} lage={lagen[z][n]} onChange={onChange} />)}
+      {links.map((n) => <Zelle key={n} zahn={n} zeile={z} daten={zaehne[n]} lage={lagen[z][n]} regel={regel(n, z)} onChange={onChange} />)}
       <td className="zs-luecke" />
-      {rechts.map((n) => <Zelle key={n} zahn={n} zeile={z} daten={zaehne[n]} lage={lagen[z][n]} onChange={onChange} />)}
+      {rechts.map((n) => <Zelle key={n} zahn={n} zeile={z} daten={zaehne[n]} lage={lagen[z][n]} regel={regel(n, z)} onChange={onChange} />)}
       {erste && <th className="zs-hinweis" rowSpan={8}><span>Der Befund ist bei Wiederherstellungs&shy;maßnahmen nicht auszufüllen!</span></th>}
     </tr>
   )
