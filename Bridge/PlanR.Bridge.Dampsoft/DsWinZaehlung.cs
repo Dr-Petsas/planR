@@ -280,6 +280,14 @@ public static partial class DsWinZaehlung
         return tage <= 92 ? "bis3Monate" : tage <= 366 ? "bis1Jahr" : tage <= 1096 ? "bis3Jahre" : "aelter";
     }
 
+    /// <summary>Kalenderquartal eines Tages gegen das heutige, wie der Filter "Quartal" der Maske: nie ein Datum, nur die Lage.</summary>
+    static string Quartal(DateOnly? tag, DateOnly heute)
+    {
+        if (tag is not { } t) return "ohne";
+        var abstand = heute.Year * 4 + (heute.Month - 1) / 3 - (t.Year * 4 + (t.Month - 1) / 3);
+        return abstand < 0 ? "spaeter" : abstand == 0 ? "aktuell" : abstand == 1 ? "vorig" : "frueher";
+    }
+
     static string Menge(int n) => n <= 1 ? "eins" : n == 2 ? "zwei" : n == 3 ? "drei" : "mehr";
 
     static string Klasse(int n) => n <= 0 ? "kein" : Menge(n);

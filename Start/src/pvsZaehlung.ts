@@ -22,13 +22,14 @@ const SCHLUESSEL = new Set([
   'abrechnung', 'zuschuss', 'antrag', 'wna', 'ehkp', 'antragsnummer', 'ursprung', 'eingliederung', 'gutachter', 'alter',
   'ehealth', 'dokumentStatus', 'antwortStatus', 'dokument', 'type', 'subtype', 'status', 'verarb',
   'verbindung', 'weg', 'dokumentType', 'gegenPlan', 'folgen', 'von', 'nach', 'jePlan',
-  'stand', 'antwort', 'praxis', 'form', 'pnr', 'patient', 'filter', 'gelesen', 'archiv', 'fehler',
+  'stand', 'antwort', 'praxis', 'quartal', 'quartalStatus', 'form', 'pnr', 'patient', 'filter', 'gelesen', 'archiv', 'fehler',
   'antwortVerbindung', 'pkAntwort', 'antinr', 'emlinr', 'guid', 'bezug', 'dokuref', 'bezugType', 'verweise', 'stornoref',
 ])
 
 const WOERTER = new Set([
   'leer', 'kein', 'fehlt', 'breit', 'unlesbar', 'ohne', 'bis3Monate', 'bis1Jahr', 'bis3Jahre', 'aelter',
   'passt', 'mehrere', 'plan', 'plannummer', 'erstellt', 'signiert', 'gesendet', 'storniert',
+  'aktuell', 'vorig', 'frueher', 'spaeter',
   'HKPPLAN', 'EHEALTHANT', 'GUIDDAT',
   'STATUS', 'WNA', 'EHKP', 'EXML', 'SEND', 'GA', 'GUEB', 'HKP24', 'TYPE', 'SUBTYPE', 'VERARB',
   'ANTRAG', 'ZUSCHUSS', 'EINGLIED', 'ABRECH', 'GUTACHTER', 'USCHRIFT', 'LETZTEAEND', 'ANTRAGNR', 'UANTRAG', 'MITNR', 'UMITNR', 'URHKPNR',

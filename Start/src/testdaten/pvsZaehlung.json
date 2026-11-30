@@ -1130,6 +1130,86 @@
         }
       ]
     },
+    "quartal": {
+      "merkmale": [
+        "praxis",
+        "type",
+        "quartal"
+      ],
+      "zeilen": [
+        {
+          "praxis": "1",
+          "type": "4",
+          "quartal": "aktuell",
+          "anzahl": 42
+        },
+        {
+          "praxis": "1",
+          "type": "7",
+          "quartal": "aktuell",
+          "anzahl": 6
+        }
+      ]
+    },
+    "quartalStatus": {
+      "merkmale": [
+        "praxis",
+        "type",
+        "quartal",
+        "status",
+        "antwortStatus"
+      ],
+      "zeilen": [
+        {
+          "praxis": "1",
+          "type": "4",
+          "quartal": "aktuell",
+          "status": "G",
+          "antwortStatus": "G",
+          "anzahl": 14
+        },
+        {
+          "praxis": "1",
+          "type": "4",
+          "quartal": "aktuell",
+          "status": "A",
+          "antwortStatus": "A",
+          "anzahl": 8
+        },
+        {
+          "praxis": "1",
+          "type": "4",
+          "quartal": "aktuell",
+          "status": "V",
+          "antwortStatus": "kein",
+          "anzahl": 8
+        },
+        {
+          "praxis": "1",
+          "type": "4",
+          "quartal": "aktuell",
+          "status": "E",
+          "antwortStatus": "kein",
+          "anzahl": 6
+        },
+        {
+          "praxis": "1",
+          "type": "4",
+          "quartal": "aktuell",
+          "status": "M",
+          "antwortStatus": "kein",
+          "anzahl": 6
+        },
+        {
+          "praxis": "1",
+          "type": "7",
+          "quartal": "aktuell",
+          "status": "V",
+          "antwortStatus": "kein",
+          "anzahl": 6
+        }
+      ]
+    },
     "form": {
       "merkmale": [
         "type",

@@ -150,7 +150,7 @@ public sealed class DsWinZaehlungTests : IDisposable
             "leer", "kein", "fehlt", "breit", "unlesbar", "ohne", "bis3Monate", "bis1Jahr", "bis3Jahre", "aelter", "wenige", "fastAlle",
             "HKPPLAN", "EHEALTHANT", "GUIDDAT",
             "abrechnung", "zuschuss", "antrag", "wna", "ehkp", "antragsnummer", "ursprung", "eingliederung", "gutachter", "alter", "von", "nach",
-            "type", "subtype", "status", "verarb", "stand", "antwort", "antworten", "praxis", "fehler", "pnr", "patient", "pkAntwort", "antinr", "emlinr", "guid",
+            "type", "subtype", "status", "verarb", "stand", "antwort", "antworten", "praxis", "quartal", "aktuell", "vorig", "frueher", "spaeter", "fehler", "pnr", "patient", "pkAntwort", "antinr", "emlinr", "guid",
             "antwortStatus", "dokument", "dokumente", "dokumentStatus", "dokumentType", "weg", "gelesen", "archiv", "dokuref", "stornoref", "bezugType", "verweise",
             "passt", "mehrere", "plan", "plannummer", "erstellt", "signiert", "gesendet", "storniert", "eins", "zwei", "drei", "mehr",
         };
@@ -343,6 +343,40 @@ public sealed class DsWinZaehlungTests : IDisposable
         // Dieselbe Plannummer bei einem anderen Patienten ist kein Treffer.
         for (var i = 1; i <= 6; i++) dokumente.Add(DokumentZeile(300 + i, pnr: (5700 + i).ToString(), pat: "9", type: "7"));
         Dokumente(dokumente);
+    }
+
+    [Fact]
+    public void Die_Eintraege_eines_Quartals_stehen_je_Praxis_als_Zahl_da_und_je_Status_ohne_kleine_Zahl()
+    {
+        // Heute ist der 29.11.2026. Im laufenden Quartal 14 Einträge: 9 genehmigt, 2 abgelehnt, 3 versendet ohne Antwort.
+        var dokumente = new List<string[]>();
+        for (var i = 1; i <= 9; i++) dokumente.Add(DokumentZeile(i, status: "G", datum: "20261001"));
+        for (var i = 10; i <= 11; i++) dokumente.Add(DokumentZeile(i, status: "A", datum: "20261117"));
+        for (var i = 12; i <= 14; i++) dokumente.Add(DokumentZeile(i, datum: "20261129"));
+        // Voriges Quartal bis zum letzten Tag, davor, und eines mit Datum nach heute im selben Quartal.
+        for (var i = 15; i <= 22; i++) dokumente.Add(DokumentZeile(i, status: "G", datum: "20260930"));
+        for (var i = 23; i <= 28; i++) dokumente.Add(DokumentZeile(i, status: "G", datum: "20260630"));
+        for (var i = 29; i <= 34; i++) dokumente.Add(DokumentZeile(i, status: "G", datum: "20270101"));
+        Dokumente(dokumente);
+        Plaene();
+        Antworten([]);
+
+        var json = Json();
+        Assert.DoesNotContain("2026", json);
+        Assert.DoesNotContain("2027", json);
+        using var doc = JsonDocument.Parse(json);
+        KeineKleineZahl(doc.RootElement);
+        var dok = doc.RootElement.GetProperty("dokumente");
+        var quartal = Zeilen(dok, "quartal");
+        Assert.Contains(quartal, g => Ist(g, "praxis", "1") && Ist(g, "type", "4") && Ist(g, "quartal", "aktuell") && Anzahl(g, 14));
+        Assert.Contains(quartal, g => Ist(g, "praxis", "1") && Ist(g, "type", "4") && Ist(g, "quartal", "vorig") && Anzahl(g, 8));
+        Assert.Contains(quartal, g => Ist(g, "praxis", "1") && Ist(g, "type", "4") && Ist(g, "quartal", "frueher") && Anzahl(g, 6));
+        Assert.Contains(quartal, g => Ist(g, "praxis", "1") && Ist(g, "type", "4") && Ist(g, "quartal", "spaeter") && Anzahl(g, 6));
+        var status = Zeilen(dok, "quartalStatus");
+        Assert.Contains(status, g => Ist(g, "quartal", "aktuell") && Ist(g, "status", "G") && Ist(g, "antwortStatus", "kein") && Anzahl(g, 9));
+        // Zwei abgelehnte und drei ohne Antwort stehen nicht einzeln da, die Summe bleibt.
+        Assert.DoesNotContain(status, g => Ist(g, "status", "A") || Ist(g, "status", "V"));
+        Assert.Equal(34, status.Sum(g => g.GetProperty("anzahl").GetInt32()));
     }
 
     [Fact]

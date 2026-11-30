@@ -243,6 +243,9 @@ public static partial class DsWinZaehlung
         var mitAntwort = new Kreuz(["type", "antwort"]);
         // Die Maske zeigt eine Praxis, die Zählung alle freigegebenen: dieselbe Zahl noch einmal je Praxis.
         var jePraxis = new Kreuz(["praxis", "type", "antwort"]);
+        // Zweite Zählanzeige der Maske: die Einträge eines Quartals, erst als schmale Zahl, dann je Status.
+        var jeQuartal = new Kreuz(["praxis", "type", "quartal"]);
+        var quartalStatus = new Kreuz(["praxis", "type", "quartal", "status", "antwortStatus"]);
         var form = new Kreuz(["type", "pnr"]);
         var verbindung = new Kreuz(["type", "subtype", "pnr", "patient"]);
         var dokGruppen = new Kreuz(["type", "status", "stand", "antworten", "subtype"]);
@@ -256,7 +259,11 @@ public static partial class DsWinZaehlung
             var zahlAntworten = d.Antworten?.Count ?? 0;
             stand.Dazu(d.Type, d.Stand);
             mitAntwort.Dazu(d.Type, zahlAntworten > 0);
-            jePraxis.Dazu(Wert(d.Praxis.ToString(CultureInfo.InvariantCulture)), d.Type, zahlAntworten > 0);
+            var praxis = Wert(d.Praxis.ToString(CultureInfo.InvariantCulture));
+            var quartal = Quartal(d.Tag, heute);
+            jePraxis.Dazu(praxis, d.Type, zahlAntworten > 0);
+            jeQuartal.Dazu(praxis, d.Type, quartal);
+            quartalStatus.Dazu(praxis, d.Type, quartal, d.Status, Letzte(d.Antworten)?.Status ?? "kein");
             form.Dazu(d.Type, Form(d.Pnr));
             verbindung.Dazu(d.Type, d.Subtype, d.PnrArt, d.Patient.Length > 0 && plaene.Patienten.Contains((d.Praxis, d.Patient)));
             dokGruppen.Dazu(d.Type, d.Status, d.Stand, Klasse(zahlAntworten), d.Subtype);
@@ -329,6 +336,8 @@ public static partial class DsWinZaehlung
                 ["stand"] = stand.Aus(),
                 ["antwort"] = mitAntwort.Aus(),
                 ["praxis"] = jePraxis.Aus(),
+                ["quartal"] = jeQuartal.Aus(),
+                ["quartalStatus"] = quartalStatus.Aus(),
                 ["form"] = form.Aus(),
                 ["verbindung"] = verbindung.Aus(),
                 ["gruppen"] = dokGruppen.Aus(),
