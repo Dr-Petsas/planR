@@ -5,7 +5,7 @@ import { FEHLEND } from './zahnschema'
  *
  * Maßgeblich ist die Planungshilfe der KZBV (DPF 3.2.3), Entscheidung vom 30.11.2026: »im Zweifel die Lösung der
  * Planungshilfe für den exakt nachgestellten Fall«. Nachgestellt sind die erfundenen Lagen GA08, GA09, GA14–GA23, GA25,
- * GC01–GC36 in pruefsammlung/dpf-3.2.3-therapie.json. Danach nimmt die DPF eine Adhäsivbrücke an, wenn
+ * GC01–GC43 in pruefsammlung/dpf-3.2.3-therapie.json. Danach nimmt die DPF eine Adhäsivbrücke an, wenn
  * - sie einen oder zwei nebeneinander fehlende Schneidezähne ersetzt (Befund f oder x) und die Lücke damit geschlossen ist,
  * - an beiden Nachbarzähnen ein Flügel sitzt, beim einzelnen Schneidezahn auch nur an einem (einflügelig),
  * - der Flügelzahn ohne Befund ist oder eine intakte Krone trägt (k), auch als Eckzahn,

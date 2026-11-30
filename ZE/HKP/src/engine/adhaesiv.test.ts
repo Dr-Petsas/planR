@@ -9,7 +9,7 @@
  *
  * Abweichung vom KZBV-Kompendium (5.5, S. 5-04; Protokollnotiz zu BEMA 93): Dort gilt die Adhäsivbrücke mit Metallgerüst für
  * zwei nebeneinander fehlende Schneidezähne ab dem 21. Lebensjahr als gleichartig; die DPF rechnet sie als Regelversorgung
- * (Lagen GC04, GC17). Die Engine folgt der DPF und sagt das im Hinweis.
+ * (Lagen GA17, GC04, GC07). Die Engine folgt der DPF und sagt das im Hinweis.
  */
 import { describe, expect, it } from 'vitest'
 import type { HkpPlan, Preisliste } from '../types'
@@ -70,7 +70,7 @@ describe('Adhäsivbrücke mit Metallgerüst an Schneidezähnen ist Regelversorgu
     expect(r.hinweise.join(' ')).toContain('ZE-Richtlinie Nr. 22')
   })
 
-  it('ein Flügel am einzelnen Schneidezahn: BEMA 93a (GA09, GC01)', () => {
+  it('ein Flügel am einzelnen Schneidezahn: BEMA 93a (GA09, GC02)', () => {
     const r = rechnen(planVon(f(21), { 11: 'A', 21: 'ABV' }))
     expect(r.fehler).toEqual([])
     expect(r.art).toBe('regel')
@@ -167,7 +167,7 @@ describe('Adhäsivbrücke, die die Planungshilfe nicht annimmt: keine Regelverso
   it('die Prüfung selbst: angenommen wird nur, was nachgestellt ist', () => {
     const pruefen = (befund: Record<string, string>, tp: Record<string, string>) => adhaesivPlanung(OBERKIEFER, (z) => befund[z] ?? '', (z) => tp[z] ?? '')
     expect(pruefen(f(21), { 11: 'A', 21: 'ABV', 22: 'A' })).toEqual({ bruecken: [{ glieder: ['21'], fluegel: ['11', '22'], keramik: false }], fehler: [] })
-    // Flügel am Eckzahn und an der intakten Krone (GC02, GC03); nicht erhaltungswürdiger Zahn als Lücke (GC08)
+    // Flügel am Eckzahn und an der intakten Krone (GC01, GC10); nicht erhaltungswürdiger Zahn als Lücke (GC17)
     expect(pruefen({ 12: 'x', 11: 'k' }, { 13: 'A', 12: 'ABM', 11: 'A' })).toEqual({ bruecken: [{ glieder: ['12'], fluegel: ['13', '11'], keramik: true }], fehler: [] })
     // gemeinsamer Flügelzahn zweier Brücken (GC19)
     expect(pruefen(f(12, 21), { 13: 'A', 12: 'ABV', 11: 'A', 21: 'ABV', 22: 'A' }).bruecken).toHaveLength(2)
