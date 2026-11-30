@@ -1,7 +1,7 @@
 import { ortStarten, ortVergessen } from './ort'
 import './style.css'
 import './thema'
-import { ampelStand, ausDswin, betraegeUebernehmen, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, hkpOffenKarten, loeschbar, nummerMitReihe, planDateiLesen, planFiltern, planSortieren, istPlanZeile, spaltenFilterAlsText, spaltenFilterAn, spaltenFilterAusText, spaltenFilterLesen, spaltenFiltern, spaltenFilterWorte, tagVon, uebersichtPruefen, uebersichtZaehlen, type Ampel, type PatientKennung, type PlanDatei, type PlanKarte, type PlanSpalte, type Spalte, type SpaltenFilter } from './plaene'
+import { ampelStand, ausDswin, betraegeUebernehmen, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, hkpOffenKarten, kassenAusschnitt, KASSE_ZEILEN_SCHRITT, loeschbar, nummerMitReihe, planDateiLesen, planFiltern, planSortieren, istPlanZeile, spaltenFilterAlsText, spaltenFilterAn, spaltenFilterAusText, spaltenFilterLesen, spaltenFiltern, spaltenFilterWorte, tagVon, uebersichtPruefen, uebersichtZaehlen, type Ampel, type PatientKennung, type PlanDatei, type PlanKarte, type PlanSpalte, type Spalte, type SpaltenFilter } from './plaene'
 import { BEREICHE, adresse, planerZuModul } from './planer'
 import { LEER, PVS_LISTE, pvsVon, type Einstellungen } from './einstellungen'
 import { PVS_BEFUND, PVS_CONNECTOR, PVS_PLANER, PVS_SUCHE, bridgeFolgtEinstellung, planInsPvsMoeglich } from './pvs'
@@ -48,6 +48,10 @@ let spaltenFilter: SpaltenFilter = {}
 let sortSpalte: PlanSpalte | '' = ''
 let sortRichtung: 'auf' | 'ab' = 'auf'
 let offenKarten: PlanKarte[] = []
+/** So viele Zeilen von „Bei der Kasse“ sind gezeichnet. Geladen sind immer alle; gezeichnet wird in Portionen, damit die Seite schnell bleibt. */
+let offenGrenze = KASSE_ZEILEN_SCHRITT
+/** Das Praxisprogramm hat mehr Pläne, als in einer Antwort ankamen: Die ältesten fehlen. */
+let offenGekuerzt = false
 let offenFehler = ''
 let offenLaeuft = false
 let offenLauf = 0
@@ -758,20 +762,24 @@ async function offenLaden() {
   zeichnen()
   try {
     const r = await fetch('/api/pvs/hkps-offen', { cache: 'no-store' })
-    const d = await r.json() as { ok?: boolean; meldung?: string; plaene?: Parameters<typeof hkpOffenKarten>[0] }
+    const d = await r.json() as { ok?: boolean; meldung?: string; plaene?: Parameters<typeof hkpOffenKarten>[0]; gekuerzt?: boolean }
     if (lauf !== offenLauf) return
     if (planSicht !== 'offen') { offenLaeuft = false; return }
+    offenGrenze = KASSE_ZEILEN_SCHRITT
     if (!r.ok || !d.ok) {
       offenKarten = []
+      offenGekuerzt = false
       offenFehler = d.meldung || `${pvsName()} ist gerade nicht erreichbar.`
     } else {
       offenKarten = hkpOffenKarten(d.plaene ?? [])
+      offenGekuerzt = d.gekuerzt === true
       offenFehler = ''
     }
   } catch {
     if (lauf !== offenLauf) return
     if (planSicht !== 'offen') { offenLaeuft = false; return }
     offenKarten = []
+    offenGekuerzt = false
     offenFehler = `${pvsName()} ist gerade nicht erreichbar.`
   }
   if (lauf !== offenLauf) return
@@ -1851,9 +1859,10 @@ function zeichnen() {
   const sichtbar = sortSpalte ? planSortieren(gefiltert, sortSpalte, sortRichtung) : gefiltert
   // Mit Spaltenfilter zählt die Liste wie die KI-Zeile: nur Pläne, keine laufenden Befund-Zeilen.
   const gesamt = planSicht === 'offen' ? offenKarten.length : plaene.filter((p) => (nachSpalten ? istPlanZeile(p) : p.status !== 'verworfen')).length
-  const planZahl = sichtbar.length === gesamt
+  const ausschnitt = planSicht === 'offen' ? kassenAusschnitt(sichtbar, offenGrenze) : { gezeigt: sichtbar, rest: 0 }
+  const planZahl = (sichtbar.length === gesamt
     ? `${gesamt} ${gesamt === 1 ? 'Plan' : 'Pläne'}`
-    : `${sichtbar.length} von ${gesamt}`
+    : `${sichtbar.length} von ${gesamt}`) + (planSicht === 'offen' && offenGekuerzt ? ', die ältesten fehlen' : '')
   const app = document.querySelector<HTMLDivElement>('#app')!
   const fokus = document.activeElement === document.getElementById('name')
   const cursor = fokus ? (document.getElementById('name') as HTMLInputElement).selectionStart : null
@@ -1920,7 +1929,8 @@ function zeichnen() {
                 ${sortKopf('termin', 'sp-termin', 'Termin')}
                 <span class="sp-aktionen"></span>
               </div>
-              ${listeHtml(sichtbar)}
+              ${listeHtml(ausschnitt.gezeigt)}
+              ${ausschnitt.rest ? `<div class="liste-mehr"><button type="button" class="chip" data-offen-mehr>Weitere ${Math.min(ausschnitt.rest, KASSE_ZEILEN_SCHRITT)} anzeigen</button><span>${ausschnitt.gezeigt.length} von ${sichtbar.length} gezeigt</span></div>` : ''}
             </div>`
           : `<p class="leer">${esc(planSicht === 'offen'
             ? (offenFehler || (offenLaeuft ? `${pvsName()} wird gelesen.` : offenKarten.length ? 'Keine Pläne für diese Auswahl.' : einstellungen.pvs === 'dens' ? `In ${pvsName()} steht kein Plan mit Bewilligungsdatum und ohne Abrechnung.` : `In ${pvsName()} gibt es keinen eingereichten oder genehmigten Plan ohne Abrechnung.`))
@@ -2132,8 +2142,27 @@ function zeichnen() {
   const feld = document.getElementById('name') as HTMLInputElement
   feld.addEventListener('input', () => {
     name = feld.value
+    offenGrenze = KASSE_ZEILEN_SCHRITT
     filterSetzen()
   })
+  if (ausschnitt.rest) {
+    // Nachladen heißt hier: mehr Zeilen zeichnen. Die Liste ist schon vollständig geladen.
+    const mehr = () => {
+      // zeichnen() baut die Liste neu auf: Die Stelle, an der gerade gelesen wird, bleibt stehen.
+      const oben = app.querySelector('.liste')?.scrollTop ?? 0
+      const seite = window.scrollY
+      offenGrenze += KASSE_ZEILEN_SCHRITT
+      zeichnen()
+      const neu = app.querySelector('.liste')
+      if (neu) neu.scrollTop = oben
+      if (window.scrollY !== seite) window.scrollTo(0, seite)
+    }
+    app.querySelector('[data-offen-mehr]')?.addEventListener('click', mehr)
+    const liste = app.querySelector<HTMLElement>('.liste')
+    liste?.addEventListener('scroll', () => {
+      if (liste.scrollTop + liste.clientHeight >= liste.scrollHeight - 400) mehr()
+    }, { passive: true })
+  }
   if (fokus) {
     feld.focus()
     if (cursor != null) feld.setSelectionRange(cursor, cursor)
@@ -2158,6 +2187,7 @@ function zeichnen() {
     if (!spalte) return
     if (sortSpalte === spalte) sortRichtung = sortRichtung === 'auf' ? 'ab' : 'auf'
     else { sortSpalte = spalte; sortRichtung = 'auf' }
+    offenGrenze = KASSE_ZEILEN_SCHRITT
     zeichnen()
   }))
   app.querySelectorAll<HTMLButtonElement>('[data-sicht]').forEach((b) => b.addEventListener('click', () => {

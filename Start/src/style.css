@@ -303,6 +303,7 @@ body.planr-app .aktion.pvs-knopf.aus:hover {
 .sp-sort.sp-betrag { justify-content: flex-end; }
 .liste > .zeile:nth-child(even) { background: #f4f7f8; }
 .liste > .zeile.mit-link:hover { background: #e5f2f4; }
+.liste-mehr { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: var(--grau); font-size: 13px; }
 .kuerzel {
   display: inline-block; min-width: 52px; padding: 4px 8px; border-radius: 8px; text-align: center;
   background: var(--akzent-hell); color: var(--akzent-dunkel); font-weight: 700; font-size: 12px; letter-spacing: .4px;
