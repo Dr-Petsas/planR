@@ -6,25 +6,12 @@ namespace PlanR.Bridge.Dampsoft;
 /// Zählt, wie DS-Win die Kassenstände der Pläne speichert: je Feldbelegung und je Stand eine Anzahl.
 /// Die Antwort trägt nur Anzahlen, feste Wörter und Kennzeichen aus <see cref="Wert"/>. Namen, Geburtsdaten,
 /// Patienten-, Plan- und Antragsnummern und Datumswerte einzelner Pläne werden gelesen, aber nie ausgegeben:
-/// Aus diesen Spalten entsteht nur "belegt" oder "nicht belegt", aus einem Vergleich nur "passt" oder "passt nicht".
-/// Keine Anzahl zwischen 1 und <see cref="Mindestzahl"/> minus 1 steht in der Antwort, auch nicht als Differenz
-/// zweier genannter Zahlen einer Aufteilung.
+/// Aus diesen Spalten entsteht nur "belegt" oder "nicht belegt". Gruppen unter <see cref="Mindestzahl"/>
+/// werden nicht weiter aufgeschlüsselt.
 /// </summary>
-public static partial class DsWinZaehlung
+public static class DsWinZaehlung
 {
     public const int Mindestzahl = 5;
-
-    /// <summary>2: mit e-health-Dokumenten (GUIDDAT) und der Verbindung von Antwort und Dokument zum Plan.</summary>
-    public const int Fassung = 2;
-
-    static readonly string[] AntwortKennzeichen = ["TYPE", "SUBTYPE", "STATUS", "VERARB"];
-    static readonly string[] AntwortBelegbar = ["PLANNR", "PRAXIS", "DATUM", "GUID", "EMLINR", "DATA", "MAILBODY", "EXTFILE"];
-    static readonly string[] DokumentKennzeichen = ["TYPE", "SUBTYPE", "STATUS", "GELESEN", "ARCHIV", "EPASTATUS", "GTYPE", "BEKVART", "KIMINDEX", "PVSWECHSEL"];
-    static readonly string[] DokumentBelegbar =
-    [
-        "PATNR", "DATUM", "PNR", "SIGNDATE", "SENDEDAT", "STORNDAT", "TIMEOUTDAT", "DRUCKDAT", "EMLINR", "ANTINR", "PK_ANTWORT",
-        "DOKUREF", "STORNOREF", "DATA", "SIGNEDDATA", "ERRORMSG", "SIGSTATUS", "PDF", "FREMDNR",
-    ];
 
     /// <summary>Spalten, deren Inhalt als Kennzeichen in die Antwort darf. Jede andere Spalte zählt höchstens als belegt.</summary>
     static readonly Dictionary<string, string[]> Kennzeichen = new(StringComparer.Ordinal)
@@ -32,10 +19,7 @@ public static partial class DsWinZaehlung
         ["HKPPLAN"] = ["STATUS", "WNA", "EHKP", "EXML", "SEND", "GA", "GUEB", "HKP24"],
         ["EHKP"] = ["STATUS", "PLAN_OK", "PA_OK"],
         ["EHKPSTATUS"] = ["STATUS"],
-        ["EHEALTHANT"] = AntwortKennzeichen,
-        ["EHEALTHANT_SWS"] = AntwortKennzeichen,
-        ["GUIDDAT"] = DokumentKennzeichen,
-        ["GUIDDAT_SWS"] = DokumentKennzeichen,
+        ["EHEALTHANT"] = ["TYPE", "SUBTYPE", "STATUS", "VERARB"],
     };
 
     static readonly Dictionary<string, string[]> Belegbar = new(StringComparer.Ordinal)
@@ -44,32 +28,11 @@ public static partial class DsWinZaehlung
         ["HKPPLAN2"] = ["ANTRAGNR", "E_DATUM", "G_DATUM"],
         ["EHKP"] = ["HKPNR", "EHKP_ID"],
         ["EHKPSTATUS"] = ["HKPNR", "DATUM"],
-        ["EHEALTHANT"] = AntwortBelegbar,
-        ["EHEALTHANT_SWS"] = AntwortBelegbar,
-        ["GUIDDAT"] = DokumentBelegbar,
-        ["GUIDDAT_SWS"] = DokumentBelegbar,
+        ["EHEALTHANT"] = ["PLANNR", "PRAXIS", "DATUM"],
     };
 
     /// <summary>Breiter darf eine Kennzeichen-Spalte nicht sein; sonst gilt sie als Textspalte und wird nicht ausgegeben.</summary>
     const int KennzeichenBreite = 6;
-
-    static bool KennzeichenZeichen(char c) => c is >= '0' and <= '9' or >= 'A' and <= 'Z' or >= 'a' and <= 'z' or 'Ä' or 'Ö' or 'Ü' or 'ä' or 'ö' or 'ü' or 'ß';
-
-    static string Text(object? roh) => roh switch
-    {
-        null => "",
-        bool b => b ? "T" : "F",
-        double d => d == Math.Truncate(d) && Math.Abs(d) < 1e15 ? ((long)d).ToString(CultureInfo.InvariantCulture) : "9.9",
-        _ => (Convert.ToString(roh, CultureInfo.InvariantCulture) ?? "").Trim(' ', '\0'),
-    };
-
-    static string FormVon(string s)
-    {
-        var form = new char[Math.Min(s.Length, 8)];
-        for (var i = 0; i < form.Length; i++)
-            form[i] = char.IsDigit(s[i]) ? '9' : char.IsLetter(s[i]) ? 'A' : '?';
-        return "form:" + new string(form) + (s.Length > 8 ? "+" : "");
-    }
 
     /// <summary>
     /// Einziger Weg eines Feldinhalts in die Antwort. Höchstens zwei Buchstaben oder Ziffern bleiben, wie sie sind.
@@ -77,26 +40,20 @@ public static partial class DsWinZaehlung
     /// </summary>
     public static string Wert(object? roh)
     {
-        var s = Text(roh);
+        var s = roh switch
+        {
+            null => "",
+            bool b => b ? "T" : "F",
+            double d => d == Math.Truncate(d) && Math.Abs(d) < 1e15 ? ((long)d).ToString(CultureInfo.InvariantCulture) : "9.9",
+            _ => (Convert.ToString(roh, CultureInfo.InvariantCulture) ?? "").Trim(' ', '\0'),
+        };
         if (s.Length == 0) return "leer";
-        return s.Length <= 2 && s.All(KennzeichenZeichen) ? s : FormVon(s);
+        if (s.Length <= 2 && s.All(c => c is >= '0' and <= '9' or >= 'A' and <= 'Z' or >= 'a' and <= 'z')) return s;
+        var form = new char[Math.Min(s.Length, 8)];
+        for (var i = 0; i < form.Length; i++)
+            form[i] = char.IsDigit(s[i]) ? '9' : char.IsLetter(s[i]) ? 'A' : '?';
+        return "form:" + new string(form) + (s.Length > 8 ? "+" : "");
     }
-
-    /// <summary>Nur die Form, nie der Inhalt: für Spalten, in denen auch ein kurzer Wert eine Nummer sein kann.</summary>
-    public static string Form(object? roh)
-    {
-        var s = Text(roh);
-        return s.Length == 0 ? "leer" : FormVon(s);
-    }
-
-    /// <summary>
-    /// Anzahl für die Antwort. 1 bis Mindestzahl minus 1 wird zu "wenige". Fehlen so wenige zur Gesamtzahl,
-    /// wird sie zu "fastAlle": Sonst ließe sich die kleine Zahl ausrechnen.
-    /// </summary>
-    public static object Knapp(int anzahl, int? gesamt = null) =>
-        anzahl > 0 && anzahl < Mindestzahl ? "wenige"
-        : gesamt is int g && g - anzahl > 0 && g - anzahl < Mindestzahl ? "fastAlle"
-        : anzahl;
 
     sealed class Tabelle
     {
@@ -104,7 +61,7 @@ public static partial class DsWinZaehlung
         public bool Vorhanden;
         public Dictionary<string, DbfField> Felder = new(StringComparer.Ordinal);
         public List<byte[]> Aktiv = [];
-        public int AktivZahl;
+        public int Saetze;
         public int Geloescht;
     }
 
@@ -115,12 +72,12 @@ public static partial class DsWinZaehlung
         var (felder, zeilen, _) = DbfTabelle.Table(pfad);
         t.Vorhanden = true;
         t.Felder = felder;
+        t.Saetze = zeilen.Count;
         foreach (var z in zeilen)
         {
             if (Aktiv(z, felder, encoding)) t.Aktiv.Add(z);
             else t.Geloescht++;
         }
-        t.AktivZahl = t.Aktiv.Count;
         return t;
     }
 
@@ -134,13 +91,6 @@ public static partial class DsWinZaehlung
     {
         if (!t.Felder.ContainsKey(feld)) return null;
         return DbfTabelle.Value(zeile, t.Felder, feld, encoding);
-    }
-
-    /// <summary>Feldinhalt zum Vergleichen innerhalb der Bridge. Geht nie in die Antwort.</summary>
-    static string Inhalt(Tabelle t, byte[] zeile, string feld, string encoding)
-    {
-        try { return Roh(t, zeile, feld, encoding) is { } roh and not bool ? Text(roh) : ""; }
-        catch { return ""; }
     }
 
     static string Kenn(Tabelle t, byte[] zeile, string feld, string encoding)
@@ -168,25 +118,18 @@ public static partial class DsWinZaehlung
         catch { return true; }
     }
 
-    static long Ganz(Tabelle t, byte[] zeile, string feld, string encoding)
+    static int Nummer(Tabelle t, byte[] zeile, string feld, string encoding)
     {
         try
         {
             return Roh(t, zeile, feld, encoding) switch
             {
-                double d when d == Math.Truncate(d) && d > 0 && d < 1e15 => (long)d,
-                long l when l > 0 => l,
-                string s when long.TryParse(s.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n > 0 => n,
+                double d when d == Math.Truncate(d) && d > 0 && d < int.MaxValue => (int)d,
+                string s when int.TryParse(s.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n > 0 => n,
                 _ => 0,
             };
         }
         catch { return 0; }
-    }
-
-    static int Nummer(Tabelle t, byte[] zeile, string feld, string encoding)
-    {
-        var n = Ganz(t, zeile, feld, encoding);
-        return n < int.MaxValue ? (int)n : 0;
     }
 
     static DateOnly? Tag(Tabelle t, byte[] zeile, string feld, string encoding)
@@ -208,40 +151,26 @@ public static partial class DsWinZaehlung
 
     static string Menge(int n) => n <= 1 ? "eins" : n == 2 ? "zwei" : n == 3 ? "drei" : "mehr";
 
-    /// <summary>
-    /// Werte ab der Mindestzahl mit Anzahl. Seltenere nur als Liste, mit einer gemeinsamen Anzahl. Bliebe diese
-    /// gemeinsame Anzahl unter der Mindestzahl, zählt der kleinste häufige Wert mit hinein ("seltenMit").
-    /// </summary>
-    public static Dictionary<string, object?> Verteilung(string feld, IEnumerable<string> werte)
+    /// <summary>Werte ab der Mindestzahl mit Anzahl. Seltenere nur als Liste, mit einer gemeinsamen Anzahl.</summary>
+    static Dictionary<string, object?> Verteilung(string feld, IEnumerable<string> werte)
     {
         var zaehler = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var w in werte) zaehler[w] = zaehler.GetValueOrDefault(w) + 1;
-        var haeufig = zaehler.Where(e => e.Value >= Mindestzahl).OrderByDescending(e => e.Value).ThenBy(e => e.Key, StringComparer.Ordinal).ToList();
+        var haeufig = zaehler.Where(e => e.Value >= Mindestzahl).OrderByDescending(e => e.Value).ThenBy(e => e.Key, StringComparer.Ordinal)
+            .Select(e => (object?)new Dictionary<string, object?>(StringComparer.Ordinal) { ["wert"] = e.Key, ["anzahl"] = e.Value }).ToList();
         var selten = zaehler.Where(e => e.Value < Mindestzahl).OrderBy(e => e.Key, StringComparer.Ordinal).ToList();
-        var summe = selten.Sum(e => e.Value);
-        var mit = new List<string>();
-        while (summe > 0 && summe < Mindestzahl && haeufig.Count > 0)
-        {
-            var kleinster = haeufig[^1];
-            haeufig.RemoveAt(haeufig.Count - 1);
-            mit.Add(kleinster.Key);
-            summe += kleinster.Value;
-        }
-        mit.Sort(StringComparer.Ordinal);
         return new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["feld"] = feld,
-            ["werte"] = haeufig.Select(e => (object?)new Dictionary<string, object?>(StringComparer.Ordinal) { ["wert"] = e.Key, ["anzahl"] = e.Value }).ToList(),
+            ["werte"] = haeufig,
             ["selten"] = selten.Select(e => (object?)e.Key).ToList(),
-            ["seltenMit"] = mit.Cast<object?>().ToList(),
-            ["seltenAnzahl"] = Knapp(summe),
+            ["seltenAnzahl"] = selten.Sum(e => e.Value),
         };
     }
 
     /// <summary>
     /// Kreuztabelle. Eine Gruppe unter der Mindestzahl verliert Merkmal um Merkmal von hinten (null: nicht
-    /// aufgeschlüsselt) und fällt dabei mit anderen kleinen Gruppen zusammen. Bleibt am Ende ein Rest ohne jedes
-    /// Merkmal unter der Mindestzahl, nimmt er die kleinsten übrigen Gruppen auf, bis er sie erreicht.
+    /// aufgeschlüsselt) und fällt dabei mit anderen kleinen Gruppen zusammen, bis sie die Mindestzahl erreicht.
     /// </summary>
     public static Dictionary<string, object?> Gruppen(string[] merkmale, IEnumerable<object?[]> zeilen)
     {
@@ -265,18 +194,11 @@ public static partial class DsWinZaehlung
                 Dazu(k, e.Value.Anzahl);
             }
         }
-        var rest = Schluessel(new object?[merkmale.Length]);
-        while (zaehler.TryGetValue(rest, out var r) && r.Anzahl < Mindestzahl && zaehler.Count > 1)
-        {
-            var kleinste = zaehler.Where(e => e.Key != rest).OrderBy(e => e.Value.Anzahl).ThenBy(e => e.Key, StringComparer.Ordinal).First();
-            zaehler.Remove(kleinste.Key);
-            zaehler[rest] = (r.Merkmale, r.Anzahl + kleinste.Value.Anzahl);
-        }
         var aus = zaehler.Values.OrderByDescending(g => g.Anzahl).ThenBy(g => Schluessel(g.Merkmale), StringComparer.Ordinal).Select(g =>
         {
             var o = new Dictionary<string, object?>(StringComparer.Ordinal);
             for (var i = 0; i < merkmale.Length; i++) o[merkmale[i]] = g.Merkmale[i];
-            o["anzahl"] = Knapp(g.Anzahl);
+            o["anzahl"] = g.Anzahl;
             return (object?)o;
         }).ToList();
         return new Dictionary<string, object?>(StringComparer.Ordinal) { ["merkmale"] = merkmale.Cast<object?>().ToList(), ["zeilen"] = aus };
@@ -289,8 +211,8 @@ public static partial class DsWinZaehlung
         {
             ["tabelle"] = t.Name,
             ["vorhanden"] = t.Vorhanden,
-            ["saetze"] = Knapp(t.AktivZahl),
-            ["geloescht"] = Knapp(t.Geloescht),
+            ["saetze"] = t.Saetze,
+            ["geloescht"] = t.Geloescht,
             ["felder"] = bekannt.Where(t.Felder.ContainsKey).Select(n => (object?)new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["feld"] = n, ["art"] = Wert(t.Felder[n].Kind.ToString()), ["laenge"] = t.Felder[n].Length,
@@ -306,46 +228,18 @@ public static partial class DsWinZaehlung
     static List<object?> Belegungen(Tabelle t, string encoding) =>
         Belegbar[t.Name].Where(t.Felder.ContainsKey).Select(feld => (object?)new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["feld"] = feld, ["anzahl"] = Knapp(t.Aktiv.Count(z => Belegt(t, z, feld, encoding)), t.Aktiv.Count),
+            ["feld"] = feld, ["anzahl"] = t.Aktiv.Count(z => Belegt(t, z, feld, encoding)),
         }).ToList();
 
     static void Mischen(Tabelle ziel, Tabelle teil)
     {
         ziel.Vorhanden |= teil.Vorhanden;
-        ziel.AktivZahl += teil.AktivZahl;
+        ziel.Saetze += teil.Saetze;
         ziel.Geloescht += teil.Geloescht;
         foreach (var (n, f) in teil.Felder) ziel.Felder.TryAdd(n, f);
     }
 
-    static Dictionary<string, object?> Mengen(Dictionary<string, int> m) => m.ToDictionary(e => e.Key, e => (object?)Knapp(e.Value), StringComparer.Ordinal);
-
-    static List<object?> Zahlen(Dictionary<string, int> m, int gesamt) =>
-        m.Select(e => (object?)new Dictionary<string, object?>(StringComparer.Ordinal) { ["feld"] = e.Key, ["anzahl"] = Knapp(e.Value, gesamt) }).ToList();
-
-    static Dictionary<string, int> LeereMengen() => new(StringComparer.Ordinal) { ["eins"] = 0, ["zwei"] = 0, ["drei"] = 0, ["mehr"] = 0 };
-
-    static int PraxisVon(Tabelle t, byte[] zeile, string encoding)
-    {
-        try { return DsWinPfad.PraxisNummer(Roh(t, zeile, "PRAXIS", encoding)); }
-        catch { return 1; }
-    }
-
-    static void NurPraxen(Tabelle t, HashSet<int>? praxen, string encoding)
-    {
-        if (praxen is null || !t.Felder.ContainsKey("PRAXIS")) return;
-        t.Aktiv = t.Aktiv.Where(z => praxen.Contains(PraxisVon(t, z, encoding))).ToList();
-        t.AktivZahl = t.Aktiv.Count;
-    }
-
-    /// <summary>Zweittabelle (Endung _SWS): nur Kopf, Kennzeichen und Belegung.</summary>
-    static Dictionary<string, object?> Schlicht(Tabelle t, string encoding) => new(StringComparer.Ordinal)
-    {
-        ["aktiv"] = Knapp(t.Aktiv.Count),
-        ["werte"] = Verteilungen(t, encoding),
-        ["belegt"] = Belegungen(t, encoding),
-    };
-
-    public static Dictionary<string, object?> Zaehlen(string dataRoot, HashSet<int>? praxen, string encoding, DateOnly? heute = null, TimeSpan? memoZeit = null)
+    public static Dictionary<string, object?> Zaehlen(string dataRoot, HashSet<int>? praxen, string encoding, DateOnly? heute = null)
     {
         var tag = heute ?? DateOnly.FromDateTime(DateTime.Now);
         var planKopf = new Tabelle { Name = "HKPPLAN" };
@@ -362,9 +256,8 @@ public static partial class DsWinZaehlung
         var planZeilen = new List<object?[]>();
         var folgen = new List<object?[]>();
         var gegen = new List<object?[]>();
-        var eintraegeJePlan = LeereMengen();
+        var eintraegeJePlan = new Dictionary<string, int>(StringComparer.Ordinal) { ["eins"] = 0, ["zwei"] = 0, ["drei"] = 0, ["mehr"] = 0 };
         var ehkpStand = new Dictionary<(int Praxis, int Plan), string>();
-        var plaene = new Plaene();
         int plaeneAktiv = 0, plan2Aktiv = 0, ehkpAktiv = 0, ehkpOhnePlan = 0, ehkpMehrfach = 0, verlaufAktiv = 0, verlaufOhnePlan = 0, ordner = 0;
 
         for (var n = 1; n <= 9; n++)
@@ -433,30 +326,20 @@ public static partial class DsWinZaehlung
                 var nr = Nummer(plan, z, "HKPNR", encoding);
                 var antrag = Tag(plan, z, "ANTRAG", encoding);
                 var zuschuss = Tag(plan, z, "ZUSCHUSS", encoding);
-                var abrechnung = Belegt(plan, z, "ABRECH", encoding);
-                var wna = Kenn(plan, z, "WNA", encoding);
-                var kennEhkp = Kenn(plan, z, "EHKP", encoding);
-                var antragsnummer = Belegt(plan, z, "ANTRAGNR", encoding);
                 planZeilen.Add(
                 [
-                    abrechnung,
+                    Belegt(plan, z, "ABRECH", encoding),
                     zuschuss is not null,
                     antrag is not null,
-                    wna,
-                    kennEhkp,
+                    Kenn(plan, z, "WNA", encoding),
+                    Kenn(plan, z, "EHKP", encoding),
                     nr > 0 ? stand.GetValueOrDefault(nr, "kein") : "kein",
-                    antragsnummer,
+                    Belegt(plan, z, "ANTRAGNR", encoding),
                     Belegt(plan, z, "URHKPNR", encoding) || Belegt(plan, z, "UANTRAG", encoding),
                     Belegt(plan, z, "EINGLIED", encoding),
                     Belegt(plan, z, "GUTACHTER", encoding),
                     Alter(zuschuss ?? antrag, tag),
                 ]);
-                plaene.Dazu(new PlanInfo
-                {
-                    Praxis = n, Nummer = nr, Patient = Patient(Inhalt(plan, z, "PATNR", encoding)),
-                    Antragsnummer = Inhalt(plan, z, "ANTRAGNR", encoding), Ursprung = Inhalt(plan, z, "UANTRAG", encoding),
-                    Abrechnung = abrechnung, Zuschuss = zuschuss is not null, Wna = wna, Ehkp = kennEhkp, AntragsnummerDa = antragsnummer,
-                });
             }
             foreach (var z in plan2.Aktiv)
             {
@@ -466,7 +349,8 @@ public static partial class DsWinZaehlung
         }
 
         var antwort = Laden("EHEALTHANT", Path.Combine(dataRoot, "EHEALTHANT.DBF"), encoding);
-        NurPraxen(antwort, praxen, encoding);
+        if (praxen is not null && antwort.Felder.ContainsKey("PRAXIS"))
+            antwort.Aktiv = antwort.Aktiv.Where(z => praxen.Contains(PraxisVon(antwort, z, encoding))).ToList();
         var antwortZeilen = new List<object?[]>();
         var antwortenJePlan = new Dictionary<(int, int), int>();
         var mitPlan = 0;
@@ -488,71 +372,60 @@ public static partial class DsWinZaehlung
                 nr > 0 ? ehkpStand.GetValueOrDefault((praxis, nr), "kein") : "kein",
             ]);
         }
-        var jeAntwortPlan = LeereMengen();
+        var jeAntwortPlan = new Dictionary<string, int>(StringComparer.Ordinal) { ["eins"] = 0, ["zwei"] = 0, ["drei"] = 0, ["mehr"] = 0 };
         foreach (var anzahl in antwortenJePlan.Values) jeAntwortPlan[Menge(anzahl)]++;
 
-        var antwort2 = Laden("EHEALTHANT_SWS", Path.Combine(dataRoot, "EHEALTHANT_SWS.DBF"), encoding);
-        NurPraxen(antwort2, praxen, encoding);
-        var dokument = Laden("GUIDDAT", Path.Combine(dataRoot, "GUIDDAT.DBF"), encoding);
-        NurPraxen(dokument, praxen, encoding);
-        var dokument2 = Laden("GUIDDAT_SWS", Path.Combine(dataRoot, "GUIDDAT_SWS.DBF"), encoding);
-        NurPraxen(dokument2, praxen, encoding);
-
-        var ehealth = Ehealth(dataRoot, antwort, dokument, plaene, encoding, tag, new Frist(memoZeit ?? TimeSpan.FromSeconds(45)));
-
-        var antworten = new Dictionary<string, object?>(StringComparer.Ordinal)
-        {
-            ["aktiv"] = Knapp(antwort.Aktiv.Count),
-            ["mitPlan"] = Knapp(mitPlan, antwort.Aktiv.Count),
-            ["werte"] = Verteilungen(antwort, encoding),
-            ["belegt"] = Belegungen(antwort, encoding),
-            ["antwortenJePlan"] = Mengen(jeAntwortPlan),
-            ["gruppen"] = Gruppen(["type", "subtype", "status", "verarb", "ehkpStatus"], antwortZeilen),
-        };
-        foreach (var (k, v) in ehealth.Antworten) antworten[k] = v;
-
-        var dokumente = Schlicht(dokument, encoding);
-        foreach (var (k, v) in ehealth.Dokumente) dokumente[k] = v;
+        static Dictionary<string, object?> Mengen(Dictionary<string, int> m) => m.ToDictionary(e => e.Key, e => (object?)e.Value, StringComparer.Ordinal);
+        static List<object?> Zahlen(Dictionary<string, int> m) => m.Select(e => (object?)new Dictionary<string, object?>(StringComparer.Ordinal) { ["feld"] = e.Key, ["anzahl"] = e.Value }).ToList();
 
         return new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["fassung"] = Fassung,
             ["mindestzahl"] = Mindestzahl,
             ["praxisordner"] = ordner,
-            ["tabellen"] = new List<object?> { Kopf(planKopf), Kopf(plan2Kopf), Kopf(ehkpKopf), Kopf(verlaufKopf), Kopf(antwort), Kopf(antwort2), Kopf(dokument), Kopf(dokument2) },
+            ["tabellen"] = new List<object?> { Kopf(planKopf), Kopf(plan2Kopf), Kopf(ehkpKopf), Kopf(verlaufKopf), Kopf(antwort) },
             ["plaene"] = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["aktiv"] = Knapp(plaeneAktiv),
+                ["aktiv"] = plaeneAktiv,
                 ["werte"] = planWerte.Select(e => (object?)Verteilung(e.Key, e.Value)).ToList(),
-                ["belegt"] = Zahlen(planBelegt.Where(e => planKopf.Felder.ContainsKey(e.Key)).ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal), plaeneAktiv),
+                ["belegt"] = Zahlen(planBelegt.Where(e => planKopf.Felder.ContainsKey(e.Key)).ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal)),
                 ["gruppen"] = Gruppen(["abrechnung", "zuschuss", "antrag", "wna", "ehkp", "ehkpStatus", "antragsnummer", "ursprung", "eingliederung", "gutachter", "alter"], planZeilen),
-                ["ehealth"] = ehealth.Plaene,
             },
             ["plaene2"] = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["aktiv"] = Knapp(plan2Aktiv),
-                ["belegt"] = Zahlen(plan2Belegt.Where(e => plan2Kopf.Felder.ContainsKey(e.Key)).ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal), plan2Aktiv),
+                ["aktiv"] = plan2Aktiv,
+                ["belegt"] = Zahlen(plan2Belegt.Where(e => plan2Kopf.Felder.ContainsKey(e.Key)).ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal)),
             },
             ["ehkp"] = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["aktiv"] = Knapp(ehkpAktiv),
-                ["ohnePlan"] = Knapp(ehkpOhnePlan, ehkpAktiv),
-                ["plaeneMitMehrerenSaetzen"] = Knapp(ehkpMehrfach),
+                ["aktiv"] = ehkpAktiv,
+                ["ohnePlan"] = ehkpOhnePlan,
+                ["plaeneMitMehrerenSaetzen"] = ehkpMehrfach,
                 ["werte"] = ehkpWerte.Select(e => (object?)Verteilung(e.Key, e.Value)).ToList(),
             },
             ["verlauf"] = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["aktiv"] = Knapp(verlaufAktiv),
-                ["ohnePlan"] = Knapp(verlaufOhnePlan, verlaufAktiv),
+                ["aktiv"] = verlaufAktiv,
+                ["ohnePlan"] = verlaufOhnePlan,
                 ["werte"] = new List<object?> { Verteilung("STATUS", verlaufWerte), Verteilung("LETZTER", letzterVerlauf) },
                 ["eintraegeJePlan"] = Mengen(eintraegeJePlan),
                 ["folgen"] = Gruppen(["von", "nach"], folgen),
                 ["ehkpGegenVerlauf"] = Gruppen(["ehkpStatus", "letzterVerlauf"], gegen),
             },
-            ["antworten"] = antworten,
-            ["antworten2"] = Schlicht(antwort2, encoding),
-            ["dokumente"] = dokumente,
-            ["dokumente2"] = Schlicht(dokument2, encoding),
+            ["antworten"] = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["aktiv"] = antwort.Aktiv.Count,
+                ["mitPlan"] = mitPlan,
+                ["werte"] = Verteilungen(antwort, encoding),
+                ["belegt"] = Belegungen(antwort, encoding),
+                ["antwortenJePlan"] = Mengen(jeAntwortPlan),
+                ["gruppen"] = Gruppen(["type", "subtype", "status", "verarb", "ehkpStatus"], antwortZeilen),
+            },
         };
+    }
+
+    static int PraxisVon(Tabelle t, byte[] zeile, string encoding)
+    {
+        try { return DsWinPfad.PraxisNummer(Roh(t, zeile, "PRAXIS", encoding)); }
+        catch { return 1; }
     }
 }

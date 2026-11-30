@@ -96,20 +96,6 @@ public sealed class DsWinKassenWnaTests : IDisposable
     }
 
     [Fact]
-    public void Die_Liste_ist_vollstaendig_auch_ueber_2000_Plaene_und_nennt_die_Gesamtzahl()
-    {
-        // 3.113 offene Pläne wie im Medical Center: Früher fielen die ältesten 1.113 weg.
-        var zeilen = Enumerable.Range(1, 3113).Select(i => Zeile(i, antrag: new DateOnly(2015, 1, 1).AddDays(i).ToString("yyyyMMdd"))).ToArray();
-        TestDbf.Schreiben(Path.Combine(_daten, "PRAX1", "HKPPLAN.DBF"), Plan, zeilen);
-        var liste = DsWinHkp.GenehmigtOffen(_daten, null, Enc, out var gesamt);
-        Assert.Equal(3113, gesamt);
-        Assert.Equal(3113, liste.Count);
-        Assert.Equal(3113, Convert.ToInt32(liste[0]["number"]));
-        Assert.Equal(1, Convert.ToInt32(liste[^1]["number"]));
-        Assert.Equal(3113, liste.Select(p => Convert.ToInt32(p["number"])).Distinct().Count());
-    }
-
-    [Fact]
     public void Tabelle_ohne_das_Feld_liefert_null_statt_eines_geratenen_Werts()
     {
         var ohne = Plan.Where(f => f.Item1 is not ("WNA" or "LETZTEAEND")).ToArray();

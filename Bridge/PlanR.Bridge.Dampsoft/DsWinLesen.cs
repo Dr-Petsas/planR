@@ -589,16 +589,7 @@ public static class DsWinHkp
     /// DS-Win setzt es beim Verarbeiten einer Ablehnung oder eines fehlerhaften Antrags und am Ursprungsplan eines
     /// Änderungsantrags. Was daraus in der Liste wird, entscheidet PlanR; hier wird nichts gedeutet und nichts weggelassen.
     /// </summary>
-    public static List<Dictionary<string, object?>> GenehmigtOffen(string dataRoot, HashSet<int>? praxen, string encoding) =>
-        GenehmigtOffen(dataRoot, praxen, encoding, out _);
-
-    /// <summary>
-    /// So viele Zeilen gehen höchstens in eine Antwort. Die Grenze schützt nur die Leitung; eine Praxis erreicht sie
-    /// nicht. "gesamt" nennt, wie viele Pläne es sind, damit PlanR eine gekürzte Liste als gekürzt zeigt.
-    /// </summary>
-    public const int OffenHoechstens = 20_000;
-
-    public static List<Dictionary<string, object?>> GenehmigtOffen(string dataRoot, HashSet<int>? praxen, string encoding, out int gesamt)
+    public static List<Dictionary<string, object?>> GenehmigtOffen(string dataRoot, HashSet<int>? praxen, string encoding)
     {
         var namen = new Dictionary<(int, string), (string Vor, string Nach)>();
         var patPfad = Path.Combine(dataRoot, "patient.dbf");
@@ -673,8 +664,7 @@ public static class DsWinHkp
             c = Convert.ToInt32(b["praxis"]).CompareTo(Convert.ToInt32(a["praxis"]));
             return c != 0 ? c : Convert.ToInt32(b["number"]).CompareTo(Convert.ToInt32(a["number"]));
         });
-        gesamt = treffer.Count;
-        return treffer.Count > OffenHoechstens ? treffer.GetRange(0, OffenHoechstens) : treffer;
+        return treffer.Count > 2000 ? treffer.GetRange(0, 2000) : treffer;
     }
 
     // --- hkp_planr.py ---

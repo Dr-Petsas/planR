@@ -260,8 +260,7 @@ public sealed class DsWinConnector : IConnector
             if (queryPart.Length > 0) return Fehler(400, "Keine Query-Parameter erlaubt.");
             try
             {
-                var offen = DsWinHkp.GenehmigtOffen(_daten, z, _encoding, out var gesamt);
-                return Ok(200, new Dictionary<string, object?>(StringComparer.Ordinal) { ["items"] = offen, ["total"] = gesamt });
+                return Ok(200, new Dictionary<string, object?>(StringComparer.Ordinal) { ["items"] = DsWinHkp.GenehmigtOffen(_daten, z, _encoding) });
             }
             catch (Exception ex) when (ex is IOException or InvalidOperationException or DbfError)
             { return Fehler(503, "HKP-Daten momentan nicht lesbar. Bitte erneut versuchen."); }
