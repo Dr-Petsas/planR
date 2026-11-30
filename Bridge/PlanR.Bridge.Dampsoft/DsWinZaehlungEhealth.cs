@@ -241,6 +241,8 @@ public static partial class DsWinZaehlung
         // Zwei schmale Tabellen für die Zahlen, die die Maske als Zählanzeige nennt: je Art der Stand und ob eine Antwort da ist.
         var stand = new Kreuz(["type", "stand"]);
         var mitAntwort = new Kreuz(["type", "antwort"]);
+        // Die Maske zeigt eine Praxis, die Zählung alle freigegebenen: dieselbe Zahl noch einmal je Praxis.
+        var jePraxis = new Kreuz(["praxis", "type", "antwort"]);
         var form = new Kreuz(["type", "pnr"]);
         var verbindung = new Kreuz(["type", "subtype", "pnr", "patient"]);
         var dokGruppen = new Kreuz(["type", "status", "stand", "antworten", "subtype"]);
@@ -254,6 +256,7 @@ public static partial class DsWinZaehlung
             var zahlAntworten = d.Antworten?.Count ?? 0;
             stand.Dazu(d.Type, d.Stand);
             mitAntwort.Dazu(d.Type, zahlAntworten > 0);
+            jePraxis.Dazu(Wert(d.Praxis.ToString(CultureInfo.InvariantCulture)), d.Type, zahlAntworten > 0);
             form.Dazu(d.Type, Form(d.Pnr));
             verbindung.Dazu(d.Type, d.Subtype, d.PnrArt, d.Patient.Length > 0 && plaene.Patienten.Contains((d.Praxis, d.Patient)));
             dokGruppen.Dazu(d.Type, d.Status, d.Stand, Klasse(zahlAntworten), d.Subtype);
@@ -325,6 +328,7 @@ public static partial class DsWinZaehlung
                 ["belegt"] = dokumentSpalten.Belegung(dokumentKopf),
                 ["stand"] = stand.Aus(),
                 ["antwort"] = mitAntwort.Aus(),
+                ["praxis"] = jePraxis.Aus(),
                 ["form"] = form.Aus(),
                 ["verbindung"] = verbindung.Aus(),
                 ["gruppen"] = dokGruppen.Aus(),

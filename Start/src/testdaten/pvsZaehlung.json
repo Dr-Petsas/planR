@@ -1103,6 +1103,33 @@
         }
       ]
     },
+    "praxis": {
+      "merkmale": [
+        "praxis",
+        "type",
+        "antwort"
+      ],
+      "zeilen": [
+        {
+          "praxis": "1",
+          "type": "4",
+          "antwort": true,
+          "anzahl": 22
+        },
+        {
+          "praxis": "1",
+          "type": "4",
+          "antwort": false,
+          "anzahl": 20
+        },
+        {
+          "praxis": "1",
+          "type": "7",
+          "antwort": false,
+          "anzahl": 6
+        }
+      ]
+    },
     "form": {
       "merkmale": [
         "type",

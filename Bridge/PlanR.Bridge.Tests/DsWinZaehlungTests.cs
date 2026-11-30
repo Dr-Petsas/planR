@@ -150,7 +150,7 @@ public sealed class DsWinZaehlungTests : IDisposable
             "leer", "kein", "fehlt", "breit", "unlesbar", "ohne", "bis3Monate", "bis1Jahr", "bis3Jahre", "aelter", "wenige", "fastAlle",
             "HKPPLAN", "EHEALTHANT", "GUIDDAT",
             "abrechnung", "zuschuss", "antrag", "wna", "ehkp", "antragsnummer", "ursprung", "eingliederung", "gutachter", "alter", "von", "nach",
-            "type", "subtype", "status", "verarb", "stand", "antwort", "antworten", "fehler", "pnr", "patient", "pkAntwort", "antinr", "emlinr", "guid",
+            "type", "subtype", "status", "verarb", "stand", "antwort", "antworten", "praxis", "fehler", "pnr", "patient", "pkAntwort", "antinr", "emlinr", "guid",
             "antwortStatus", "dokument", "dokumente", "dokumentStatus", "dokumentType", "weg", "gelesen", "archiv", "dokuref", "stornoref", "bezugType", "verweise",
             "passt", "mehrere", "plan", "plannummer", "erstellt", "signiert", "gesendet", "storniert", "eins", "zwei", "drei", "mehr",
         };
@@ -368,6 +368,8 @@ public sealed class DsWinZaehlungTests : IDisposable
         // Die Zählanzeige der Maske: Einträge mit Rückmeldung, und die Filter "zu versenden" und versendet.
         Assert.Contains(Zeilen(dok, "antwort"), g => Ist(g, "type", "4") && Ist(g, "antwort", true) && Anzahl(g, 22));
         Assert.Contains(Zeilen(dok, "antwort"), g => Ist(g, "type", "4") && Ist(g, "antwort", false) && Anzahl(g, 20));
+        // Die Maske zeigt eine Praxis: dieselbe Zahl steht je Praxis noch einmal da.
+        Assert.Contains(Zeilen(dok, "praxis"), g => Ist(g, "praxis", "1") && Ist(g, "type", "4") && Ist(g, "antwort", true) && Anzahl(g, 22));
         Assert.Contains(Zeilen(dok, "stand"), g => Ist(g, "type", "4") && Ist(g, "stand", "gesendet") && Anzahl(g, 36));
         Assert.Contains(Zeilen(dok, "stand"), g => Ist(g, "type", "4") && Ist(g, "stand", "signiert") && Anzahl(g, 6));
         // Mehrere Antworten zu einem Dokument zählen als ein Dokument mit zwei Antworten, nicht doppelt.

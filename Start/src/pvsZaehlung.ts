@@ -22,7 +22,7 @@ const SCHLUESSEL = new Set([
   'abrechnung', 'zuschuss', 'antrag', 'wna', 'ehkp', 'antragsnummer', 'ursprung', 'eingliederung', 'gutachter', 'alter',
   'ehealth', 'dokumentStatus', 'antwortStatus', 'dokument', 'type', 'subtype', 'status', 'verarb',
   'verbindung', 'weg', 'dokumentType', 'gegenPlan', 'folgen', 'von', 'nach', 'jePlan',
-  'stand', 'antwort', 'form', 'pnr', 'patient', 'filter', 'gelesen', 'archiv', 'fehler',
+  'stand', 'antwort', 'praxis', 'form', 'pnr', 'patient', 'filter', 'gelesen', 'archiv', 'fehler',
   'antwortVerbindung', 'pkAntwort', 'antinr', 'emlinr', 'guid', 'bezug', 'dokuref', 'bezugType', 'verweise', 'stornoref',
 ])
 

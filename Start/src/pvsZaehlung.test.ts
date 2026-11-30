@@ -43,6 +43,7 @@ const antwort = () => ({
   dokumente: {
     aktiv: 260,
     antwort: { merkmale: ['type', 'antwort'], zeilen: [{ type: '4', antwort: true, anzahl: 86 }, { type: '4', antwort: false, anzahl: 14 }] },
+    praxis: { merkmale: ['praxis', 'type', 'antwort'], zeilen: [{ praxis: '1', type: '4', antwort: true, anzahl: 86 }, { praxis: '1', type: '4', antwort: false, anzahl: 14 }] },
     form: { merkmale: ['type', 'pnr'], zeilen: [{ type: '4', pnr: 'form:9999', anzahl: 100 }] },
     verbindung: { merkmale: ['type', 'subtype', 'pnr', 'patient'], zeilen: [{ type: '4', subtype: '0', pnr: 'plan', patient: true, anzahl: 100 }] },
     bezug: { merkmale: ['type', 'dokuref', 'bezugType', 'verweise', 'stornoref'], zeilen: [{ type: '4', dokuref: 'leer', bezugType: 'kein', verweise: 'kein', stornoref: 'leer', anzahl: 100 }] },
@@ -65,7 +66,7 @@ describe('Zählabfrage der Kassenstände: PlanR gibt nur Anzahlen und Kennzeiche
     expect(vorlage.fassung).toBe(3)
     expect(zaehlungSicher(vorlage)).toBe(true)
     // Die Vorlage trägt jede Tabelle der Antwort; fehlte PlanR ein Schlüssel, fiele die echte Antwort in der Praxis durch.
-    expect(Object.keys(vorlage.dokumente)).toEqual(['aktiv', 'werte', 'belegt', 'stand', 'antwort', 'form', 'verbindung', 'gruppen', 'filter', 'alter', 'antwortVerbindung', 'bezug', 'gegenPlan', 'jePlan'])
+    expect(Object.keys(vorlage.dokumente)).toEqual(['aktiv', 'werte', 'belegt', 'stand', 'antwort', 'praxis', 'form', 'verbindung', 'gruppen', 'filter', 'alter', 'antwortVerbindung', 'bezug', 'gegenPlan', 'jePlan'])
     expect(Object.keys(vorlage.antworten)).toEqual(['aktiv', 'werte', 'belegt', 'gruppen', 'verbindung', 'gegenPlan', 'folgen', 'jePlan'])
     expect(Object.keys(vorlage.plaene)).toEqual(['aktiv', 'werte', 'belegt', 'gruppen', 'ehealth'])
   })
