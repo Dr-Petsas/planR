@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { PVS_LISTE, pvsVon } from './einstellungen'
-import { HTML, PVS_ANGEBUNDEN, vergleich } from './homepageHtml'
-import { PVS_CONNECTOR } from './pvs'
+import { anleitungHtml } from './einrichtung'
+import { PVS_LISTE } from './einstellungen'
+import { HTML, PVS_GENANNT, RUECK_PLAENE, vergleich } from './homepageHtml'
+import { PVS_CONNECTOR, PVS_PLANER } from './pvs'
+
+const GESTRICHEN = /bereits angebunden|stellen wir (für Sie )?her|in Vorbereitung|100\s*%\s*kompatibel|gängigen PVS|jedes PVS\b|jedes andere PVS|jedes Praxisverwaltungssystem|egal welcher Plantyp/i
 
 describe('Startseite: Anrede', () => {
   it('spricht die Praxis durchgehend mit Sie an', () => {
@@ -11,21 +14,40 @@ describe('Startseite: Anrede', () => {
 })
 
 describe('Startseite: Aussagen zum Praxisprogramm', () => {
-  it('nennt als angebunden genau die Programme mit Connector in der Bridge', () => {
-    expect(PVS_ANGEBUNDEN.map((p) => p.id).sort()).toEqual(Object.keys(PVS_CONNECTOR).sort())
-    for (const p of PVS_ANGEBUNDEN) expect(pvsVon(p.id)?.bereit).toBe(true)
-  })
-
-  it('nennt kein Programm ohne Connector', () => {
-    const ohne = PVS_LISTE.filter((p) => !PVS_CONNECTOR[p.id] && p.id !== 'vdds')
-    expect(ohne.length).toBeGreaterThan(0)
-    for (const p of ohne) expect(HTML.toLowerCase()).not.toContain(p.name.toLowerCase())
-    expect(HTML).not.toContain('VDDS')
-  })
-
-  it('verspricht die Anbindung, nicht eine bestehende Kompatibilität mit jedem Programm', () => {
-    expect(HTML).not.toMatch(/100\s*%\s*kompatibel|jedes PVS\b|gängigen PVS|jedem weiteren Programm|jedes Praxisverwaltungssystem/i)
+  it('sagt die vollständige Anbindung zu, ohne nach Programm zu unterscheiden', () => {
     expect(HTML).toContain('Inkl. vollständiger Anbindung an Ihr PVS')
-    expect(HTML).toContain('für jedes andere PVS stellen wir die Anbindung her')
+    expect(HTML).not.toMatch(GESTRICHEN)
+  })
+
+  it('nennt DS-Win, Z1.PRO und DENSoffice gleichrangig, daneben neutral „Anderes PVS“', () => {
+    expect(PVS_GENANNT.map((p) => p.name)).toEqual(['DS-Win', 'Z1.PRO', 'DENSoffice', 'Anderes PVS'])
+    expect(PVS_GENANNT.filter((p) => p.id).map((p) => p.id).sort()).toEqual(Object.keys(PVS_CONNECTOR).sort())
+    for (const p of PVS_GENANNT) expect(HTML).toContain(p.name)
+  })
+
+  it('nennt kein weiteres Programm beim Namen', () => {
+    const weitere = PVS_LISTE.filter((p) => !PVS_CONNECTOR[p.id] && p.id !== 'vdds')
+    expect(weitere.length).toBeGreaterThan(0)
+    for (const p of weitere) expect(HTML.toLowerCase()).not.toContain(p.name.toLowerCase())
+    expect(HTML).not.toMatch(/VDDS|Dampsoft|CGM/)
+  })
+
+  it('zeigt als übertragen nur Planarten, die wirklich ins PVS gehen', () => {
+    const uebertragen = ['hkp', ...Object.keys(PVS_PLANER)]
+    for (const p of RUECK_PLAENE) expect(uebertragen).toContain(p.modul)
+    expect(RUECK_PLAENE.map((p) => p.art).join(' ')).not.toMatch(/PAR|KFO/)
+    const sektion = HTML.slice(HTML.indexOf('id="pvs"'), HTML.indexOf('id="doku"'))
+    expect(sektion.length).toBeGreaterThan(0)
+    expect(sektion).not.toMatch(/PAR|KFO|Parodont|Kieferorthop/)
+  })
+})
+
+describe('Einrichtungsassistent: Aussage zum Praxisprogramm', () => {
+  it('sagt für jedes Programm ohne Anleitung dasselbe wie die Startseite', () => {
+    for (const p of PVS_LISTE.filter((x) => !PVS_CONNECTOR[x.id])) {
+      const text = anleitungHtml(p.id)
+      expect(text).toContain('Die vollständige Anbindung an Ihr PVS ist inklusive.')
+      expect(text).not.toMatch(GESTRICHEN)
+    }
   })
 })

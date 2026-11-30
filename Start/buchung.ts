@@ -309,7 +309,7 @@ export function infoMail(b: Buchung, glaeubigerId: string): { betreff: string; t
     `  Zahnärztinnen/Zahnärzte: ${b.kzv.zahnaerzte} · Praxen auf dem PVS-Server: ${b.kzv.praxen} · Eigenlabor: ${b.kzv.eigenlabor ? 'ja' : 'nein'}`,
     '',
     'PRAXISSYSTEM',
-    `  ${pvs ? `${pvs.name} (${pvs.hersteller})` : b.pvs.id}${b.pvs.version ? `, Version ${b.pvs.version}` : ''} – Anbindung ${pvs?.bereit ? 'verfügbar' : 'in Vorbereitung'}`,
+    `  ${pvs ? `${pvs.name} (${pvs.hersteller})` : b.pvs.id}${b.pvs.version ? `, Version ${b.pvs.version}` : ''} – ${pvs?.bereit ? 'Bridge-Connector vorhanden' : 'kein Bridge-Connector: Anbindung mit der Praxis einrichten, sie erwartet unsere Rückmeldung'}`,
     `  Bridge-Rechner: ${SERVER[b.pvs.server]}`,
     ...(b.pvs.it ? [`  IT-Betreuung: ${b.pvs.it}`] : []),
     '',

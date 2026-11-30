@@ -54,8 +54,8 @@ export function anleitungHtml(pvsId: string, mitDownload = false): string {
   const a = anleitungVon(pvsId)
   if (!pvs) return ''
   if (!a) {
-    return `<div class="ein-hinweis"><b>${esc(pvs.name)}</b>: Die direkte Anbindung ist in Vorbereitung (${esc(pvs.weg)}).
-      Wir melden uns zur Einrichtung bei Ihnen. Bis dahin erstellen Sie alle Pläne in PlanR und übernehmen sie per Druck bzw. PDF.</div>`
+    return `<div class="ein-hinweis"><b>${esc(pvs.name)}</b>: Die vollständige Anbindung an Ihr PVS ist inklusive.
+      Für die Einrichtung melden wir uns bei Ihnen. Bis dahin erstellen Sie alle Pläne in PlanR und übernehmen sie per Druck bzw. PDF.</div>`
   }
   return `
     <p class="ein-text"><b>Wo installieren?</b> ${a.rechner}</p>
@@ -220,7 +220,7 @@ export function einrichtungOeffnen(o: { admin: boolean; einstellungen: Einstellu
         <h3>Mit welchem Programm arbeiten Sie in der Praxis?</h3>
         <p class="ein-text">Tippen Sie auf Ihr Programm. Der Name steht ganz oben im Fenster, wenn Sie es geöffnet haben.</p>
         <div class="ein-pvs">${PVS_LISTE.map((x) => `<button type="button" class="ein-pvs-wahl${x.id === einst.pvs ? ' an' : ''}" data-pvs="${x.id}">
-          <b>${esc(x.name)}</b><small>${esc(x.hersteller)}</small><i class="${x.bereit ? 'bereit' : 'bald'}">${x.bereit ? 'Anbindung verfügbar' : 'in Vorbereitung'}</i></button>`).join('')}</div>
+          <b>${esc(x.name)}</b>${x.id === 'vdds' ? '' : `<small>${esc(x.hersteller)}</small>`}</button>`).join('')}</div>
         ${einst.pvs && p ? `<p class="ein-ok big">✓ Gewählt: ${esc(p.name)}. Jetzt unten auf „Weiter“.</p>` : ''}
         ${o.admin ? '' : '<p class="ein-hinweis">Das Praxisprogramm stellt die Person ein, die PlanR für die Praxis angemeldet hat.</p>'}`
       case 'Computer': return `
@@ -377,7 +377,7 @@ export function einrichtungOeffnen(o: { admin: boolean; einstellungen: Einstellu
 
   /** Lage des Assistenten für die Hilfe: kein Patient, keine Zugangsdaten außer dem Einrichtungscode zum Abtippen */
   const lage = () => ({
-    schritt: schrittName(), schritte: schrittNamen(), praxisprogramm: pvs()?.name ?? '', anbindung: !einst.pvs ? '' : anbindbar() ? 'verfügbar' : 'in Vorbereitung',
+    schritt: schrittName(), schritte: schrittNamen(), praxisprogramm: pvs()?.name ?? '', anbindung: !einst.pvs ? '' : anbindbar() ? 'verfügbar' : 'inklusive, Einrichtung durch Pickadoc: wir melden uns bei der Praxis',
     computer: ({ '': 'noch nicht beantwortet', server: 'sitzt am Hauptcomputer (Server)', einzel: 'Praxis hat nur einen Computer', falsch: 'sitzt am falschen Computer oder weiß es nicht' })[ort],
     admin: o.admin, heruntergeladen: paketGeladen, code: code ? codeLesbar(code) : '', eingerichtet: !!stand?.eingerichtet, verbunden: !!stand?.verbunden, bereit: bridgeBereit(),
     bridgeMeldet: stand?.status ?? '', version: stand?.version ?? '', preiseUebernommen: !!katalog?.anzahl, preiseLaufen: !!katalogSeit, meldung,

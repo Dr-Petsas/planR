@@ -115,7 +115,7 @@ export function buchungSeite(app: HTMLElement, dokuAn = false, test = false) {
         ${haken(w, f, 'kzv.eigenlabor', 'Wir haben ein <b>Eigenlabor</b> (PlanR übernimmt dessen BEL- und BEB-Preise).')}
         <p class="bu-klein">Der KZV-Bereich bestimmt BEL-II-Höchstpreise und Punktwerte. Mehrere Praxen auf einem Server (Praxisgemeinschaft): Jede sieht in PlanR nur ihre eigenen Patienten.</p>
         <div class="bu-raster">
-          ${auswahl(w, f, 'pvs.id', 'Praxisverwaltungssystem', PVS_LISTE.map((p) => [p.id, `${p.name} (${p.hersteller})${p.bereit ? '' : ' – Anbindung stellen wir für Sie her'}`]))}
+          ${auswahl(w, f, 'pvs.id', 'Praxisverwaltungssystem', PVS_LISTE.map((p) => [p.id, p.id === 'vdds' ? p.name : `${p.name} (${p.hersteller})`]))}
           ${feld(w, f, 'pvs.version', 'Version (optional)')}
           ${auswahl(w, f, 'pvs.server', 'Wo kann die Bridge laufen?', Object.entries(SERVER))}
           ${feld(w, f, 'pvs.it', 'IT-Betreuer (optional, Name und Telefon)')}
@@ -153,7 +153,7 @@ export function buchungSeite(app: HTMLElement, dokuAn = false, test = false) {
           <dt>Praxis</dt><dd>${esc(String(w['praxis.name'] ?? ''))}, ${esc(String(w['praxis.strasse'] ?? ''))}, ${esc(String(w['praxis.plz'] ?? ''))} ${esc(String(w['praxis.ort'] ?? ''))}</dd>
           <dt>Inhaber/in</dt><dd>${esc([w['inhaber.titel'], w['inhaber.vorname'], w['inhaber.nachname']].filter(Boolean).join(' '))} · Anmeldung mit ${esc(String(w['inhaber.email'] ?? ''))}</dd>
           <dt>KZV</dt><dd>${esc(kzv ? `${kzv.kurz}` : '')} · Abrechnungsnummer ${esc(String(w['kzv.abrechnungsnr'] ?? ''))}</dd>
-          <dt>Praxissystem</dt><dd>${esc(pvs?.name ?? '')}${pvs && !pvs.bereit ? ' (Anbindung stellen wir für Sie her)' : ''}</dd>
+          <dt>Praxissystem</dt><dd>${esc(pvs?.name ?? '')}</dd>
           ${test ? '' : `<dt>Lastschrift</dt><dd>${esc(String(w['sepa.inhaber'] ?? ''))} · ${esc(iban.slice(0, 4))} •••• ${esc(iban.slice(-4))}</dd>`}
         </dl>
         ${haken(w, f, 'zustimmung.agb', 'Ich habe die <a href="https://pickadoc.ai/agb.html" target="_blank" rel="noopener">AGB</a> gelesen und stimme zu.')}

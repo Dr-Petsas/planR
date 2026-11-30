@@ -908,7 +908,7 @@ function einstellungKarte(): string {
             ${optionen}
           </select>
         </label>`}
-        ${p ? `<p class="pvs-info">Übergabe: ${esc(p.weg)}<span class="marke-bridge ${p.bereit ? 'bereit' : 'bald'}">${p.bereit ? 'Anbindung verfügbar' : 'Anbindung in Vorbereitung'}</span></p>` : ''}
+        ${p ? `<p class="pvs-info">Übergabe: ${esc(p.weg)}</p>` : ''}
         <label class="schalter${p ? '' : ' aus'}">
           <input type="checkbox" data-bridge${e.bridge ? ' checked' : ''}${p ? '' : ' disabled'}>
           <span><b>Mit ${p ? esc(p.name) : 'dem PVS'} verbinden</b><small>${p ? `Patienten suchen, HKPs übernehmen und Pläne an ${esc(p.name)} übergeben.` : 'Zuerst das PVS wählen.'}</small></span>
@@ -916,7 +916,7 @@ function einstellungKarte(): string {
         ${p?.ordner && e.bridge ? `<label class="feld">Übergabeordner
           <input type="text" data-ordner value="${esc(e.ordner)}" placeholder="z. B. C:\\DENS\\Import" autocomplete="off" spellcheck="false">
         </label>` : ''}
-        ${p && e.bridge && !p.bereit ? '<p class="pvs-hinweis">Die Anbindung an dieses PVS ist noch nicht fertig. Die Einstellung wird gespeichert, übertragen wird erst, wenn sie bereitsteht.</p>' : ''}
+        ${p && e.bridge && !p.bereit ? '<p class="pvs-hinweis">Für die Einrichtung der Anbindung melden wir uns bei Ihnen. Die Einstellung wird gespeichert; bis dahin übernehmen Sie Pläne per Druck bzw. PDF.</p>' : ''}
         ${p && e.bridge ? `<p class="pvs-info">PlanR-Bridge ${agent?.lokal ? 'auf diesem PC' : 'auf dem Praxisserver'}: ${agent ? (agent.verbunden ? `verbunden (${esc(bridgeStand(agent, einstellungen.pvs))})` : 'eingerichtet, gerade nicht verbunden') : 'nicht eingerichtet'}
           · <button type="button" class="link-knopf" data-bridge-laden oncontextmenu="event.preventDefault()">Bridge herunterladen</button></p>` : ''}
         ${agent?.lokal ? '<p class="pvs-info">Dieser Browser arbeitet mit der Bridge auf diesem PC; die Wahl oben gilt nur hier. <button type="button" class="link-knopf" data-ort-vergessen>Stattdessen den Praxisserver verwenden</button></p>'

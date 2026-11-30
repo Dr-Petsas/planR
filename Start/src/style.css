@@ -354,9 +354,6 @@ body.planr-app .aktion.pvs-knopf.aus:hover {
 }
 .feld select:focus { outline: 2px solid var(--akzent); border-color: transparent; }
 .pvs-info { margin: -6px 0 0; font-size: 13px; color: var(--grau); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.marke-bridge { font-size: 11px; font-weight: 650; padding: 2px 8px; border-radius: 99px; }
-.marke-bridge.bereit { background: #e3f4e8; color: #1e6b35; }
-.marke-bridge.bald { background: #fdf1dc; color: #8a5a00; }
 .ort-marke { align-self: center; font-size: 12px; font-weight: 650; padding: 4px 10px; border-radius: 99px; background: #e3f4e8; color: #1e6b35; white-space: nowrap; }
 .ort-marke.aus { background: #fdf1dc; color: #8a5a00; }
 .schalter { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--linie); border-radius: 10px; cursor: pointer; }

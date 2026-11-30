@@ -97,9 +97,6 @@
 .ein-pvs-wahl:hover { border-color: var(--akzent); }
 .ein-pvs-wahl.an { border-color: var(--akzent); box-shadow: 0 0 0 2px var(--akzent-hell); background: var(--akzent-hell); }
 .ein-pvs-wahl small { color: var(--grau); font-size: 12px; }
-.ein-pvs-wahl i { font-style: normal; font-size: 11px; font-weight: 600; margin-top: 6px; padding: 1px 8px; border-radius: 999px; }
-.ein-pvs-wahl i.bereit { background: #e3f4ea; color: #1f6b3d; }
-.ein-pvs-wahl i.bald { background: #f1f1f1; color: #777; }
 .ein-werte { display: flex; flex-direction: column; gap: 10px; }
 .ein-werte label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--grau); }
 .ein-werte span { display: flex; align-items: center; gap: 8px; }
@@ -165,7 +162,6 @@
 .ein-gross .ein-pvs-wahl { padding: 16px; border-width: 2px; }
 .ein-gross .ein-pvs-wahl b { font-size: 20px; }
 .ein-gross .ein-pvs-wahl small { font-size: 15px; }
-.ein-gross .ein-pvs-wahl i { font-size: 13px; }
 .ein-riesig { font-size: 22px; padding: 16px 28px; min-height: 60px; border-radius: 14px; }
 .ein-riesig:disabled { opacity: 0.45; cursor: not-allowed; }
 .ein-wahl { display: flex; flex-direction: column; gap: 12px; margin: 0 0 14px; }
