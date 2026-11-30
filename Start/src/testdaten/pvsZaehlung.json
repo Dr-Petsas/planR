@@ -1,0 +1,1449 @@
+{
+  "fassung": 3,
+  "mindestzahl": 5,
+  "praxisordner": 1,
+  "tabellen": [
+    {
+      "tabelle": "HKPPLAN",
+      "vorhanden": true,
+      "zuGross": false,
+      "saetze": 50,
+      "geloescht": 0,
+      "felder": [
+        {
+          "feld": "STATUS",
+          "art": "C",
+          "laenge": 6
+        },
+        {
+          "feld": "WNA",
+          "art": "C",
+          "laenge": 1
+        },
+        {
+          "feld": "EHKP",
+          "art": "C",
+          "laenge": 1
+        },
+        {
+          "feld": "SEND",
+          "art": "N",
+          "laenge": 1
+        },
+        {
+          "feld": "ANTRAG",
+          "art": "D",
+          "laenge": 8
+        },
+        {
+          "feld": "ZUSCHUSS",
+          "art": "D",
+          "laenge": 8
+        },
+        {
+          "feld": "EINGLIED",
+          "art": "D",
+          "laenge": 8
+        },
+        {
+          "feld": "ABRECH",
+          "art": "D",
+          "laenge": 8
+        },
+        {
+          "feld": "GUTACHTER",
+          "art": "D",
+          "laenge": 8
+        },
+        {
+          "feld": "LETZTEAEND",
+          "art": "D",
+          "laenge": 8
+        },
+        {
+          "feld": "ANTRAGNR",
+          "art": "C",
+          "laenge": 30
+        },
+        {
+          "feld": "UANTRAG",
+          "art": "C",
+          "laenge": 30
+        },
+        {
+          "feld": "URHKPNR",
+          "art": "N",
+          "laenge": 6
+        }
+      ],
+      "fehlen": [
+        "EXML",
+        "GA",
+        "GUEB",
+        "HKP24",
+        "USCHRIFT",
+        "MITNR",
+        "UMITNR"
+      ],
+      "weitereFelder": 6,
+      "weitere": []
+    },
+    {
+      "tabelle": "EHEALTHANT",
+      "vorhanden": true,
+      "zuGross": false,
+      "saetze": 34,
+      "geloescht": 0,
+      "felder": [
+        {
+          "feld": "TYPE",
+          "art": "N",
+          "laenge": 2
+        },
+        {
+          "feld": "SUBTYPE",
+          "art": "N",
+          "laenge": 2
+        },
+        {
+          "feld": "STATUS",
+          "art": "C",
+          "laenge": 6
+        },
+        {
+          "feld": "VERARB",
+          "art": "C",
+          "laenge": 1
+        },
+        {
+          "feld": "PK",
+          "art": "N",
+          "laenge": 8
+        },
+        {
+          "feld": "PLANNR",
+          "art": "C",
+          "laenge": 8
+        },
+        {
+          "feld": "PRAXIS",
+          "art": "C",
+          "laenge": 1
+        },
+        {
+          "feld": "DATUM",
+          "art": "D",
+          "laenge": 8
+        },
+        {
+          "feld": "ZEIT",
+          "art": "C",
+          "laenge": 6
+        },
+        {
+          "feld": "GUID",
+          "art": "C",
+          "laenge": 65
+        },
+        {
+          "feld": "EMLINR",
+          "art": "N",
+          "laenge": 10
+        },
+        {
+          "feld": "DATA",
+          "art": "M",
+          "laenge": 4
+        },
+        {
+          "feld": "MAILBODY",
+          "art": "M",
+          "laenge": 4
+        }
+      ],
+      "fehlen": [
+        "EXTFILE"
+      ],
+      "weitereFelder": 0,
+      "weitere": []
+    },
+    {
+      "tabelle": "GUIDDAT",
+      "vorhanden": true,
+      "zuGross": false,
+      "saetze": 48,
+      "geloescht": 0,
+      "felder": [
+        {
+          "feld": "TYPE",
+          "art": "N",
+          "laenge": 2
+        },
+        {
+          "feld": "SUBTYPE",
+          "art": "N",
+          "laenge": 2
+        },
+        {
+          "feld": "STATUS",
+          "art": "C",
+          "laenge": 6
+        },
+        {
+          "feld": "GELESEN",
+          "art": "C",
+          "laenge": 1
+        },
+        {
+          "feld": "ARCHIV",
+          "art": "C",
+          "laenge": 1
+        },
+        {
+          "feld": "GUID",
+          "art": "C",
+          "laenge": 65
+        },
+        {
+          "feld": "PATNR",
+          "art": "C",
+          "laenge": 5
+        },
+        {
+          "feld": "PRAXIS",
+          "art": "C",
+          "laenge": 1
+        },
+        {
+          "feld": "DATUM",
+          "art": "D",
+          "laenge": 8
+        },
+        {
+          "feld": "PNR",
+          "art": "C",
+          "laenge": 50
+        },
+        {
+          "feld": "SIGNDATE",
+          "art": "D",
+          "laenge": 8
+        },
+        {
+          "feld": "SENDEDAT",
+          "art": "D",
+          "laenge": 8
+        },
+        {
+          "feld": "STORNDAT",
+          "art": "D",
+          "laenge": 8
+        },
+        {
+          "feld": "EMLINR",
+          "art": "N",
+          "laenge": 6
+        },
+        {
+          "feld": "ANTINR",
+          "art": "N",
+          "laenge": 6
+        },
+        {
+          "feld": "PK_ANTWORT",
+          "art": "N",
+          "laenge": 8
+        },
+        {
+          "feld": "DOKUREF",
+          "art": "C",
+          "laenge": 65
+        },
+        {
+          "feld": "DATA",
+          "art": "M",
+          "laenge": 4
+        },
+        {
+          "feld": "ERRORMSG",
+          "art": "M",
+          "laenge": 4
+        }
+      ],
+      "fehlen": [
+        "EPASTATUS",
+        "GTYPE",
+        "BEKVART",
+        "KIMINDEX",
+        "PVSWECHSEL",
+        "TIMEOUTDAT",
+        "DRUCKDAT",
+        "STORNOREF",
+        "SIGNEDDATA",
+        "SIGSTATUS",
+        "PDF",
+        "FREMDNR"
+      ],
+      "weitereFelder": 2,
+      "weitere": [
+        {
+          "art": "C",
+          "laenge": 6
+        },
+        {
+          "art": "C",
+          "laenge": 100
+        }
+      ]
+    }
+  ],
+  "plaene": {
+    "aktiv": 50,
+    "werte": [
+      {
+        "feld": "STATUS",
+        "werte": [
+          {
+            "wert": "leer",
+            "anzahl": 50
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "WNA",
+        "werte": [
+          {
+            "wert": "N",
+            "anzahl": 42
+          },
+          {
+            "wert": "J",
+            "anzahl": 8
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "EHKP",
+        "werte": [
+          {
+            "wert": "J",
+            "anzahl": 42
+          },
+          {
+            "wert": "N",
+            "anzahl": 8
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "EXML",
+        "werte": [
+          {
+            "wert": "fehlt",
+            "anzahl": 50
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "SEND",
+        "werte": [
+          {
+            "wert": "1",
+            "anzahl": 50
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "GA",
+        "werte": [
+          {
+            "wert": "fehlt",
+            "anzahl": 50
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "GUEB",
+        "werte": [
+          {
+            "wert": "fehlt",
+            "anzahl": 50
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "HKP24",
+        "werte": [
+          {
+            "wert": "fehlt",
+            "anzahl": 50
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      }
+    ],
+    "belegt": [
+      {
+        "feld": "ANTRAG",
+        "anzahl": 50
+      },
+      {
+        "feld": "ZUSCHUSS",
+        "anzahl": 20
+      },
+      {
+        "feld": "EINGLIED",
+        "anzahl": 0
+      },
+      {
+        "feld": "ABRECH",
+        "anzahl": 0
+      },
+      {
+        "feld": "GUTACHTER",
+        "anzahl": 0
+      },
+      {
+        "feld": "LETZTEAEND",
+        "anzahl": 50
+      },
+      {
+        "feld": "ANTRAGNR",
+        "anzahl": 36
+      },
+      {
+        "feld": "UANTRAG",
+        "anzahl": 0
+      },
+      {
+        "feld": "URHKPNR",
+        "anzahl": 0
+      }
+    ],
+    "gruppen": {
+      "merkmale": [
+        "abrechnung",
+        "zuschuss",
+        "antrag",
+        "wna",
+        "ehkp",
+        "antragsnummer",
+        "ursprung",
+        "eingliederung",
+        "gutachter",
+        "alter"
+      ],
+      "zeilen": [
+        {
+          "abrechnung": false,
+          "zuschuss": true,
+          "antrag": true,
+          "wna": "N",
+          "ehkp": "J",
+          "antragsnummer": true,
+          "ursprung": false,
+          "eingliederung": false,
+          "gutachter": false,
+          "alter": "bis3Monate",
+          "anzahl": 20
+        },
+        {
+          "abrechnung": false,
+          "zuschuss": false,
+          "antrag": true,
+          "wna": "J",
+          "ehkp": "J",
+          "antragsnummer": true,
+          "ursprung": false,
+          "eingliederung": false,
+          "gutachter": false,
+          "alter": "bis3Monate",
+          "anzahl": 8
+        },
+        {
+          "abrechnung": false,
+          "zuschuss": false,
+          "antrag": true,
+          "wna": "N",
+          "ehkp": "J",
+          "antragsnummer": true,
+          "ursprung": false,
+          "eingliederung": false,
+          "gutachter": false,
+          "alter": "bis3Monate",
+          "anzahl": 8
+        },
+        {
+          "abrechnung": false,
+          "zuschuss": false,
+          "antrag": true,
+          "wna": "N",
+          "ehkp": "N",
+          "antragsnummer": false,
+          "ursprung": false,
+          "eingliederung": false,
+          "gutachter": false,
+          "alter": "aelter",
+          "anzahl": 8
+        },
+        {
+          "abrechnung": false,
+          "zuschuss": false,
+          "antrag": true,
+          "wna": "N",
+          "ehkp": "J",
+          "antragsnummer": false,
+          "ursprung": false,
+          "eingliederung": false,
+          "gutachter": false,
+          "alter": "bis3Monate",
+          "anzahl": 6
+        }
+      ]
+    },
+    "ehealth": {
+      "merkmale": [
+        "dokumentStatus",
+        "antwortStatus",
+        "zuschuss",
+        "wna",
+        "abrechnung",
+        "antworten",
+        "dokument",
+        "antragsnummer",
+        "ehkp"
+      ],
+      "zeilen": [
+        {
+          "dokumentStatus": "A",
+          "antwortStatus": "A",
+          "zuschuss": false,
+          "wna": "J",
+          "abrechnung": false,
+          "antworten": "eins",
+          "dokument": "gesendet",
+          "antragsnummer": true,
+          "ehkp": "J",
+          "anzahl": 8
+        },
+        {
+          "dokumentStatus": "G",
+          "antwortStatus": "G",
+          "zuschuss": true,
+          "wna": "N",
+          "abrechnung": false,
+          "antworten": "eins",
+          "dokument": "gesendet",
+          "antragsnummer": true,
+          "ehkp": "J",
+          "anzahl": 8
+        },
+        {
+          "dokumentStatus": "V",
+          "antwortStatus": "kein",
+          "zuschuss": false,
+          "wna": "N",
+          "abrechnung": false,
+          "antworten": "kein",
+          "dokument": "gesendet",
+          "antragsnummer": true,
+          "ehkp": "J",
+          "anzahl": 8
+        },
+        {
+          "dokumentStatus": "E",
+          "antwortStatus": "kein",
+          "zuschuss": false,
+          "wna": "N",
+          "abrechnung": false,
+          "antworten": "kein",
+          "dokument": "signiert",
+          "antragsnummer": false,
+          "ehkp": "J",
+          "anzahl": 6
+        },
+        {
+          "dokumentStatus": "G",
+          "antwortStatus": "G",
+          "zuschuss": true,
+          "wna": "N",
+          "abrechnung": false,
+          "antworten": "zwei",
+          "dokument": "gesendet",
+          "antragsnummer": true,
+          "ehkp": "J",
+          "anzahl": 6
+        },
+        {
+          "dokumentStatus": "M",
+          "antwortStatus": "kein",
+          "zuschuss": true,
+          "wna": "N",
+          "abrechnung": false,
+          "antworten": "kein",
+          "dokument": "gesendet",
+          "antragsnummer": true,
+          "ehkp": "J",
+          "anzahl": 6
+        }
+      ]
+    }
+  },
+  "antworten": {
+    "aktiv": 34,
+    "werte": [
+      {
+        "feld": "TYPE",
+        "werte": [
+          {
+            "wert": "4",
+            "anzahl": 28
+          },
+          {
+            "wert": "7",
+            "anzahl": 6
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "SUBTYPE",
+        "werte": [
+          {
+            "wert": "0",
+            "anzahl": 34
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "STATUS",
+        "werte": [
+          {
+            "wert": "G",
+            "anzahl": 20
+          },
+          {
+            "wert": "A",
+            "anzahl": 14
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "VERARB",
+        "werte": [
+          {
+            "wert": "J",
+            "anzahl": 34
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      }
+    ],
+    "belegt": [
+      {
+        "feld": "PK",
+        "anzahl": 34
+      },
+      {
+        "feld": "PLANNR",
+        "anzahl": 0
+      },
+      {
+        "feld": "PRAXIS",
+        "anzahl": 34
+      },
+      {
+        "feld": "DATUM",
+        "anzahl": 34
+      },
+      {
+        "feld": "ZEIT",
+        "anzahl": 34
+      },
+      {
+        "feld": "GUID",
+        "anzahl": 34
+      },
+      {
+        "feld": "EMLINR",
+        "anzahl": 34
+      },
+      {
+        "feld": "DATA",
+        "anzahl": 0
+      },
+      {
+        "feld": "MAILBODY",
+        "anzahl": 0
+      }
+    ],
+    "gruppen": {
+      "merkmale": [
+        "type",
+        "subtype",
+        "status",
+        "verarb"
+      ],
+      "zeilen": [
+        {
+          "type": "4",
+          "subtype": "0",
+          "status": "A",
+          "verarb": "J",
+          "anzahl": 14
+        },
+        {
+          "type": "4",
+          "subtype": "0",
+          "status": "G",
+          "verarb": "J",
+          "anzahl": 14
+        },
+        {
+          "type": "7",
+          "subtype": "0",
+          "status": "G",
+          "verarb": "J",
+          "anzahl": 6
+        }
+      ]
+    },
+    "verbindung": {
+      "merkmale": [
+        "type",
+        "status",
+        "dokumente",
+        "weg",
+        "dokumentType"
+      ],
+      "zeilen": [
+        {
+          "type": "4",
+          "status": "A",
+          "dokumente": "eins",
+          "weg": "antinr",
+          "dokumentType": "4",
+          "anzahl": 8
+        },
+        {
+          "type": "4",
+          "status": "G",
+          "dokumente": "eins",
+          "weg": "pkAntwort",
+          "dokumentType": "4",
+          "anzahl": 8
+        },
+        {
+          "type": "4",
+          "status": "A",
+          "dokumente": "eins",
+          "weg": "guid",
+          "dokumentType": "4",
+          "anzahl": 6
+        },
+        {
+          "type": "4",
+          "status": "G",
+          "dokumente": "eins",
+          "weg": "guid",
+          "dokumentType": "4",
+          "anzahl": 6
+        },
+        {
+          "type": "7",
+          "status": "G",
+          "dokumente": "kein",
+          "weg": "kein",
+          "dokumentType": "kein",
+          "anzahl": 6
+        }
+      ]
+    },
+    "gegenPlan": {
+      "merkmale": [
+        "type",
+        "status",
+        "zuschuss",
+        "wna",
+        "abrechnung"
+      ],
+      "zeilen": [
+        {
+          "type": "4",
+          "status": "G",
+          "zuschuss": true,
+          "wna": "N",
+          "abrechnung": false,
+          "anzahl": 14
+        },
+        {
+          "type": "4",
+          "status": "A",
+          "zuschuss": false,
+          "wna": "J",
+          "abrechnung": false,
+          "anzahl": 8
+        },
+        {
+          "type": "4",
+          "status": "A",
+          "zuschuss": true,
+          "wna": "N",
+          "abrechnung": false,
+          "anzahl": 6
+        },
+        {
+          "type": "7",
+          "status": "G",
+          "zuschuss": "kein",
+          "wna": "kein",
+          "abrechnung": "kein",
+          "anzahl": 6
+        }
+      ]
+    },
+    "folgen": {
+      "merkmale": [
+        "von",
+        "nach"
+      ],
+      "zeilen": [
+        {
+          "von": "A",
+          "nach": "G",
+          "anzahl": 6
+        }
+      ]
+    },
+    "jePlan": {
+      "eins": 16,
+      "zwei": 6,
+      "drei": 0,
+      "mehr": 0
+    }
+  },
+  "dokumente": {
+    "aktiv": 48,
+    "werte": [
+      {
+        "feld": "TYPE",
+        "werte": [
+          {
+            "wert": "4",
+            "anzahl": 42
+          },
+          {
+            "wert": "7",
+            "anzahl": 6
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "SUBTYPE",
+        "werte": [
+          {
+            "wert": "0",
+            "anzahl": 48
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "STATUS",
+        "werte": [
+          {
+            "wert": "G",
+            "anzahl": 14
+          },
+          {
+            "wert": "V",
+            "anzahl": 14
+          },
+          {
+            "wert": "A",
+            "anzahl": 8
+          },
+          {
+            "wert": "E",
+            "anzahl": 6
+          },
+          {
+            "wert": "M",
+            "anzahl": 6
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "GELESEN",
+        "werte": [
+          {
+            "wert": "J",
+            "anzahl": 48
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "ARCHIV",
+        "werte": [
+          {
+            "wert": "N",
+            "anzahl": 48
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "EPASTATUS",
+        "werte": [
+          {
+            "wert": "fehlt",
+            "anzahl": 48
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "GTYPE",
+        "werte": [
+          {
+            "wert": "fehlt",
+            "anzahl": 48
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "BEKVART",
+        "werte": [
+          {
+            "wert": "fehlt",
+            "anzahl": 48
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "KIMINDEX",
+        "werte": [
+          {
+            "wert": "fehlt",
+            "anzahl": 48
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      },
+      {
+        "feld": "PVSWECHSEL",
+        "werte": [
+          {
+            "wert": "fehlt",
+            "anzahl": 48
+          }
+        ],
+        "selten": [],
+        "seltenMit": [],
+        "seltenAnzahl": 0
+      }
+    ],
+    "belegt": [
+      {
+        "feld": "GUID",
+        "anzahl": 48
+      },
+      {
+        "feld": "PATNR",
+        "anzahl": 48
+      },
+      {
+        "feld": "PRAXIS",
+        "anzahl": 48
+      },
+      {
+        "feld": "DATUM",
+        "anzahl": 48
+      },
+      {
+        "feld": "PNR",
+        "anzahl": 48
+      },
+      {
+        "feld": "SIGNDATE",
+        "anzahl": 48
+      },
+      {
+        "feld": "SENDEDAT",
+        "anzahl": 42
+      },
+      {
+        "feld": "STORNDAT",
+        "anzahl": 0
+      },
+      {
+        "feld": "EMLINR",
+        "anzahl": 0
+      },
+      {
+        "feld": "ANTINR",
+        "anzahl": 8
+      },
+      {
+        "feld": "PK_ANTWORT",
+        "anzahl": 8
+      },
+      {
+        "feld": "DOKUREF",
+        "anzahl": 0
+      },
+      {
+        "feld": "DATA",
+        "anzahl": 0
+      },
+      {
+        "feld": "ERRORMSG",
+        "anzahl": 0
+      }
+    ],
+    "stand": {
+      "merkmale": [
+        "type",
+        "stand"
+      ],
+      "zeilen": [
+        {
+          "type": "4",
+          "stand": "gesendet",
+          "anzahl": 36
+        },
+        {
+          "type": "4",
+          "stand": "signiert",
+          "anzahl": 6
+        },
+        {
+          "type": "7",
+          "stand": "gesendet",
+          "anzahl": 6
+        }
+      ]
+    },
+    "antwort": {
+      "merkmale": [
+        "type",
+        "antwort"
+      ],
+      "zeilen": [
+        {
+          "type": "4",
+          "antwort": true,
+          "anzahl": 22
+        },
+        {
+          "type": "4",
+          "antwort": false,
+          "anzahl": 20
+        },
+        {
+          "type": "7",
+          "antwort": false,
+          "anzahl": 6
+        }
+      ]
+    },
+    "form": {
+      "merkmale": [
+        "type",
+        "pnr"
+      ],
+      "zeilen": [
+        {
+          "type": "4",
+          "pnr": "form:9999",
+          "anzahl": 42
+        },
+        {
+          "type": "7",
+          "pnr": "form:9999",
+          "anzahl": 6
+        }
+      ]
+    },
+    "verbindung": {
+      "merkmale": [
+        "type",
+        "subtype",
+        "pnr",
+        "patient"
+      ],
+      "zeilen": [
+        {
+          "type": "4",
+          "subtype": "0",
+          "pnr": "plan",
+          "patient": true,
+          "anzahl": 42
+        },
+        {
+          "type": "7",
+          "subtype": "0",
+          "pnr": "plannummer",
+          "patient": false,
+          "anzahl": 6
+        }
+      ]
+    },
+    "gruppen": {
+      "merkmale": [
+        "type",
+        "status",
+        "stand",
+        "antworten",
+        "subtype"
+      ],
+      "zeilen": [
+        {
+          "type": "4",
+          "status": "A",
+          "stand": "gesendet",
+          "antworten": "eins",
+          "subtype": "0",
+          "anzahl": 8
+        },
+        {
+          "type": "4",
+          "status": "G",
+          "stand": "gesendet",
+          "antworten": "eins",
+          "subtype": "0",
+          "anzahl": 8
+        },
+        {
+          "type": "4",
+          "status": "V",
+          "stand": "gesendet",
+          "antworten": "kein",
+          "subtype": "0",
+          "anzahl": 8
+        },
+        {
+          "type": "4",
+          "status": "E",
+          "stand": "signiert",
+          "antworten": "kein",
+          "subtype": "0",
+          "anzahl": 6
+        },
+        {
+          "type": "4",
+          "status": "G",
+          "stand": "gesendet",
+          "antworten": "zwei",
+          "subtype": "0",
+          "anzahl": 6
+        },
+        {
+          "type": "4",
+          "status": "M",
+          "stand": "gesendet",
+          "antworten": "kein",
+          "subtype": "0",
+          "anzahl": 6
+        },
+        {
+          "type": "7",
+          "status": "V",
+          "stand": "gesendet",
+          "antworten": "kein",
+          "subtype": "0",
+          "anzahl": 6
+        }
+      ]
+    },
+    "filter": {
+      "merkmale": [
+        "type",
+        "status",
+        "gelesen",
+        "archiv",
+        "fehler"
+      ],
+      "zeilen": [
+        {
+          "type": "4",
+          "status": "G",
+          "gelesen": "J",
+          "archiv": "N",
+          "fehler": false,
+          "anzahl": 14
+        },
+        {
+          "type": "4",
+          "status": "A",
+          "gelesen": "J",
+          "archiv": "N",
+          "fehler": false,
+          "anzahl": 8
+        },
+        {
+          "type": "4",
+          "status": "V",
+          "gelesen": "J",
+          "archiv": "N",
+          "fehler": false,
+          "anzahl": 8
+        },
+        {
+          "type": "4",
+          "status": "E",
+          "gelesen": "J",
+          "archiv": "N",
+          "fehler": false,
+          "anzahl": 6
+        },
+        {
+          "type": "4",
+          "status": "M",
+          "gelesen": "J",
+          "archiv": "N",
+          "fehler": false,
+          "anzahl": 6
+        },
+        {
+          "type": "7",
+          "status": "V",
+          "gelesen": "J",
+          "archiv": "N",
+          "fehler": false,
+          "anzahl": 6
+        }
+      ]
+    },
+    "alter": {
+      "merkmale": [
+        "type",
+        "antwort",
+        "alter"
+      ],
+      "zeilen": [
+        {
+          "type": "4",
+          "antwort": true,
+          "alter": "bis3Monate",
+          "anzahl": 22
+        },
+        {
+          "type": "4",
+          "antwort": false,
+          "alter": "bis3Monate",
+          "anzahl": 20
+        },
+        {
+          "type": "7",
+          "antwort": false,
+          "alter": "bis3Monate",
+          "anzahl": 6
+        }
+      ]
+    },
+    "antwortVerbindung": {
+      "merkmale": [
+        "type",
+        "pkAntwort",
+        "antinr",
+        "emlinr",
+        "guid"
+      ],
+      "zeilen": [
+        {
+          "type": "4",
+          "pkAntwort": "leer",
+          "antinr": "leer",
+          "emlinr": "leer",
+          "guid": false,
+          "anzahl": 20
+        },
+        {
+          "type": "4",
+          "pkAntwort": "leer",
+          "antinr": "passt",
+          "emlinr": "leer",
+          "guid": false,
+          "anzahl": 8
+        },
+        {
+          "type": "4",
+          "pkAntwort": "passt",
+          "antinr": "leer",
+          "emlinr": "leer",
+          "guid": false,
+          "anzahl": 8
+        },
+        {
+          "type": "4",
+          "pkAntwort": "leer",
+          "antinr": "leer",
+          "emlinr": "leer",
+          "guid": true,
+          "anzahl": 6
+        },
+        {
+          "type": "7",
+          "pkAntwort": "leer",
+          "antinr": "leer",
+          "emlinr": "leer",
+          "guid": false,
+          "anzahl": 6
+        }
+      ]
+    },
+    "bezug": {
+      "merkmale": [
+        "type",
+        "dokuref",
+        "bezugType",
+        "verweise",
+        "stornoref"
+      ],
+      "zeilen": [
+        {
+          "type": "4",
+          "dokuref": "leer",
+          "bezugType": "kein",
+          "verweise": "kein",
+          "stornoref": "leer",
+          "anzahl": 42
+        },
+        {
+          "type": "7",
+          "dokuref": "leer",
+          "bezugType": "kein",
+          "verweise": "kein",
+          "stornoref": "leer",
+          "anzahl": 6
+        }
+      ]
+    },
+    "gegenPlan": {
+      "merkmale": [
+        "type",
+        "status",
+        "antwortStatus",
+        "zuschuss",
+        "wna",
+        "abrechnung",
+        "stand"
+      ],
+      "zeilen": [
+        {
+          "type": "4",
+          "status": "G",
+          "antwortStatus": "G",
+          "zuschuss": true,
+          "wna": "N",
+          "abrechnung": false,
+          "stand": "gesendet",
+          "anzahl": 14
+        },
+        {
+          "type": "4",
+          "status": "A",
+          "antwortStatus": "A",
+          "zuschuss": false,
+          "wna": "J",
+          "abrechnung": false,
+          "stand": "gesendet",
+          "anzahl": 8
+        },
+        {
+          "type": "4",
+          "status": "V",
+          "antwortStatus": "kein",
+          "zuschuss": false,
+          "wna": "N",
+          "abrechnung": false,
+          "stand": "gesendet",
+          "anzahl": 8
+        },
+        {
+          "type": "4",
+          "status": "E",
+          "antwortStatus": "kein",
+          "zuschuss": false,
+          "wna": "N",
+          "abrechnung": false,
+          "stand": "signiert",
+          "anzahl": 6
+        },
+        {
+          "type": "4",
+          "status": "M",
+          "antwortStatus": "kein",
+          "zuschuss": true,
+          "wna": "N",
+          "abrechnung": false,
+          "stand": "gesendet",
+          "anzahl": 6
+        }
+      ]
+    },
+    "jePlan": {
+      "eins": 42,
+      "zwei": 0,
+      "drei": 0,
+      "mehr": 0
+    }
+  }
+}

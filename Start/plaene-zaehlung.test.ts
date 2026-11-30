@@ -64,13 +64,17 @@ const andere = new Bridge(MANDANT_AUS_CLIENT(ANDERE))
 const ZAEHLUNG = {
   mindestzahl: 5,
   praxisordner: 1,
-  fassung: 2,
-  tabellen: [{ tabelle: 'HKPPLAN', vorhanden: true, saetze: 417, geloescht: 'wenige', felder: [{ feld: 'WNA', art: 'C', laenge: 1 }], fehlen: [], weitereFelder: 225 }],
+  fassung: 3,
+  tabellen: [{ tabelle: 'HKPPLAN', vorhanden: true, zuGross: false, saetze: 417, geloescht: 'wenige', felder: [{ feld: 'WNA', art: 'C', laenge: 1 }], fehlen: [], weitereFelder: 1, weitere: [{ art: 'D', laenge: 8 }] }],
   plaene: {
     aktiv: 417,
     werte: [{ feld: 'WNA', werte: [{ wert: 'N', anzahl: 380 }, { wert: 'J', anzahl: 35 }], selten: ['leer'], seltenMit: [], seltenAnzahl: 'wenige' }],
     belegt: [{ feld: 'ANTRAG', anzahl: 300 }],
     gruppen: { merkmale: ['zuschuss', 'wna'], zeilen: [{ zuschuss: false, wna: 'J', anzahl: 30 }, { zuschuss: null, wna: null, anzahl: 8 }] },
+  },
+  dokumente: {
+    aktiv: 100,
+    antwort: { merkmale: ['type', 'antwort'], zeilen: [{ type: '4', antwort: true, anzahl: 86 }, { type: '4', antwort: false, anzahl: 14 }] },
   },
 }
 
@@ -139,11 +143,12 @@ describe('Zählabfrage der Kassenstände aus DS-Win', () => {
 
   it('Medical Center mit MAS-Schlüssel: die Anzahlen kommen an, ein einziger Leseauftrag geht an die Bridge', async () => {
     medicalCenter.auftraege = []
-    medicalCenter.antwort = (pfad) => pfad === '/hkps/zaehlung' ? { status: 200, daten: ZAEHLUNG } : { status: 404, daten: { error: 'unbekannt' } }
+    medicalCenter.antwort = (pfad) => pfad === '/hkps/zaehlung/ehealth' ? { status: 200, daten: ZAEHLUNG } : { status: 404, daten: { error: 'unbekannt' } }
     const r = await zaehlung(MEDICAL_CENTER)
     expect(r.status).toBe(200)
     expect(r.d).toEqual({ ok: true, pvs: 'DS-Win', zaehlung: ZAEHLUNG })
-    expect(medicalCenter.auftraege.map((a) => `${a.method} ${a.pfad}`)).toEqual(['GET /hkps/zaehlung'])
+    // Die Zählung der Bridge bis 2.0.15 (/hkps/zaehlung, mit Anhängen) ruft PlanR nicht mehr auf.
+    expect(medicalCenter.auftraege.map((a) => `${a.method} ${a.pfad}`)).toEqual(['GET /hkps/zaehlung/ehealth'])
   })
 
   it('steht in der Antwort der Bridge ein Name, eine Nummer oder ein Geburtsdatum, gibt PlanR nichts davon weiter', async () => {

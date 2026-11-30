@@ -353,7 +353,8 @@ const PFADE: [Auftrag['method'], RegExp][] = [
   ['GET', /^\/praxen$/],
   // Kontrollbuch: Zuschussdatum gesetzt, Abrechnungsdatum leer
   ['GET', /^\/hkps\/offen$/],
-  // Zählung der Kassenstände, nur Anzahlen (DS-Win, ab Bridge 2.0.14)
-  ['GET', /^\/hkps\/zaehlung$/],
+  // Zählung der Kassenstände und e-health-Dokumente, nur Anzahlen (DS-Win, ab Bridge 2.0.17). Den Pfad /hkps/zaehlung
+  // der Bridge bis 2.0.15 ruft PlanR nicht mehr auf: Er las die Anhänge und hielt dabei die Lesesperre der Bridge.
+  ['GET', /^\/hkps\/zaehlung\/ehealth$/],
 ]
 export const auftragErlaubt = (method: string, pfad: string) => PFADE.some(([m, re]) => m === method && re.test(pfad))

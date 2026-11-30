@@ -2982,9 +2982,10 @@ async function internLeistungen(req: IncomingMessage, w: Wer, q: URLSearchParams
 const ZAEHLUNG_PRAXEN = new Set(['MEe4ZQHEzOPzLcexyhdT'])
 
 /**
- * GET /api/intern/pvs/hkp-zaehlung?clientId=: Wie DS-Win die Kassenstände der Pläne speichert, als Anzahl je Stand und
- * je Feldbelegung. Nur lesen, nur für freigegebene Praxen, nur mit dem MAS-Schlüssel. Die Antwort der Bridge geht nur
- * weiter, wenn sie nichts als Anzahlen und Kennzeichen enthält (zaehlungSicher): kein Name, keine Nummer, kein Datum.
+ * GET /api/intern/pvs/hkp-zaehlung?clientId=: Wie DS-Win die Kassenstände der Pläne und die e-health-Dokumente
+ * speichert, als Anzahl je Stand und je Feldbelegung. Nur lesen, nur für freigegebene Praxen, nur mit dem MAS-Schlüssel.
+ * Die Antwort der Bridge geht nur weiter, wenn sie nichts als Anzahlen und Kennzeichen enthält (zaehlungSicher): kein
+ * Name, keine Nummer, kein Datum. Die Bridge liest dafür drei Tabellen ohne Anhänge und bricht nach 20 Sekunden ab.
  */
 async function internHkpZaehlung(req: IncomingMessage, w: Wer, q: URLSearchParams, res: ServerResponse) {
   if (req.method !== 'GET') return json(res, 405, { ok: false })
@@ -2993,7 +2994,7 @@ async function internHkpZaehlung(req: IncomingMessage, w: Wer, q: URLSearchParam
   if (!c.rufen) return wegFehler(res, c)
   if (c.id !== 'dampsoft') return json(res, 501, { ok: false, pvs: c.name, meldung: `Die Kassenstände zählt PlanR in ${c.name} noch nicht.` })
   try {
-    const r = await c.rufen<Record<string, unknown>>('/hkps/zaehlung', { ms: 120_000 })
+    const r = await c.rufen<Record<string, unknown>>('/hkps/zaehlung/ehealth', { ms: 60_000 })
     if (!r.ok) {
       const alt = r.status === 403 || r.status === 404
       return json(res, 502, { ok: false, pvs: c.name, meldung: alt ? 'Die PlanR-Bridge in der Praxis kennt diese Abfrage noch nicht (Update nötig).' : `${c.name}: HTTP ${r.status}` })

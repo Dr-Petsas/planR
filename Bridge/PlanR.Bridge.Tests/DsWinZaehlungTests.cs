@@ -1,5 +1,6 @@
-using System.Text;
+using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using PlanR.Bridge.Dampsoft;
 using Xunit;
 
@@ -7,20 +8,26 @@ namespace PlanR.Bridge.Tests;
 
 /// <summary>
 /// Die Zählabfrage gibt nur Anzahlen, feste Wörter und kurze Kennzeichen aus, und keine Anzahl zwischen 1 und 4.
+/// Sie liest nur HKPPLAN, EHEALTHANT und GUIDDAT, ohne Anhänge, und hält die Lesesperre der Bridge nicht.
 /// Erfundene Daten; die Namen, Nummern und Geburtsdaten hier sind Marken, die in keiner Antwort auftauchen dürfen.
 /// </summary>
 public sealed class DsWinZaehlungTests : IDisposable
 {
     const string Enc = "cp1252";
     static readonly DateOnly Heute = new(2026, 11, 29);
-    readonly string _daten = Path.Combine(Path.GetTempPath(), "planr-zaehlung-" + Guid.NewGuid().ToString("N"));
+    readonly string _wurzel = Path.Combine(Path.GetTempPath(), "planr-zaehlung-" + Guid.NewGuid().ToString("N"));
+    readonly string _daten;
 
-    public DsWinZaehlungTests() => DbfTabelle.CacheLeeren();
+    public DsWinZaehlungTests()
+    {
+        _daten = Path.Combine(_wurzel, "daten");
+        DbfTabelle.CacheLeeren();
+    }
 
     public void Dispose()
     {
         DbfTabelle.CacheLeeren();
-        try { Directory.Delete(_daten, true); } catch { /* Temp räumt Windows */ }
+        try { Directory.Delete(_wurzel, true); } catch { /* Temp räumt Windows */ }
     }
 
     static readonly (string, char, int)[] Plan =
@@ -35,52 +42,36 @@ public sealed class DsWinZaehlungTests : IDisposable
         string status = "", string antragnr = "", string pat = "4711", string name = "Marknachname", string abrech = "", string uantrag = "") =>
         [pat.PadLeft(5), nr.ToString(), name, "Markvorname", "19630417", antrag, zuschuss, "", abrech, "", "20261003", wna, ehkp, status, "1", antragnr, uantrag, "", ""];
 
-    static readonly (string, char, int)[] Ehkp =
-        [("HKPNR", 'N', 6), ("EHKP_ID", 'C', 100), ("STATUS", 'N', 2), ("PLAN_OK", 'C', 1), ("PA_OK", 'C', 1), ("DEL", 'C', 1)];
-
-    static readonly (string, char, int)[] Verlauf =
-        [("DATUM", 'D', 8), ("UHRZEIT", 'N', 4), ("HKPNR", 'N', 6), ("STATUS", 'N', 2), ("DEL", 'C', 1)];
-
-    static readonly (string, char, int)[] Antwort =
-    [
-        ("GUID", 'C', 65), ("DATUM", 'D', 8), ("TYPE", 'N', 2), ("SUBTYPE", 'N', 2), ("PLANNR", 'C', 8),
-        ("PRAXIS", 'C', 1), ("MAILBODY", 'C', 60), ("STATUS", 'C', 6), ("VERARB", 'C', 1),
-    ];
-
     /// <summary>Wie in DS-Win: Der Inhalt der Antwort steht in Memos, die Plannummer bleibt leer.</summary>
-    static readonly (string, char, int)[] AntwortMemo =
+    static readonly (string, char, int)[] Antwort =
     [
         ("PK", 'N', 8), ("EMLINR", 'N', 10), ("GUID", 'C', 65), ("DATUM", 'D', 8), ("ZEIT", 'C', 6), ("TYPE", 'N', 2), ("SUBTYPE", 'N', 2),
         ("PLANNR", 'C', 8), ("PRAXIS", 'C', 1), ("DATA", 'M', 4), ("MAILBODY", 'M', 4), ("STATUS", 'C', 6), ("VERARB", 'C', 1),
     ];
 
-    static string[] AntwortZeile(int pk, string status, string data = "", string mail = "", string datum = "20261110", string zeit = "101500", string type = "4") =>
-        [pk.ToString(), (9000 + pk).ToString(), "kennung-" + pk, datum, zeit, type, "0", "", "1", data, mail, status, "J"];
+    static string[] AntwortZeile(int pk, string status, string guid = "", string datum = "20261110", string zeit = "101500", string type = "4", string data = "") =>
+        [pk.ToString(), (9000 + pk).ToString(), guid.Length > 0 ? guid : "antwort-" + pk, datum, zeit, type, "0", "", "1", data, "", status, "J"];
 
     static readonly (string, char, int)[] Dokument =
     [
         ("GUID", 'C', 65), ("PATNR", 'C', 5), ("DATUM", 'D', 8), ("TYPE", 'N', 2), ("SUBTYPE", 'N', 2), ("PRAXIS", 'C', 1), ("PNR", 'C', 50),
-        ("DATA", 'M', 4), ("STATUS", 'C', 6), ("SIGNDATE", 'D', 8), ("SENDEDAT", 'D', 8), ("EMLINR", 'N', 6), ("ANTINR", 'N', 6),
-        ("STORNDAT", 'D', 8), ("GELESEN", 'C', 1), ("PK_ANTWORT", 'N', 8), ("BETREFF", 'C', 100), ("ERRORMSG", 'M', 4), ("ARCHIV", 'C', 1),
+        ("DATA", 'M', 4), ("STATUS", 'C', 6), ("SIGNDATE", 'D', 8), ("SIGNTIME", 'C', 6), ("SENDEDAT", 'D', 8), ("EMLINR", 'N', 6), ("ANTINR", 'N', 6),
+        ("STORNDAT", 'D', 8), ("DOKUREF", 'C', 65), ("GELESEN", 'C', 1), ("PK_ANTWORT", 'N', 8), ("BETREFF", 'C', 100), ("ERRORMSG", 'M', 4), ("ARCHIV", 'C', 1),
     ];
 
-    static string[] DokumentZeile(int nr, string pnr = "", string data = "", string status = "V", string gesendet = "20261102", string storno = "",
-        int pkAntwort = 0, string pat = "4711", string type = "4") =>
-        ["dok-" + nr, pat.PadLeft(5), "20261101", type, "0", "1", pnr, data, status, "20261101", gesendet, "", "", storno, "J",
-            pkAntwort > 0 ? pkAntwort.ToString() : "", "Marknachname Markvorname", "", "N"];
+    static string[] DokumentZeile(int nr, string pnr = "", string status = "V", string gesendet = "20261102", string storno = "",
+        int pkAntwort = 0, int antinr = 0, string pat = "4711", string type = "4", string datum = "20261101", string dokuref = "", string data = "", string archiv = "N") =>
+        ["dok-" + nr, pat.PadLeft(5), datum, type, "0", "1", pnr, data, status, "20261101", "091500", gesendet, "", antinr > 0 ? antinr.ToString() : "", storno, dokuref, "J",
+            pkAntwort > 0 ? pkAntwort.ToString() : "", "Marknachname Markvorname", "", archiv];
 
     static string Nummer(int i) => "Z77" + (123456789012345 + i);
 
-    static string Xml(int i) => $"<?xml version=\"1.0\"?><Antwort><Name>Marknachname</Name><Antragsnummer>{Nummer(i)}</Antragsnummer></Antwort>";
-
-    static string Mail(int i) =>
-        "Return-Path: <kasse@example.invalid>\r\nSubject: Marknachname\r\nContent-Type: multipart/mixed\r\n\r\n--grenze\r\nContent-Transfer-Encoding: base64\r\n\r\n"
-        + Convert.ToBase64String(Encoding.ASCII.GetBytes(Xml(i) + new string(' ', 40)), Base64FormattingOptions.InsertLineBreaks) + "\r\n--grenze--\r\n";
-
     void Plaene(params string[][] zeilen) => TestDbf.Schreiben(Path.Combine(_daten, "PRAX1", "HKPPLAN.DBF"), Plan, zeilen);
+    void Antworten(IEnumerable<string[]> zeilen) => TestDbf.Schreiben(Path.Combine(_daten, "EHEALTHANT.DBF"), Antwort, [.. zeilen]);
+    void Dokumente(IEnumerable<string[]> zeilen) => TestDbf.Schreiben(Path.Combine(_daten, "GUIDDAT.DBF"), Dokument, [.. zeilen]);
 
-    string Json(HashSet<int>? praxen = null, TimeSpan? memoZeit = null) =>
-        JsonSerializer.Serialize(DsWinZaehlung.Zaehlen(_daten, praxen, Enc, Heute, memoZeit));
+    string Json(HashSet<int>? praxen = null, TimeSpan? zeit = null, long? hoechstens = null) =>
+        JsonSerializer.Serialize(DsWinZaehlung.Zaehlen(_daten, praxen, Enc, Heute, zeit, hoechstens));
 
     static IEnumerable<string> Texte(JsonElement e) => e.ValueKind switch
     {
@@ -115,7 +106,7 @@ public sealed class DsWinZaehlungTests : IDisposable
             Assert.True(Aufbau.Contains(schluessel) || zahl == 0 || zahl >= DsWinZaehlung.Mindestzahl, $"Kleine Anzahl unter {schluessel}: {zahl}");
     }
 
-    static JsonElement Zeilen(JsonElement gruppen) => gruppen.GetProperty("zeilen");
+    static List<JsonElement> Zeilen(JsonElement bereich, string tabelle) => bereich.GetProperty(tabelle).GetProperty("zeilen").EnumerateArray().ToList();
 
     static bool Ist(JsonElement zeile, string merkmal, string wert) =>
         zeile.GetProperty(merkmal).ValueKind == JsonValueKind.String && zeile.GetProperty(merkmal).GetString() == wert;
@@ -123,51 +114,33 @@ public sealed class DsWinZaehlungTests : IDisposable
     static bool Ist(JsonElement zeile, string merkmal, bool wert) =>
         zeile.GetProperty(merkmal).ValueKind == (wert ? JsonValueKind.True : JsonValueKind.False);
 
+    static bool Anzahl(JsonElement zeile, int anzahl) =>
+        zeile.GetProperty("anzahl").ValueKind == JsonValueKind.Number && zeile.GetProperty("anzahl").GetInt32() == anzahl;
+
+    static JsonElement Kopf(JsonElement wurzel, string tabelle) =>
+        wurzel.GetProperty("tabellen").EnumerateArray().Single(t => t.GetProperty("tabelle").GetString() == tabelle);
+
     [Fact]
     public void Namen_Nummern_und_Geburtsdaten_koennen_nicht_in_der_Antwort_stehen()
     {
         // Jede Spalte trägt eine Marke, auch die Kennzeichen-Spalten, in denen so etwas nie stehen sollte.
-        var zeilen = new List<string[]>();
-        for (var i = 0; i < 12; i++)
-            zeilen.Add(PlanZeile(830000 + i, antrag: "20260913", zuschuss: i % 2 == 0 ? "20260921" : "", wna: i % 3 == 0 ? "J" : "N",
-                status: "Mark" + i, antragnr: Nummer(i), pat: (4700 + i).ToString(), name: "Marknachname" + i));
-        Plaene([.. zeilen]);
-        TestDbf.Schreiben(Path.Combine(_daten, "PRAX1", "HKPPLAN2.DBF"),
-            [("HKPNR", 'N', 6), ("ANTRAGNR", 'C', 30), ("E_DATUM", 'D', 8), ("G_DATUM", 'D', 8)],
-            [["830000", Nummer(0), "20260913", "20260921"]]);
-        TestDbf.Schreiben(Path.Combine(_daten, "PRAX1", "EHKP.DBF"), Ehkp,
-            [.. Enumerable.Range(0, 12).Select(i => new[] { (830000 + i).ToString(), "Marknachname-4711-19630417", (i % 4).ToString(), "J", "N", "" })]);
-        TestDbf.Schreiben(Path.Combine(_daten, "PRAX1", "EHKPSTATUS.DBF"), Verlauf,
-            [.. Enumerable.Range(0, 12).SelectMany(i => new[]
-            {
-                new[] { "20260913", "0915", (830000 + i).ToString(), "1", "" },
-                new[] { "20260921", "1432", (830000 + i).ToString(), (i % 4).ToString(), "" },
-            })]);
-        TestDbf.Schreiben(Path.Combine(_daten, "EHEALTHANT.DBF"), AntwortMemo,
-            [.. Enumerable.Range(0, 12).Select(i => new[]
-            {
-                (4711 + i).ToString(), (830000 + i).ToString(), "kennung-marknachname-4711", "20260921", "143200", "2", (i % 2).ToString(), (830000 + i).ToString(), "1",
-                Xml(i), Mail(i), "Mark" + i, "J",
-            })]);
-        TestDbf.Schreiben(Path.Combine(_daten, "EHEALTHANT_SWS.DBF"), Antwort,
-            [.. Enumerable.Range(0, 12).Select(i => new[]
-            {
-                "kennung-marknachname-4711", "20260921", "2", (i % 2).ToString(), (830000 + i).ToString(), "1",
-                "Marknachname Markvorname 17.04.1963 " + Nummer(i), "Mark" + i, "J",
-            })]);
+        Plaene([.. Enumerable.Range(0, 12).Select(i => PlanZeile(830000 + i, antrag: "20260913", zuschuss: i % 2 == 0 ? "20260921" : "", wna: i % 3 == 0 ? "J" : "N",
+            status: "Mark" + i, antragnr: Nummer(i), pat: (4700 + i).ToString(), name: "Marknachname" + i))]);
+        Antworten(Enumerable.Range(0, 12).Select(i => new[]
+        {
+            (4711 + i).ToString(), (830000 + i).ToString(), "kennung-marknachname-4711-" + i, "20260921", "143200", "2", (i % 2).ToString(), (830000 + i).ToString(), "1",
+            "<Antwort><Name>Marknachname</Name><Antragsnummer>" + Nummer(i) + "</Antragsnummer></Antwort>", "Marknachname Markvorname 17.04.1963", "Mark" + i, "J",
+        }));
         // PNR trägt hier abwechselnd Antragsnummer, Plannummer, Patientennummer und einen Namen.
-        TestDbf.Schreiben(Path.Combine(_daten, "GUIDDAT.DBF"), Dokument,
-            [.. Enumerable.Range(0, 12).Select(i => DokumentZeile(i,
-                pnr: (i % 4) switch { 0 => Nummer(i), 1 => (830000 + i).ToString(), 2 => "47", _ => "Marknachname" },
-                data: Xml(i), status: "Mark" + i, pkAntwort: 4711 + i, pat: (4700 + i).ToString()))]);
-        TestDbf.Schreiben(Path.Combine(_daten, "GUIDDAT_SWS.DBF"), Dokument,
-            [.. Enumerable.Range(0, 12).Select(i => DokumentZeile(i, pnr: "47", data: Xml(i), status: "Mark" + i, pat: (4700 + i).ToString()))]);
+        Dokumente(Enumerable.Range(0, 12).Select(i => DokumentZeile(i,
+            pnr: (i % 4) switch { 0 => Nummer(i), 1 => (830000 + i).ToString(), 2 => "47", _ => "Marknachname" },
+            status: "Mark" + i, pkAntwort: 4711 + i, pat: (4700 + i).ToString(), dokuref: "dok-" + (i + 1) % 12, data: "<Antrag>Marknachname</Antrag>")));
 
         var json = Json();
         foreach (var marke in new[]
         {
             "Mark", "mark", "4711", "4700", "4701", "8300", "830", "Z77", "771234", "1234567", "1963", "0417", "17.04",
-            "2026", "0913", "0921", "1003", "1101", "1102", "09-13", "09-21", "0915", "1432", "kennung", "dok-", "Beispiel", "example", "47\"",
+            "2026", "0913", "0921", "1003", "1101", "1102", "09-13", "09-21", "0915", "1432", "kennung", "dok-", "Beispiel", "47\"",
         })
             Assert.DoesNotContain(marke, json);
 
@@ -175,20 +148,18 @@ public sealed class DsWinZaehlungTests : IDisposable
         var erlaubt = new HashSet<string>(StringComparer.Ordinal)
         {
             "leer", "kein", "fehlt", "breit", "unlesbar", "ohne", "bis3Monate", "bis1Jahr", "bis3Jahre", "aelter", "wenige", "fastAlle",
-            "HKPPLAN", "HKPPLAN2", "EHKP", "EHKPSTATUS", "EHEALTHANT", "EHEALTHANT_SWS", "GUIDDAT", "GUIDDAT_SWS", "LETZTER",
-            "abrechnung", "zuschuss", "antrag", "wna", "ehkp", "ehkpStatus", "antragsnummer", "ursprung", "eingliederung",
-            "gutachter", "alter", "von", "nach", "letzterVerlauf", "type", "subtype", "status", "verarb",
-            "data", "mailbody", "treffer", "stand", "antwort", "fehler", "pnr", "inhalt", "patient", "pkAntwort", "antinr", "emlinr", "guid",
-            "antwortStatus", "antwortType", "dokument", "dokumentStatus",
-            "offen", "ohneDatei", "xml", "json", "pdf", "zip", "mail", "base64", "text", "binaer", "passt", "mehrere", "plan", "plannummer",
-            "erstellt", "signiert", "gesendet", "storniert",
+            "HKPPLAN", "EHEALTHANT", "GUIDDAT",
+            "abrechnung", "zuschuss", "antrag", "wna", "ehkp", "antragsnummer", "ursprung", "eingliederung", "gutachter", "alter", "von", "nach",
+            "type", "subtype", "status", "verarb", "stand", "antwort", "antworten", "fehler", "pnr", "patient", "pkAntwort", "antinr", "emlinr", "guid",
+            "antwortStatus", "dokument", "dokumente", "dokumentStatus", "dokumentType", "weg", "gelesen", "archiv", "dokuref", "stornoref", "bezugType", "verweise",
+            "passt", "mehrere", "plan", "plannummer", "erstellt", "signiert", "gesendet", "storniert", "eins", "zwei", "drei", "mehr",
         };
         var feldnamen = new HashSet<string>(StringComparer.Ordinal)
         {
-            "STATUS", "WNA", "EHKP", "EXML", "SEND", "GA", "GUEB", "HKP24", "PLAN_OK", "PA_OK", "TYPE", "SUBTYPE", "VERARB",
-            "ANTRAG", "ZUSCHUSS", "EINGLIED", "ABRECH", "GUTACHTER", "USCHRIFT", "LETZTEAEND", "ANTRAGNR", "UANTRAG",
-            "MITNR", "UMITNR", "URHKPNR", "E_DATUM", "G_DATUM", "HKPNR", "EHKP_ID", "DATUM", "PLANNR", "PRAXIS",
-            "GUID", "EMLINR", "DATA", "MAILBODY", "EXTFILE", "GELESEN", "ARCHIV", "EPASTATUS", "GTYPE", "BEKVART", "KIMINDEX", "PVSWECHSEL",
+            "STATUS", "WNA", "EHKP", "EXML", "SEND", "GA", "GUEB", "HKP24", "TYPE", "SUBTYPE", "VERARB",
+            "ANTRAG", "ZUSCHUSS", "EINGLIED", "ABRECH", "GUTACHTER", "USCHRIFT", "LETZTEAEND", "ANTRAGNR", "UANTRAG", "MITNR", "UMITNR", "URHKPNR",
+            "PK", "PLANNR", "PRAXIS", "DATUM", "ZEIT", "GUID", "EMLINR", "DATA", "MAILBODY", "EXTFILE",
+            "GELESEN", "ARCHIV", "EPASTATUS", "GTYPE", "BEKVART", "KIMINDEX", "PVSWECHSEL",
             "PATNR", "PNR", "SIGNDATE", "SENDEDAT", "STORNDAT", "TIMEOUTDAT", "DRUCKDAT", "ANTINR", "PK_ANTWORT", "DOKUREF", "STORNOREF",
             "SIGNEDDATA", "ERRORMSG", "SIGSTATUS", "PDF", "FREMDNR",
         };
@@ -200,12 +171,15 @@ public sealed class DsWinZaehlungTests : IDisposable
         }
         // Schlüssel sind feste Wörter aus dem Programm, nie ein Feldinhalt.
         foreach (var name in Schluessel(doc.RootElement))
-            Assert.True(name.All(char.IsAsciiLetter) || name is "plaene2" or "antworten2" or "dokumente2", $"Unerwarteter Schlüssel: {name}");
+            Assert.True(name.All(char.IsAsciiLetter), $"Unerwarteter Schlüssel: {name}");
         KeineKleineZahl(doc.RootElement);
-        // Die Marken wurden gelesen: Die Memos sind gefunden und durchsucht, sonst bewiese der Test nichts.
-        var memo = Zeilen(doc.RootElement.GetProperty("antworten").GetProperty("memo")).EnumerateArray().ToList();
-        Assert.Contains(memo, g => Ist(g, "data", "xml") && Ist(g, "mailbody", "mail") && g.GetProperty("anzahl").GetInt32() == 12);
-        Assert.Contains(Zeilen(doc.RootElement.GetProperty("antworten").GetProperty("gegenPlan")).EnumerateArray(), g => Ist(g, "treffer", "antragsnummer"));
+        // Die Marken wurden gelesen: Dokumente, Antworten und Pläne sind gefunden und verbunden, sonst bewiese der Test nichts.
+        var dok = doc.RootElement.GetProperty("dokumente");
+        Assert.Equal(12, dok.GetProperty("aktiv").GetInt32());
+        Assert.Contains(Zeilen(dok, "antwortVerbindung"), g => Ist(g, "pkAntwort", "passt") && Anzahl(g, 12));
+        Assert.Contains(Zeilen(dok, "bezug"), g => Ist(g, "dokuref", "passt") && Ist(g, "verweise", "eins") && Anzahl(g, 12));
+        // Sechs der zwölf Dokumente treffen einen Plan: drei über die Antragsnummer, drei über Plannummer und Patient.
+        Assert.Equal(6, Zeilen(dok, "gegenPlan").Sum(g => g.GetProperty("anzahl").GetInt32()));
     }
 
     [Fact]
@@ -289,15 +263,15 @@ public sealed class DsWinZaehlungTests : IDisposable
         using var doc = JsonDocument.Parse(Json());
         var plaene = doc.RootElement.GetProperty("plaene");
         Assert.Equal(16, plaene.GetProperty("aktiv").GetInt32());
-        var gruppen = Zeilen(plaene.GetProperty("gruppen")).EnumerateArray().ToList();
+        var gruppen = Zeilen(plaene, "gruppen");
         Assert.Equal(16, gruppen.Sum(g => g.GetProperty("anzahl").GetInt32()));
-        var gross = gruppen.Single(g => g.GetProperty("anzahl").GetInt32() == 7);
+        var gross = gruppen.Single(g => Anzahl(g, 7));
         Assert.Equal("N", gross.GetProperty("wna").GetString());
         Assert.True(gross.GetProperty("antrag").GetBoolean());
         Assert.False(gross.GetProperty("zuschuss").GetBoolean());
         Assert.Equal("bis3Monate", gross.GetProperty("alter").GetString());
         // Der Rest von 3 nimmt die kleinste übrige Gruppe auf: 9 ohne jedes Merkmal, die 3 ist nicht mehr auszurechnen.
-        var rest = gruppen.Single(g => g.GetProperty("anzahl").GetInt32() == 9);
+        var rest = gruppen.Single(g => Anzahl(g, 9));
         Assert.All(rest.EnumerateObject().Where(p => p.Name != "anzahl"), p => Assert.Equal(JsonValueKind.Null, p.Value.ValueKind));
         Assert.Equal(2, gruppen.Count);
 
@@ -330,184 +304,245 @@ public sealed class DsWinZaehlungTests : IDisposable
         Assert.Null(g[1]["status"]);
     }
 
-    [Fact]
-    public void Staende_Verlauf_und_Antworten_werden_gezaehlt()
+    /// <summary>
+    /// Die Maske "eHKP-Verwaltung": je Dokument Plannummer, Signier- und Versanddatum und ein Stand.
+    /// 1 bis 8 genehmigt, 9 bis 16 abgelehnt, 17 bis 24 gesendet ohne Antwort, 25 bis 30 mit zwei Antworten,
+    /// 31 bis 36 von Hand im Plan eingetragen, 37 bis 42 noch nicht versendet.
+    /// </summary>
+    void Maske()
     {
-        Plaene([.. Enumerable.Range(1, 12).Select(i => PlanZeile(i, antrag: "20261101", zuschuss: i <= 6 ? "20261110" : "", wna: i > 6 ? "J" : "N"))]);
-        TestDbf.Schreiben(Path.Combine(_daten, "PRAX1", "EHKP.DBF"), Ehkp,
-            [.. Enumerable.Range(1, 12).Select(i => new[] { i.ToString(), "id", i <= 6 ? "3" : "4", "J", "N", "" })]);
-        TestDbf.Schreiben(Path.Combine(_daten, "PRAX1", "EHKPSTATUS.DBF"), Verlauf,
-            [.. Enumerable.Range(1, 12).SelectMany(i => new[]
-            {
-                new[] { "20261110", "1000", i.ToString(), i <= 6 ? "3" : "4", "" },
-                new[] { "20261101", "0900", i.ToString(), "1", "" },
-            })]);
-        TestDbf.Schreiben(Path.Combine(_daten, "EHEALTHANT.DBF"), Antwort,
-            [.. Enumerable.Range(1, 12).Select(i => new[] { "g", "20261110", "2", i <= 6 ? "1" : "0", i.ToString(), "1", "", "", "J" })]);
+        var plaene = new List<string[]>();
+        for (var i = 1; i <= 42; i++)
+            plaene.Add(PlanZeile(5700 + i, antrag: "20261101", zuschuss: i <= 8 || i is >= 25 and <= 36 ? "20261110" : "",
+                wna: i is >= 9 and <= 16 ? "J" : "N", antragnr: i <= 36 ? Nummer(i) : "", pat: (100 + i).ToString()));
+        // Pläne ohne eHKP gehören nicht in die Gegenüberstellung.
+        for (var i = 43; i <= 50; i++) plaene.Add(PlanZeile(5700 + i, antrag: "20200101", ehkp: "N", pat: (100 + i).ToString()));
+        Plaene([.. plaene]);
 
-        using var doc = JsonDocument.Parse(Json());
-        var wurzel = doc.RootElement;
-        Assert.Equal(2, wurzel.GetProperty("fassung").GetInt32());
-        Assert.Equal(5, wurzel.GetProperty("mindestzahl").GetInt32());
-        Assert.Equal(1, wurzel.GetProperty("praxisordner").GetInt32());
+        var antworten = new List<string[]>();
+        for (var i = 1; i <= 8; i++) antworten.Add(AntwortZeile(i, "G"));
+        for (var i = 9; i <= 16; i++) antworten.Add(AntwortZeile(i, "A"));
+        // Zwei Antworten zu einem Dokument, verbunden über dessen Kennung: erst eine Ablehnung, später die Genehmigung.
+        for (var i = 25; i <= 30; i++)
+        {
+            antworten.Add(AntwortZeile(i, "G", guid: "dok-" + i, datum: "20261112"));
+            antworten.Add(AntwortZeile(100 + i, "A", guid: "dok-" + i, datum: "20261105"));
+        }
+        // Antworten eines anderen Verfahrens ohne Dokument.
+        for (var i = 0; i < 6; i++) antworten.Add(AntwortZeile(200 + i, "G", type: "7"));
+        Antworten(antworten);
 
-        var gruppen = Zeilen(wurzel.GetProperty("plaene").GetProperty("gruppen")).EnumerateArray().ToList();
-        Assert.Equal(2, gruppen.Count);
-        Assert.Contains(gruppen, g => g.GetProperty("wna").GetString() == "J" && g.GetProperty("ehkpStatus").GetString() == "4" && !g.GetProperty("zuschuss").GetBoolean());
-        Assert.Contains(gruppen, g => g.GetProperty("wna").GetString() == "N" && g.GetProperty("ehkpStatus").GetString() == "3" && g.GetProperty("zuschuss").GetBoolean());
-
-        var verlauf = wurzel.GetProperty("verlauf");
-        Assert.Equal(24, verlauf.GetProperty("aktiv").GetInt32());
-        Assert.Equal(12, verlauf.GetProperty("eintraegeJePlan").GetProperty("zwei").GetInt32());
-        // Die Reihenfolge folgt Datum und Uhrzeit, nicht der Lage in der Datei.
-        var folgen = Zeilen(verlauf.GetProperty("folgen")).EnumerateArray().ToList();
-        Assert.Contains(folgen, g => g.GetProperty("von").GetString() == "1" && g.GetProperty("nach").GetString() == "3" && g.GetProperty("anzahl").GetInt32() == 6);
-        Assert.Contains(folgen, g => g.GetProperty("von").GetString() == "1" && g.GetProperty("nach").GetString() == "4" && g.GetProperty("anzahl").GetInt32() == 6);
-        var gegen = Zeilen(verlauf.GetProperty("ehkpGegenVerlauf")).EnumerateArray().ToList();
-        Assert.All(gegen, g => Assert.Equal(g.GetProperty("ehkpStatus").GetString(), g.GetProperty("letzterVerlauf").GetString()));
-
-        var antworten = wurzel.GetProperty("antworten");
-        Assert.Equal(12, antworten.GetProperty("aktiv").GetInt32());
-        Assert.Equal(12, antworten.GetProperty("mitPlan").GetInt32());
-        Assert.Equal(12, antworten.GetProperty("antwortenJePlan").GetProperty("eins").GetInt32());
-        var ant = Zeilen(antworten.GetProperty("gruppen")).EnumerateArray().ToList();
-        Assert.Contains(ant, g => g.GetProperty("subtype").GetString() == "0" && g.GetProperty("ehkpStatus").GetString() == "4" && g.GetProperty("anzahl").GetInt32() == 6);
-
-        var tabellen = wurzel.GetProperty("tabellen").EnumerateArray().ToList();
-        var plan = tabellen.Single(t => t.GetProperty("tabelle").GetString() == "HKPPLAN");
-        Assert.True(plan.GetProperty("vorhanden").GetBoolean());
-        Assert.Contains(plan.GetProperty("felder").EnumerateArray(), f => f.GetProperty("feld").GetString() == "WNA" && f.GetProperty("art").GetString() == "C" && f.GetProperty("laenge").GetInt32() == 1);
-        Assert.Contains(plan.GetProperty("fehlen").EnumerateArray(), f => f.GetString() == "GA");
-        Assert.False(tabellen.Single(t => t.GetProperty("tabelle").GetString() == "HKPPLAN2").GetProperty("vorhanden").GetBoolean());
-        Assert.False(tabellen.Single(t => t.GetProperty("tabelle").GetString() == "GUIDDAT").GetProperty("vorhanden").GetBoolean());
-        Assert.Equal(0, wurzel.GetProperty("dokumente").GetProperty("aktiv").GetInt32());
-        KeineKleineZahl(wurzel);
+        var dokumente = new List<string[]>();
+        for (var i = 1; i <= 8; i++) dokumente.Add(DokumentZeile(i, pnr: (5700 + i).ToString(), status: "G", pkAntwort: i, pat: (100 + i).ToString()));
+        // Die Antwort hängt hier über ANTINR an der Mailnummer.
+        for (var i = 9; i <= 16; i++) dokumente.Add(DokumentZeile(i, pnr: (5700 + i).ToString(), status: "A", antinr: 9000 + i, pat: (100 + i).ToString()));
+        for (var i = 17; i <= 24; i++) dokumente.Add(DokumentZeile(i, pnr: (5700 + i).ToString(), pat: (100 + i).ToString()));
+        for (var i = 25; i <= 30; i++) dokumente.Add(DokumentZeile(i, pnr: (5700 + i).ToString(), status: "G", pat: (100 + i).ToString()));
+        for (var i = 31; i <= 36; i++) dokumente.Add(DokumentZeile(i, pnr: (5700 + i).ToString(), status: "M", pat: (100 + i).ToString()));
+        for (var i = 37; i <= 42; i++) dokumente.Add(DokumentZeile(i, pnr: (5700 + i).ToString(), status: "E", gesendet: "", pat: (100 + i).ToString()));
+        // Dieselbe Plannummer bei einem anderen Patienten ist kein Treffer.
+        for (var i = 1; i <= 6; i++) dokumente.Add(DokumentZeile(300 + i, pnr: (5700 + i).ToString(), pat: "9", type: "7"));
+        Dokumente(dokumente);
     }
 
     [Fact]
-    public void Antworten_und_Dokumente_finden_ihren_Plan_ueber_die_Antragsnummer_und_zeigen_den_Stand_gegen_den_Plan()
+    public void Dokumente_tragen_Plannummer_Stand_und_Rueckmeldung_wie_die_Maske_eHKP_Verwaltung()
     {
-        // 1 bis 8: genehmigt, Antwort G als XML. 9 bis 16: abgelehnt und verarbeitet, Antwort A als Mail mit Anhang.
-        // 17 bis 24: gesendet, noch keine Antwort. 25 bis 32: nie versendet, kein Dokument.
-        var plaene = new List<string[]>();
-        for (var i = 1; i <= 32; i++)
-            plaene.Add(PlanZeile(i, antrag: "20261101", zuschuss: i <= 8 ? "20261110" : "", wna: i is > 8 and <= 16 ? "J" : "N",
-                antragnr: i <= 24 ? Nummer(i) : ""));
-        Plaene([.. plaene]);
-        var antworten = new List<string[]>();
-        for (var i = 1; i <= 8; i++) antworten.Add(AntwortZeile(i, "G", data: Xml(i)));
-        for (var i = 9; i <= 16; i++) antworten.Add(AntwortZeile(i, "A", mail: Mail(i)));
-        // Zu 1 bis 8 kam vorher eine Eingangsbestätigung: Die spätere Antwort zählt.
-        for (var i = 1; i <= 8; i++) antworten.Add(AntwortZeile(100 + i, "E", data: Xml(i), datum: "20261105"));
-        // Fremde Antworten ohne Plan.
-        for (var i = 0; i < 6; i++) antworten.Add(AntwortZeile(200 + i, "G", data: "<Antwort><Antragsnummer>Z99999999999999999</Antragsnummer></Antwort>", type: "7"));
-        TestDbf.Schreiben(Path.Combine(_daten, "EHEALTHANT.DBF"), AntwortMemo, [.. antworten]);
-        var dokumente = new List<string[]>();
-        // 1 bis 8: PNR ist die Plannummer desselben Patienten, die Antwort hängt am Dokument.
-        for (var i = 1; i <= 8; i++) dokumente.Add(DokumentZeile(i, pnr: i.ToString(), pkAntwort: i));
-        // 9 bis 16: PNR leer, die Antragsnummer steht im Dokument.
-        for (var i = 9; i <= 16; i++) dokumente.Add(DokumentZeile(i, data: Xml(i), pkAntwort: i));
-        // 17 bis 24: PNR ist die Antragsnummer.
-        for (var i = 17; i <= 24; i++) dokumente.Add(DokumentZeile(i, pnr: Nummer(i)));
-        // Dieselbe Plannummer bei einem anderen Patienten ist kein Treffer.
-        for (var i = 25; i <= 30; i++) dokumente.Add(DokumentZeile(i, pnr: i.ToString(), pat: "9", gesendet: "", type: "7"));
-        TestDbf.Schreiben(Path.Combine(_daten, "GUIDDAT.DBF"), Dokument, [.. dokumente]);
-
+        Maske();
         var json = Json();
         Assert.DoesNotContain("Z77", json);
         Assert.DoesNotContain("Mark", json);
+        Assert.DoesNotContain("57", json);
         using var doc = JsonDocument.Parse(json);
         var wurzel = doc.RootElement;
         KeineKleineZahl(wurzel);
-
-        var ant = wurzel.GetProperty("antworten");
-        Assert.True(ant.GetProperty("sucheVollstaendig").GetBoolean());
-        Assert.Equal(24, ant.GetProperty("gesuchteNummern").GetInt32());
-        Assert.Equal(0, ant.GetProperty("mitPlan").GetInt32());
-        var gegen = Zeilen(ant.GetProperty("gegenPlan")).EnumerateArray().ToList();
-        Assert.Contains(gegen, g => Ist(g, "status", "G") && Ist(g, "treffer", "antragsnummer") && Ist(g, "zuschuss", true) && Ist(g, "wna", "N") && g.GetProperty("anzahl").GetInt32() == 8);
-        Assert.Contains(gegen, g => Ist(g, "status", "A") && Ist(g, "treffer", "antragsnummer") && Ist(g, "zuschuss", false) && Ist(g, "wna", "J") && g.GetProperty("anzahl").GetInt32() == 8);
-        Assert.Contains(gegen, g => Ist(g, "status", "G") && Ist(g, "treffer", "kein") && Ist(g, "zuschuss", "kein") && g.GetProperty("anzahl").GetInt32() == 6);
-        var memo = Zeilen(ant.GetProperty("memo")).EnumerateArray().ToList();
-        Assert.Contains(memo, g => Ist(g, "data", "leer") && Ist(g, "mailbody", "mail") && g.GetProperty("anzahl").GetInt32() == 8);
-        Assert.Contains(memo, g => Ist(g, "type", "4") && Ist(g, "data", "xml") && Ist(g, "mailbody", "leer") && g.GetProperty("anzahl").GetInt32() == 16);
-        Assert.Equal(8, ant.GetProperty("verbunden").GetProperty("eins").GetInt32());
-        Assert.Equal(8, ant.GetProperty("verbunden").GetProperty("zwei").GetInt32());
-        Assert.Contains(Zeilen(ant.GetProperty("folgen")).EnumerateArray(), g => Ist(g, "von", "E") && Ist(g, "nach", "G") && g.GetProperty("anzahl").GetInt32() == 8);
+        Assert.Equal(3, wurzel.GetProperty("fassung").GetInt32());
+        Assert.Equal(1, wurzel.GetProperty("praxisordner").GetInt32());
 
         var dok = wurzel.GetProperty("dokumente");
-        Assert.Equal(30, dok.GetProperty("aktiv").GetInt32());
-        var verbindung = Zeilen(dok.GetProperty("verbindung")).EnumerateArray().ToList();
-        Assert.Contains(verbindung, g => Ist(g, "pnr", "plan") && Ist(g, "patient", true) && g.GetProperty("anzahl").GetInt32() == 8);
-        Assert.Contains(verbindung, g => Ist(g, "pnr", "leer") && Ist(g, "inhalt", "antragsnummer") && Ist(g, "data", "xml") && g.GetProperty("anzahl").GetInt32() == 8);
-        Assert.Contains(verbindung, g => Ist(g, "pnr", "antragsnummer") && Ist(g, "inhalt", "kein") && g.GetProperty("anzahl").GetInt32() == 8);
-        Assert.Contains(verbindung, g => Ist(g, "pnr", "plannummer") && Ist(g, "patient", false) && g.GetProperty("anzahl").GetInt32() == 6);
-        var zurAntwort = Zeilen(dok.GetProperty("antwortVerbindung")).EnumerateArray().ToList();
-        Assert.Contains(zurAntwort, g => Ist(g, "pkAntwort", "passt") && g.GetProperty("anzahl").GetInt32() == 16);
-        Assert.Contains(zurAntwort, g => Ist(g, "pkAntwort", "leer") && Ist(g, "type", "4") && g.GetProperty("anzahl").GetInt32() == 8);
-        var pnr = dok.GetProperty("pnr");
-        Assert.Contains(pnr.GetProperty("werte").EnumerateArray(), v => v.GetProperty("wert").GetString() == "form:A9999999+" && v.GetProperty("anzahl").GetInt32() == 8);
-        var dokGegen = Zeilen(dok.GetProperty("gegenPlan")).EnumerateArray().ToList();
-        Assert.Contains(dokGegen, g => Ist(g, "stand", "gesendet") && Ist(g, "antwortStatus", "G") && Ist(g, "zuschuss", true) && g.GetProperty("anzahl").GetInt32() == 8);
-        Assert.Contains(dokGegen, g => Ist(g, "stand", "gesendet") && Ist(g, "antwortStatus", "kein") && Ist(g, "zuschuss", false) && Ist(g, "wna", "N") && g.GetProperty("anzahl").GetInt32() == 8);
-        Assert.Equal(24, dok.GetProperty("jePlan").GetProperty("eins").GetInt32());
+        Assert.Equal(48, dok.GetProperty("aktiv").GetInt32());
+        // Die Spalte "HKP": vier Ziffern, die mit demselben Patienten einen Plan treffen.
+        Assert.Contains(Zeilen(dok, "form"), g => Ist(g, "type", "4") && Ist(g, "pnr", "form:9999") && Anzahl(g, 42));
+        Assert.Contains(Zeilen(dok, "verbindung"), g => Ist(g, "type", "4") && Ist(g, "pnr", "plan") && Ist(g, "patient", true) && Anzahl(g, 42));
+        Assert.Contains(Zeilen(dok, "verbindung"), g => Ist(g, "type", "7") && Ist(g, "pnr", "plannummer") && Ist(g, "patient", false) && Anzahl(g, 6));
+        // Die Zählanzeige der Maske: Einträge mit Rückmeldung, und die Filter "zu versenden" und versendet.
+        Assert.Contains(Zeilen(dok, "antwort"), g => Ist(g, "type", "4") && Ist(g, "antwort", true) && Anzahl(g, 22));
+        Assert.Contains(Zeilen(dok, "antwort"), g => Ist(g, "type", "4") && Ist(g, "antwort", false) && Anzahl(g, 20));
+        Assert.Contains(Zeilen(dok, "stand"), g => Ist(g, "type", "4") && Ist(g, "stand", "gesendet") && Anzahl(g, 36));
+        Assert.Contains(Zeilen(dok, "stand"), g => Ist(g, "type", "4") && Ist(g, "stand", "signiert") && Anzahl(g, 6));
+        // Mehrere Antworten zu einem Dokument zählen als ein Dokument mit zwei Antworten, nicht doppelt.
+        Assert.Contains(Zeilen(dok, "gruppen"), g => Ist(g, "status", "G") && Ist(g, "antworten", "zwei") && Anzahl(g, 6));
+        Assert.Contains(Zeilen(dok, "gruppen"), g => Ist(g, "status", "G") && Ist(g, "antworten", "eins") && Anzahl(g, 8));
+        Assert.Contains(Zeilen(dok, "gruppen"), g => Ist(g, "status", "M") && Ist(g, "antworten", "kein") && Anzahl(g, 6));
+        var zurAntwort = Zeilen(dok, "antwortVerbindung");
+        Assert.Contains(zurAntwort, g => Ist(g, "pkAntwort", "passt") && Ist(g, "antinr", "leer") && Anzahl(g, 8));
+        Assert.Contains(zurAntwort, g => Ist(g, "pkAntwort", "leer") && Ist(g, "antinr", "passt") && Anzahl(g, 8));
+        Assert.Contains(zurAntwort, g => Ist(g, "pkAntwort", "leer") && Ist(g, "antinr", "leer") && Ist(g, "guid", true) && Anzahl(g, 6));
+        // Der Stand des Dokuments gegen den Plan: Bei zwei Antworten gilt die spätere.
+        var gegen = Zeilen(dok, "gegenPlan");
+        Assert.Contains(gegen, g => Ist(g, "status", "G") && Ist(g, "antwortStatus", "G") && Ist(g, "zuschuss", true) && Ist(g, "wna", "N") && Anzahl(g, 14));
+        Assert.Contains(gegen, g => Ist(g, "status", "A") && Ist(g, "antwortStatus", "A") && Ist(g, "zuschuss", false) && Ist(g, "wna", "J") && Anzahl(g, 8));
+        // Von Hand eingetragen: Der Plan trägt die Genehmigung, eine Antwort gibt es nicht.
+        Assert.Contains(gegen, g => Ist(g, "status", "M") && Ist(g, "antwortStatus", "kein") && Ist(g, "zuschuss", true) && Anzahl(g, 6));
+        Assert.Equal(42, gegen.Sum(g => g.GetProperty("anzahl").GetInt32()));
+        Assert.Equal(42, dok.GetProperty("jePlan").GetProperty("eins").GetInt32());
 
-        // Je Plan: die letzte Antwort und das letzte Dokument gegen Zuschuss und Kennzeichen.
-        var jePlan = Zeilen(wurzel.GetProperty("plaene").GetProperty("ehealth")).EnumerateArray().ToList();
-        Assert.Equal(32, jePlan.Sum(g => g.GetProperty("anzahl").GetInt32()));
-        Assert.Contains(jePlan, g => Ist(g, "zuschuss", true) && Ist(g, "wna", "N") && Ist(g, "antwortStatus", "G") && Ist(g, "dokument", "gesendet") && g.GetProperty("anzahl").GetInt32() == 8);
-        Assert.Contains(jePlan, g => Ist(g, "zuschuss", false) && Ist(g, "wna", "J") && Ist(g, "antwortStatus", "A") && g.GetProperty("anzahl").GetInt32() == 8);
-        Assert.Contains(jePlan, g => Ist(g, "zuschuss", false) && Ist(g, "wna", "N") && Ist(g, "antwortStatus", "kein") && Ist(g, "dokument", "gesendet") && Ist(g, "antragsnummer", true) && g.GetProperty("anzahl").GetInt32() == 8);
-        Assert.Contains(jePlan, g => Ist(g, "antwortStatus", "kein") && Ist(g, "dokument", "kein") && Ist(g, "antragsnummer", false) && g.GetProperty("anzahl").GetInt32() == 8);
+        var ant = wurzel.GetProperty("antworten");
+        Assert.Equal(34, ant.GetProperty("aktiv").GetInt32());
+        var weg = Zeilen(ant, "verbindung");
+        Assert.Contains(weg, g => Ist(g, "status", "G") && Ist(g, "weg", "pkAntwort") && Ist(g, "dokumentType", "4") && Anzahl(g, 8));
+        Assert.Contains(weg, g => Ist(g, "status", "A") && Ist(g, "weg", "antinr") && Anzahl(g, 8));
+        Assert.Contains(weg, g => Ist(g, "weg", "guid") && Ist(g, "dokumente", "eins"));
+        Assert.Contains(weg, g => Ist(g, "type", "7") && Ist(g, "dokumente", "kein") && Ist(g, "weg", "kein") && Anzahl(g, 6));
+        // Die Reihenfolge folgt dem Datum, nicht der Lage in der Tabelle.
+        Assert.Contains(Zeilen(ant, "folgen"), g => Ist(g, "von", "A") && Ist(g, "nach", "G") && Anzahl(g, 6));
+        Assert.Equal(16, ant.GetProperty("jePlan").GetProperty("eins").GetInt32());
+        Assert.Equal(6, ant.GetProperty("jePlan").GetProperty("zwei").GetInt32());
+
+        // Je Plan: das maßgebliche Dokument und die maßgebliche Antwort gegen Zuschuss und Kennzeichen.
+        var jePlan = Zeilen(wurzel.GetProperty("plaene"), "ehealth");
+        Assert.Equal(42, jePlan.Sum(g => g.GetProperty("anzahl").GetInt32()));
+        Assert.Contains(jePlan, g => Ist(g, "dokumentStatus", "G") && Ist(g, "antwortStatus", "G") && Ist(g, "zuschuss", true) && Ist(g, "antworten", "eins") && Anzahl(g, 8));
+        Assert.Contains(jePlan, g => Ist(g, "dokumentStatus", "G") && Ist(g, "antwortStatus", "G") && Ist(g, "zuschuss", true) && Ist(g, "antworten", "zwei") && Anzahl(g, 6));
+        Assert.Contains(jePlan, g => Ist(g, "dokumentStatus", "A") && Ist(g, "antwortStatus", "A") && Ist(g, "zuschuss", false) && Ist(g, "wna", "J") && Anzahl(g, 8));
+        Assert.Contains(jePlan, g => Ist(g, "dokumentStatus", "M") && Ist(g, "antwortStatus", "kein") && Ist(g, "zuschuss", true) && Ist(g, "antworten", "kein") && Anzahl(g, 6));
+        Assert.Contains(jePlan, g => Ist(g, "dokumentStatus", "V") && Ist(g, "antwortStatus", "kein") && Ist(g, "zuschuss", false) && Ist(g, "dokument", "gesendet") && Anzahl(g, 8));
+        Assert.Contains(jePlan, g => Ist(g, "dokumentStatus", "E") && Ist(g, "dokument", "signiert") && Ist(g, "antragsnummer", false) && Anzahl(g, 6));
+    }
+
+    /// <summary>
+    /// PlanR gibt die Antwort nur weiter, wenn es jeden Schlüssel und jedes Wort kennt. Diese Vorlage prüfen beide
+    /// Seiten: hier, dass die Bridge genau sie liefert, in Start/src/pvsZaehlung.test.ts, dass PlanR sie durchlässt.
+    /// Neu schreiben nach einer gewollten Änderung: Test mit PLANR_VORLAGE_SCHREIBEN=1 laufen lassen.
+    /// </summary>
+    [Fact]
+    public void Die_Antwort_ist_die_Vorlage_an_der_PlanR_seine_Pruefung_misst()
+    {
+        Maske();
+        var antwort = JsonNode.Parse(Json())!;
+        var ordner = new DirectoryInfo(AppContext.BaseDirectory);
+        while (ordner is not null && !File.Exists(Path.Combine(ordner.FullName, "Start", "src", "pvsZaehlung.ts"))) ordner = ordner.Parent;
+        Assert.NotNull(ordner);
+        var pfad = Path.Combine(ordner.FullName, "Start", "src", "testdaten", "pvsZaehlung.json");
+        if (Environment.GetEnvironmentVariable("PLANR_VORLAGE_SCHREIBEN") == "1")
+            File.WriteAllText(pfad, antwort.ToJsonString(new JsonSerializerOptions { WriteIndented = true }).ReplaceLineEndings("\n") + "\n");
+        Assert.True(JsonNode.DeepEquals(antwort, JsonNode.Parse(File.ReadAllText(pfad))), "Die Antwort der Zählung weicht von Start/src/testdaten/pvsZaehlung.json ab.");
     }
 
     [Fact]
-    public void Aenderungsantrag_und_mehrdeutige_Nummern_werden_nicht_geraten()
+    public void Ein_storniertes_Dokument_ist_nicht_das_massgebliche_und_ein_Verweis_wird_gefunden()
     {
-        // Plan 1 trägt die Nummer, Plan 2 trägt sie als ursprüngliche: Die Antwort gehört zu Plan 1.
-        // Die Nummer von Plan 3 und 4 ist doppelt vergeben: kein Plan. Die von Plan 5 steht nur als ursprüngliche da.
-        Plaene(
-            PlanZeile(1, antrag: "20261101", antragnr: Nummer(1)),
-            PlanZeile(2, antrag: "20261101", antragnr: Nummer(2), uantrag: Nummer(1)),
-            PlanZeile(3, antrag: "20261101", antragnr: Nummer(3)),
-            PlanZeile(4, antrag: "20261101", antragnr: Nummer(3)),
-            PlanZeile(5, antrag: "20261101", antragnr: "", uantrag: Nummer(5)),
-            PlanZeile(6, antrag: "20261101", antragnr: "kurz"));
-        var antworten = new List<string[]>();
-        for (var i = 0; i < 6; i++) antworten.Add(AntwortZeile(10 + i, "G", data: Xml(1)));
-        for (var i = 0; i < 6; i++) antworten.Add(AntwortZeile(20 + i, "G", data: Xml(3)));
-        for (var i = 0; i < 6; i++) antworten.Add(AntwortZeile(30 + i, "G", data: Xml(5)));
-        for (var i = 0; i < 6; i++) antworten.Add(AntwortZeile(40 + i, "G", data: "<Antwort>kurz</Antwort>"));
-        TestDbf.Schreiben(Path.Combine(_daten, "EHEALTHANT.DBF"), AntwortMemo, [.. antworten]);
+        // Je Plan zwei Dokumente: das erste storniert, das zweite verweist darauf und ist älter datiert als das stornierte.
+        Plaene([.. Enumerable.Range(1, 8).Select(i => PlanZeile(i, antrag: "20261101", pat: (100 + i).ToString()))]);
+        var dokumente = new List<string[]>();
+        for (var i = 1; i <= 8; i++)
+        {
+            dokumente.Add(DokumentZeile(i, pnr: i.ToString(), status: "S", storno: "20261120", pat: (100 + i).ToString(), datum: "20261115"));
+            dokumente.Add(DokumentZeile(50 + i, pnr: i.ToString(), status: "V", pat: (100 + i).ToString(), datum: "20261101", dokuref: "dok-" + i));
+        }
+        Dokumente(dokumente);
 
         using var doc = JsonDocument.Parse(Json());
-        var gegen = Zeilen(doc.RootElement.GetProperty("antworten").GetProperty("gegenPlan")).EnumerateArray().ToList();
-        foreach (var treffer in new[] { "antragsnummer", "mehrere", "ursprung", "kein" })
-            Assert.Contains(gegen, g => Ist(g, "treffer", treffer) && g.GetProperty("anzahl").GetInt32() == 6);
-        Assert.Equal(4, gegen.Count);
+        var dok = doc.RootElement.GetProperty("dokumente");
+        Assert.Equal(8, dok.GetProperty("jePlan").GetProperty("zwei").GetInt32());
+        Assert.Contains(Zeilen(dok, "stand"), g => Ist(g, "stand", "storniert") && Anzahl(g, 8));
+        var bezug = Zeilen(dok, "bezug");
+        Assert.Contains(bezug, g => Ist(g, "dokuref", "passt") && Ist(g, "bezugType", "4") && Ist(g, "verweise", "kein") && Anzahl(g, 8));
+        Assert.Contains(bezug, g => Ist(g, "dokuref", "leer") && Ist(g, "verweise", "eins") && Anzahl(g, 8));
+        var jePlan = Assert.Single(Zeilen(doc.RootElement.GetProperty("plaene"), "ehealth"));
+        Assert.True(Ist(jePlan, "dokumentStatus", "V"));
+        Assert.True(Ist(jePlan, "dokument", "gesendet"));
         KeineKleineZahl(doc.RootElement);
     }
 
     [Fact]
-    public void Ohne_Memo_Datei_und_nach_Ablauf_der_Zeit_wird_nichts_geraten()
+    public void Die_Antragsnummer_in_PNR_trifft_den_Plan_und_doppelte_Nummern_werden_nicht_geraten()
     {
-        Plaene([.. Enumerable.Range(1, 6).Select(i => PlanZeile(i, antrag: "20261101", antragnr: Nummer(i)))]);
-        TestDbf.Schreiben(Path.Combine(_daten, "EHEALTHANT.DBF"), AntwortMemo, [.. Enumerable.Range(1, 6).Select(i => AntwortZeile(i, "G", data: Xml(i)))]);
+        // 1 bis 6: PNR ist die Antragsnummer. 7 bis 12: Die Nummer steht nur als ursprüngliche am Plan.
+        // 13 bis 18: Die Nummer ist doppelt vergeben. 19 bis 24: zu kurz für eine Antragsnummer und keine Plannummer.
+        var plaene = new List<string[]>();
+        for (var i = 1; i <= 6; i++) plaene.Add(PlanZeile(i, antrag: "20261101", antragnr: Nummer(i)));
+        for (var i = 7; i <= 12; i++) plaene.Add(PlanZeile(i, antrag: "20261101", uantrag: Nummer(i)));
+        plaene.Add(PlanZeile(13, antrag: "20261101", antragnr: Nummer(13)));
+        plaene.Add(PlanZeile(14, antrag: "20261101", antragnr: Nummer(13)));
+        Plaene([.. plaene]);
+        var dokumente = new List<string[]>();
+        for (var i = 1; i <= 12; i++) dokumente.Add(DokumentZeile(i, pnr: Nummer(i)));
+        for (var i = 13; i <= 18; i++) dokumente.Add(DokumentZeile(i, pnr: Nummer(13)));
+        for (var i = 19; i <= 24; i++) dokumente.Add(DokumentZeile(i, pnr: "kurz"));
+        Dokumente(dokumente);
 
-        using (var abgelaufen = JsonDocument.Parse(Json(memoZeit: TimeSpan.FromTicks(-1))))
-        {
-            var ant = abgelaufen.RootElement.GetProperty("antworten");
-            Assert.False(ant.GetProperty("sucheVollstaendig").GetBoolean());
-            var g = Assert.Single(Zeilen(ant.GetProperty("gegenPlan")).EnumerateArray());
-            Assert.True(Ist(g, "treffer", "offen"));
-            Assert.True(Ist(Assert.Single(Zeilen(ant.GetProperty("memo")).EnumerateArray()), "data", "offen"));
-        }
+        using var doc = JsonDocument.Parse(Json());
+        var verbindung = Zeilen(doc.RootElement.GetProperty("dokumente"), "verbindung");
+        foreach (var art in new[] { "antragsnummer", "ursprung", "mehrere", "kein" })
+            Assert.Contains(verbindung, g => Ist(g, "pnr", art) && Anzahl(g, 6));
+        Assert.Equal(4, verbindung.Count);
+        Assert.Equal(12, Zeilen(doc.RootElement.GetProperty("dokumente"), "gegenPlan").Sum(g => g.GetProperty("anzahl").GetInt32()));
+        KeineKleineZahl(doc.RootElement);
+    }
 
+    [Fact]
+    public void Die_Anhaenge_werden_nicht_gelesen()
+    {
+        Maske();
+        var mit = Json();
+        // Ohne die Memo-Dateien kommt dieselbe Antwort heraus: Die Zählung öffnet sie nicht.
+        File.Delete(Path.Combine(_daten, "GUIDDAT.FPT"));
         File.Delete(Path.Combine(_daten, "EHEALTHANT.FPT"));
-        using var ohne = JsonDocument.Parse(Json());
-        var memo = Assert.Single(Zeilen(ohne.RootElement.GetProperty("antworten").GetProperty("memo")).EnumerateArray());
-        Assert.True(Ist(memo, "data", "ohneDatei"));
-        Assert.True(Ist(Assert.Single(Zeilen(ohne.RootElement.GetProperty("antworten").GetProperty("gegenPlan")).EnumerateArray()), "treffer", "kein"));
+        Assert.Equal(mit, Json());
+    }
+
+    [Fact]
+    public void Eine_zu_grosse_Tabelle_wird_nicht_gelesen_sondern_gemeldet()
+    {
+        Maske();
+        var groesse = new FileInfo(Path.Combine(_daten, "GUIDDAT.DBF")).Length;
+        Assert.True(groesse > new FileInfo(Path.Combine(_daten, "EHEALTHANT.DBF")).Length);
+        Assert.True(groesse > new FileInfo(Path.Combine(_daten, "PRAX1", "HKPPLAN.DBF")).Length);
+
+        using var doc = JsonDocument.Parse(Json(hoechstens: groesse - 1));
+        var kopf = Kopf(doc.RootElement, "GUIDDAT");
+        Assert.True(kopf.GetProperty("vorhanden").GetBoolean());
+        Assert.True(kopf.GetProperty("zuGross").GetBoolean());
+        Assert.Equal(0, kopf.GetProperty("saetze").GetInt32());
+        // Der Aufbau der Tabelle steht trotzdem da.
+        Assert.Contains(kopf.GetProperty("felder").EnumerateArray(), f => f.GetProperty("feld").GetString() == "PNR" && f.GetProperty("laenge").GetInt32() == 50);
+        Assert.Equal(0, doc.RootElement.GetProperty("dokumente").GetProperty("aktiv").GetInt32());
+        Assert.False(Kopf(doc.RootElement, "EHEALTHANT").GetProperty("zuGross").GetBoolean());
+        Assert.Equal(34, doc.RootElement.GetProperty("antworten").GetProperty("aktiv").GetInt32());
+        Assert.Equal(50, doc.RootElement.GetProperty("plaene").GetProperty("aktiv").GetInt32());
+
+        using var genau = JsonDocument.Parse(Json(hoechstens: groesse));
+        Assert.False(Kopf(genau.RootElement, "GUIDDAT").GetProperty("zuGross").GetBoolean());
+        Assert.Equal(48, genau.RootElement.GetProperty("dokumente").GetProperty("aktiv").GetInt32());
+    }
+
+    [Fact]
+    public void Nach_der_Zeitgrenze_bricht_die_Zaehlung_ab()
+    {
+        Maske();
+        Assert.Throws<TimeoutException>(() => DsWinZaehlung.Zaehlen(_daten, null, Enc, Heute, TimeSpan.FromTicks(-1)));
+    }
+
+    [Fact]
+    public void Der_Kopf_nennt_die_uebrigen_Felder_nur_nach_Art_und_Laenge()
+    {
+        Maske();
+        using var doc = JsonDocument.Parse(Json());
+        var kopf = Kopf(doc.RootElement, "GUIDDAT");
+        Assert.Contains(kopf.GetProperty("felder").EnumerateArray(), f => f.GetProperty("feld").GetString() == "SIGNDATE" && f.GetProperty("art").GetString() == "D");
+        Assert.Contains(kopf.GetProperty("fehlen").EnumerateArray(), f => f.GetString() == "STORNOREF");
+        // SIGNTIME und BETREFF kennt die Zählung nicht beim Namen.
+        Assert.Equal(2, kopf.GetProperty("weitereFelder").GetInt32());
+        var weitere = kopf.GetProperty("weitere").EnumerateArray().ToList();
+        Assert.Equal(2, weitere.Count);
+        // Beim Plan steht nur die Zahl der übrigen Felder.
+        Assert.Equal(6, Kopf(doc.RootElement, "HKPPLAN").GetProperty("weitereFelder").GetInt32());
+        Assert.Empty(Kopf(doc.RootElement, "HKPPLAN").GetProperty("weitere").EnumerateArray());
+        Assert.Equal("C", weitere[0].GetProperty("art").GetString());
+        Assert.Equal(6, weitere[0].GetProperty("laenge").GetInt32());
+        Assert.Equal(100, weitere[1].GetProperty("laenge").GetInt32());
+        Assert.All(weitere, f => Assert.Equal(2, f.EnumerateObject().Count()));
     }
 
     [Fact]
@@ -515,17 +550,18 @@ public sealed class DsWinZaehlungTests : IDisposable
     {
         Plaene([.. Enumerable.Range(1, 6).Select(i => PlanZeile(i, antrag: "20261101"))]);
         TestDbf.Schreiben(Path.Combine(_daten, "PRAX2", "HKPPLAN.DBF"), Plan, [.. Enumerable.Range(1, 9).Select(i => PlanZeile(i, antrag: "20261101"))]);
-        TestDbf.Schreiben(Path.Combine(_daten, "GUIDDAT.DBF"), Dokument, [.. Enumerable.Range(1, 7).Select(i => DokumentZeile(i))]);
+        Dokumente(Enumerable.Range(1, 7).Select(i => DokumentZeile(i)));
 
         using var alle = JsonDocument.Parse(Json());
         Assert.Equal(15, alle.RootElement.GetProperty("plaene").GetProperty("aktiv").GetInt32());
         Assert.Equal(7, alle.RootElement.GetProperty("dokumente").GetProperty("aktiv").GetInt32());
+        Assert.False(Kopf(alle.RootElement, "EHEALTHANT").GetProperty("vorhanden").GetBoolean());
+        Assert.Equal(0, alle.RootElement.GetProperty("antworten").GetProperty("aktiv").GetInt32());
         using var eine = JsonDocument.Parse(Json([2]));
         Assert.Equal(9, eine.RootElement.GetProperty("plaene").GetProperty("aktiv").GetInt32());
-        Assert.Equal(0, eine.RootElement.GetProperty("ehkp").GetProperty("aktiv").GetInt32());
-        Assert.Equal(0, eine.RootElement.GetProperty("antworten").GetProperty("aktiv").GetInt32());
         // Die Dokumente gehören zu Praxis 1.
         Assert.Equal(0, eine.RootElement.GetProperty("dokumente").GetProperty("aktiv").GetInt32());
+        Assert.Equal(0, Kopf(eine.RootElement, "GUIDDAT").GetProperty("saetze").GetInt32());
         using var keine = JsonDocument.Parse(Json([]));
         Assert.Equal(0, keine.RootElement.GetProperty("plaene").GetProperty("aktiv").GetInt32());
     }
@@ -542,12 +578,106 @@ public sealed class DsWinZaehlungTests : IDisposable
         using var doc = JsonDocument.Parse(Json());
         var plaene = doc.RootElement.GetProperty("plaene");
         Assert.Equal(6, plaene.GetProperty("aktiv").GetInt32());
-        var g = Assert.Single(Zeilen(plaene.GetProperty("gruppen")).EnumerateArray());
+        var g = Assert.Single(Zeilen(plaene, "gruppen"));
         Assert.True(g.GetProperty("abrechnung").GetBoolean());
         Assert.Equal("bis3Jahre", g.GetProperty("alter").GetString());
-        var kopf = doc.RootElement.GetProperty("tabellen").EnumerateArray().First();
+        var kopf = Kopf(doc.RootElement, "HKPPLAN");
         // Gezählt werden die geltenden Sätze. Ein einzelner gelöschter steht nicht als Zahl da.
         Assert.Equal(6, kopf.GetProperty("saetze").GetInt32());
         Assert.Equal("wenige", kopf.GetProperty("geloescht").GetString());
+        Assert.Contains(kopf.GetProperty("felder").EnumerateArray(), f => f.GetProperty("feld").GetString() == "WNA" && f.GetProperty("art").GetString() == "C" && f.GetProperty("laenge").GetInt32() == 1);
+        Assert.Contains(kopf.GetProperty("fehlen").EnumerateArray(), f => f.GetString() == "GA");
+    }
+
+    DsWinConnector Connector()
+    {
+        TestDbf.Schreiben(Path.Combine(_daten, "patient.dbf"), [("PATNR", 'C', 5), ("NAME", 'C', 25), ("VORNAME", 'C', 25), ("GEBDATP", 'D', 8)],
+            [["    3", "Marknachname", "Markvorname", "19630417"]]);
+        return new DsWinConnector(_wurzel, enableWrite: false, encoding: Enc);
+    }
+
+    static readonly Dictionary<string, string> OhneKopf = [];
+
+    [Fact]
+    public void Die_Zaehlung_haelt_die_Lesesperre_nicht_und_wartet_nicht_auf_sie()
+    {
+        Maske();
+        var connector = Connector();
+        var sperre = typeof(DsWinConnector).GetField("_sourceLock", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(connector)!;
+        using var gesperrt = new ManualResetEventSlim();
+        using var frei = new ManualResetEventSlim();
+        var halter = Task.Run(() =>
+        {
+            lock (sperre)
+            {
+                gesperrt.Set();
+                frei.Wait(TimeSpan.FromSeconds(30));
+            }
+        });
+        Assert.True(gesperrt.Wait(TimeSpan.FromSeconds(10)));
+        try
+        {
+            // Ein anderer Leseauftrag steht an der Sperre.
+            var patient = Task.Run(() => connector.Rufen("GET", "/health", null, OhneKopf, 1000));
+            Assert.False(patient.Wait(TimeSpan.FromMilliseconds(300)));
+            // Die Zählung läuft trotzdem durch.
+            var zaehlung = Task.Run(() => connector.Rufen("GET", "/hkps/zaehlung/ehealth", null, OhneKopf, 1000));
+            Assert.True(zaehlung.Wait(TimeSpan.FromSeconds(20)));
+            Assert.Equal(200, zaehlung.Result.Status);
+            Assert.Equal(3, zaehlung.Result.Daten["fassung"]);
+            frei.Set();
+            Assert.True(patient.Wait(TimeSpan.FromSeconds(10)));
+            Assert.Equal(200, patient.Result.Status);
+        }
+        finally
+        {
+            frei.Set();
+            halter.Wait(TimeSpan.FromSeconds(10));
+        }
+    }
+
+    [Fact]
+    public void Nur_eine_Zaehlung_zugleich_und_der_alte_Pfad_ist_weg()
+    {
+        Maske();
+        var connector = Connector();
+        var sperre = typeof(DsWinConnector).GetField("_zaehlLock", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(connector)!;
+        using var gesperrt = new ManualResetEventSlim();
+        using var frei = new ManualResetEventSlim();
+        var halter = Task.Run(() =>
+        {
+            lock (sperre)
+            {
+                gesperrt.Set();
+                frei.Wait(TimeSpan.FromSeconds(30));
+            }
+        });
+        Assert.True(gesperrt.Wait(TimeSpan.FromSeconds(10)));
+        try
+        {
+            var zweite = connector.Rufen("GET", "/hkps/zaehlung/ehealth", null, OhneKopf, 1000);
+            Assert.Equal(409, zweite.Status);
+        }
+        finally
+        {
+            frei.Set();
+            halter.Wait(TimeSpan.FromSeconds(10));
+        }
+        Assert.Equal(200, connector.Rufen("GET", "/hkps/zaehlung/ehealth", null, OhneKopf, 1000).Status);
+        Assert.Equal(400, connector.Rufen("GET", "/hkps/zaehlung/ehealth?praxis=1", null, OhneKopf, 1000).Status);
+        // Die schwere Fassung mit den Anhängen gibt es nicht mehr.
+        Assert.Equal(404, connector.Rufen("GET", "/hkps/zaehlung", null, OhneKopf, 1000).Status);
+    }
+
+    [Fact]
+    public void Nur_die_Praxen_aus_dem_Kopf_des_Auftrags_werden_gezaehlt()
+    {
+        Maske();
+        var connector = Connector();
+        var (status, daten) = connector.Rufen("GET", "/hkps/zaehlung/ehealth", null, new Dictionary<string, string> { ["X-DSWin-Praxen"] = "2" }, 1000);
+        Assert.Equal(200, status);
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(daten));
+        Assert.Equal(0, doc.RootElement.GetProperty("plaene").GetProperty("aktiv").GetInt32());
+        Assert.Equal(0, doc.RootElement.GetProperty("dokumente").GetProperty("aktiv").GetInt32());
     }
 }

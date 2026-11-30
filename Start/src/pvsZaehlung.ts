@@ -1,8 +1,8 @@
 /**
- * Antwort der Zählabfrage aus DS-Win (Bridge, /hkps/zaehlung): Wie oft kommt welcher Kassenstand und welche
- * Feldbelegung vor. PlanR gibt die Antwort nur weiter, wenn sie nichts als Anzahlen, feste Wörter und kurze
- * Kennzeichen enthält. Ein Name, eine Nummer als Text oder ein Datum lässt die ganze Antwort durchfallen,
- * ebenso jede Anzahl zwischen 1 und der Mindestzahl.
+ * Antwort der Zählabfrage aus DS-Win (Bridge, /hkps/zaehlung/ehealth): Wie oft kommt welcher Kassenstand, welche
+ * Feldbelegung und welcher Stand eines e-health-Dokuments vor. PlanR gibt die Antwort nur weiter, wenn sie nichts als
+ * Anzahlen, feste Wörter und kurze Kennzeichen enthält. Ein Name, eine Nummer als Text oder ein Datum lässt die ganze
+ * Antwort durchfallen, ebenso jede Anzahl zwischen 1 und der Mindestzahl.
  */
 
 /** Unter dieser Anzahl nennt die Antwort keine Zahl, keinen einzelnen Wert und keine Kombination von Merkmalen. */
@@ -12,32 +12,28 @@ export const ZAEHLUNG_MINDESTZAHL = 5
 const AUFBAU = new Set(['fassung', 'mindestzahl', 'praxisordner', 'laenge', 'weitereFelder'])
 
 /** Nur unter diesen Schlüsseln steht eine Anzahl. Statt 1 bis 4 steht dort „wenige“, statt „alle bis auf 1 bis 4“ „fastAlle“. */
-const ANZAHL = new Set([
-  'anzahl', 'seltenAnzahl', 'aktiv', 'saetze', 'geloescht', 'ohnePlan', 'mitPlan', 'plaeneMitMehrerenSaetzen',
-  'eins', 'zwei', 'drei', 'mehr', 'gesuchteNummern',
-])
+const ANZAHL = new Set(['anzahl', 'seltenAnzahl', 'aktiv', 'saetze', 'geloescht', 'eins', 'zwei', 'drei', 'mehr'])
 const KNAPP = new Set(['wenige', 'fastAlle'])
 
 const SCHLUESSEL = new Set([
   ...AUFBAU, ...ANZAHL,
-  'tabellen', 'tabelle', 'vorhanden', 'felder', 'feld', 'art', 'fehlen', 'plaene', 'plaene2', 'werte', 'wert', 'selten', 'seltenMit', 'belegt',
-  'gruppen', 'merkmale', 'zeilen', 'abrechnung', 'zuschuss', 'antrag', 'wna', 'ehkp', 'ehkpStatus', 'antragsnummer',
-  'ursprung', 'eingliederung', 'gutachter', 'alter', 'verlauf', 'eintraegeJePlan',
-  'folgen', 'von', 'nach', 'ehkpGegenVerlauf', 'letzterVerlauf', 'antworten', 'antworten2', 'antwortenJePlan', 'type', 'subtype', 'status', 'verarb',
-  'ehealth', 'dokumente', 'dokumente2', 'sucheVollstaendig', 'memo', 'gegenPlan', 'verbunden', 'data', 'mailbody', 'treffer',
-  'pnr', 'verbindung', 'antwortVerbindung', 'jePlan', 'stand', 'antwort', 'fehler', 'inhalt', 'patient', 'pkAntwort', 'antinr', 'emlinr', 'guid',
-  'antwortStatus', 'antwortType', 'dokument', 'dokumentStatus',
+  'tabellen', 'tabelle', 'vorhanden', 'zuGross', 'felder', 'feld', 'art', 'fehlen', 'weitere',
+  'plaene', 'antworten', 'dokumente', 'werte', 'wert', 'selten', 'seltenMit', 'belegt', 'gruppen', 'merkmale', 'zeilen',
+  'abrechnung', 'zuschuss', 'antrag', 'wna', 'ehkp', 'antragsnummer', 'ursprung', 'eingliederung', 'gutachter', 'alter',
+  'ehealth', 'dokumentStatus', 'antwortStatus', 'dokument', 'type', 'subtype', 'status', 'verarb',
+  'verbindung', 'weg', 'dokumentType', 'gegenPlan', 'folgen', 'von', 'nach', 'jePlan',
+  'stand', 'antwort', 'form', 'pnr', 'patient', 'filter', 'gelesen', 'archiv', 'fehler',
+  'antwortVerbindung', 'pkAntwort', 'antinr', 'emlinr', 'guid', 'bezug', 'dokuref', 'bezugType', 'verweise', 'stornoref',
 ])
 
 const WOERTER = new Set([
   'leer', 'kein', 'fehlt', 'breit', 'unlesbar', 'ohne', 'bis3Monate', 'bis1Jahr', 'bis3Jahre', 'aelter',
-  'offen', 'ohneDatei', 'xml', 'json', 'pdf', 'zip', 'mail', 'base64', 'text', 'binaer', 'passt', 'mehrere', 'plan', 'plannummer',
-  'erstellt', 'signiert', 'gesendet', 'storniert',
-  'HKPPLAN', 'HKPPLAN2', 'EHKP', 'EHKPSTATUS', 'EHEALTHANT', 'EHEALTHANT_SWS', 'GUIDDAT', 'GUIDDAT_SWS', 'LETZTER',
-  'STATUS', 'WNA', 'EXML', 'SEND', 'GA', 'GUEB', 'HKP24', 'PLAN_OK', 'PA_OK', 'TYPE', 'SUBTYPE', 'VERARB',
-  'ANTRAG', 'ZUSCHUSS', 'EINGLIED', 'ABRECH', 'GUTACHTER', 'USCHRIFT', 'LETZTEAEND', 'ANTRAGNR', 'UANTRAG',
-  'MITNR', 'UMITNR', 'URHKPNR', 'E_DATUM', 'G_DATUM', 'HKPNR', 'EHKP_ID', 'DATUM', 'PLANNR', 'PRAXIS',
-  'GUID', 'EMLINR', 'DATA', 'MAILBODY', 'EXTFILE', 'GELESEN', 'ARCHIV', 'EPASTATUS', 'GTYPE', 'BEKVART', 'KIMINDEX', 'PVSWECHSEL',
+  'passt', 'mehrere', 'plan', 'plannummer', 'erstellt', 'signiert', 'gesendet', 'storniert',
+  'HKPPLAN', 'EHEALTHANT', 'GUIDDAT',
+  'STATUS', 'WNA', 'EHKP', 'EXML', 'SEND', 'GA', 'GUEB', 'HKP24', 'TYPE', 'SUBTYPE', 'VERARB',
+  'ANTRAG', 'ZUSCHUSS', 'EINGLIED', 'ABRECH', 'GUTACHTER', 'USCHRIFT', 'LETZTEAEND', 'ANTRAGNR', 'UANTRAG', 'MITNR', 'UMITNR', 'URHKPNR',
+  'PK', 'PLANNR', 'PRAXIS', 'DATUM', 'ZEIT', 'GUID', 'EMLINR', 'DATA', 'MAILBODY', 'EXTFILE',
+  'GELESEN', 'ARCHIV', 'EPASTATUS', 'GTYPE', 'BEKVART', 'KIMINDEX', 'PVSWECHSEL',
   'PATNR', 'PNR', 'SIGNDATE', 'SENDEDAT', 'STORNDAT', 'TIMEOUTDAT', 'DRUCKDAT', 'ANTINR', 'PK_ANTWORT', 'DOKUREF', 'STORNOREF',
   'SIGNEDDATA', 'ERRORMSG', 'SIGSTATUS', 'PDF', 'FREMDNR',
 ])

@@ -45,9 +45,11 @@ public class AgentTests
         Assert.True(Pfade.Erlaubt("GET", "/hkps/offen"));
         Assert.False(Pfade.Erlaubt("GET", "/hkps/offen?alle=1"));
         Assert.False(Pfade.Erlaubt("POST", "/hkps/offen"));
-        Assert.True(Pfade.Erlaubt("GET", "/hkps/zaehlung"));
-        Assert.False(Pfade.Erlaubt("GET", "/hkps/zaehlung?praxis=1"));
-        Assert.False(Pfade.Erlaubt("POST", "/hkps/zaehlung"));
+        Assert.True(Pfade.Erlaubt("GET", "/hkps/zaehlung/ehealth"));
+        Assert.False(Pfade.Erlaubt("GET", "/hkps/zaehlung/ehealth?praxis=1"));
+        Assert.False(Pfade.Erlaubt("POST", "/hkps/zaehlung/ehealth"));
+        // Die Zählung bis Bridge 2.0.15 las die Anhänge unter der Lesesperre; den Pfad gibt es nicht mehr.
+        Assert.False(Pfade.Erlaubt("GET", "/hkps/zaehlung"));
         Assert.False(Pfade.Erlaubt("GET", "/praxis/katalog?alles=1"));
         Assert.False(Pfade.Erlaubt("GET", "/patients/0/../../health"));
         Assert.False(Pfade.Erlaubt("POST", "/patients/0/befunde"));
