@@ -40,6 +40,26 @@ describe('Startseite: Aussagen zum Praxisprogramm', () => {
     expect(sektion.length).toBeGreaterThan(0)
     expect(sektion).not.toMatch(/PAR|KFO|Parodont|Kieferorthop/)
   })
+
+  it('verspricht für die Anbindung weder „sofort“ noch „Doppelklick“', () => {
+    expect(HTML).not.toMatch(/Steht sofort|sofort anmelden|Doppelklick|bis zum ersten HKP/i)
+    expect(HTML).toContain('Fertig geplant. Steht in <em>Ihrem PVS.</em>')
+    expect(HTML).toContain('Die PlanR-Bridge kommt auf Ihren Praxisserver.')
+    expect(HTML).toContain('Der Einrichtungsassistent führt Sie durch die Einrichtung für Ihr PVS.')
+  })
+
+  it('behauptet nicht, dass Termin, Unterschrift, Video, Kampagne oder Recall als Leistung ins PVS gehen', () => {
+    expect(HTML).not.toMatch(/als Leistung ins PVS/i)
+    expect(HTML).toContain('Zurück in die <b>Abrechnung</b>. Abgerechnet wird in Ihrem PVS.')
+  })
+
+  it('zeigt bei Privat-ZE, MKV und Schiene die Beträge aus dem Rechenkern', () => {
+    // Die Rechnung dazu steht je Planer in src/engine/homepageBeispiel.test.ts.
+    const summe = (modul: string) => RUECK_PLAENE.find((p) => p.modul === modul)?.summe
+    expect(summe('privat-kv')).toBe('1.223,48 €')
+    expect(summe('kons-mkv')).toBe('79,72 €')
+    expect(summe('privat-kb')).toBe('297,78 €')
+  })
 })
 
 describe('Einrichtungsassistent: Aussage zum Praxisprogramm', () => {

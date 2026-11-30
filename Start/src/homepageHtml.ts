@@ -89,13 +89,15 @@ export const PLAENE = [
 /**
  * Beispielpläne der Übertragung ins PVS. Hier stehen nur Planarten, die PlanR wirklich überträgt:
  * der Kassen-HKP und die Pläne aus PVS_PLANER in pvs.ts. PAR, KFO und Kassen-KB gehören nicht dazu.
+ * Privat-ZE, MKV und Schiene sind erfundene Fälle, mit dem Rechenkern des jeweiligen Planers gerechnet;
+ * die Beträge hält dort je ein Test fest (src/engine/homepageBeispiel.test.ts in ZE/Privat-HKP, KONS/MKV, KB/Privat-KB).
  */
 export const RUECK_PLAENE = [
   { modul: 'hkp', art: 'HKP', text: 'Brücke 14–16, Krone 26', summe: '4.380,00 €' },
-  { modul: 'privat-kv', art: 'Privat-ZE', text: 'Vollkeramikkronen 11, 21', summe: '2.164,80 €' },
+  { modul: 'privat-kv', art: 'Privat-ZE', text: 'Vollkeramikkronen 11, 21', summe: '1.223,48 €' },
   { modul: 'privat-impl', art: 'Implantat', text: 'Implantate 24, 36, 45', summe: '3.000,59 €' },
-  { modul: 'kons-mkv', art: 'MKV', text: 'Kompositfüllungen 36, 37', summe: '286,40 €' },
-  { modul: 'privat-kb', art: 'Schiene', text: 'Aufbissschiene OK, adjustiert', summe: '412,75 €' },
+  { modul: 'kons-mkv', art: 'MKV', text: 'Kompositfüllungen 36, 37', summe: '79,72 €' },
+  { modul: 'privat-kb', art: 'Schiene', text: 'Adjustierte Aufbissschiene', summe: '297,78 €' },
 ]
 
 const FORMEN = '<div class="hp-formen" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><i class="f5"></i></div>'
@@ -434,7 +436,7 @@ export const HTML = `
   <section class="hp-sektion hp-rueck hp-pink" id="pvs">
     <div class="hp-sektion-kopf">
       <p class="hp-eyebrow">Zurück ins Praxisprogramm</p>
-      <h2>Fertig geplant. Steht sofort in <em>Ihrem PVS.</em></h2>
+      <h2>Fertig geplant. Steht in <em>Ihrem PVS.</em></h2>
       <p>Freigegebene Kassen-HKP und Privatpläne für Zahnersatz, Implantologie, Kons, Mehrkosten (MKV) und Schienen schreibt PlanR
         über die PlanR-Bridge direkt in die Patientenakte Ihres eigenen Praxisverwaltungssystems – mit allen Positionen.
         Kein Abtippen, kein Export, kein offener Port. Abgerechnet wird wie gewohnt im PVS.</p>
@@ -583,7 +585,7 @@ export const HTML = `
         <path d="M860 10 C 860 108, 250 112, 168 18" fill="none" stroke="url(#hp-bogen-farbe)" stroke-width="2.2" stroke-linecap="round"/>
         <path d="M154 36 L168 12 L188 32" fill="none" stroke="#3fd8b5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <p>Zurück in die <b>Abrechnung</b>. Termin, Unterschrift, Video, Kampagne und Recall schreiben sich als Leistung ins PVS.</p>
+      <p>Zurück in die <b>Abrechnung</b>. Abgerechnet wird in Ihrem PVS.</p>
     </div>
   </section>
   <section class="hp-buehne hp-pink" id="anyconnect">
@@ -632,7 +634,7 @@ export const HTML = `
         <p>PlanR verbindet sich mit Ihrem Praxissystem – ohne offenen Port, ohne IT-Projekt.
           Exportieren Sie Ihre ersten HKP und sehen Sie schwarz auf weiß, <b>wie viel mehr Umsatz PlanR aus denselben Befunden holt.</b></p>
         <ol class="hp-connect-schritte">
-          <li><b>Bridge installieren</b><span>Ein Doppelklick auf dem Praxisserver. Die Verbindung baut die Bridge selbst auf.</span></li>
+          <li><b>Bridge installieren</b><span>Die PlanR-Bridge kommt auf Ihren Praxisserver. Die Verbindung baut sie selbst auf.</span></li>
           <li><b>Erste HKP holen</b><span>Ihre vorhandenen Pläne kommen direkt aus dem PVS in PlanR.</span></li>
           <li><b>Mehrumsatz sehen</b><span>Regler ziehen, Differenz ablesen – und den besseren Plan zurück ins PVS geben.</span></li>
         </ol>
@@ -759,7 +761,7 @@ export const HTML = `
     <div class="hp-stroeme" aria-hidden="true"><span></span><span></span><span class="mobil"></span><span class="mobil"></span></div>
     <div class="hp-sektion-kopf hp-ein">
       <h2>PlanR für Ihre Praxis</h2>
-      <p>Online buchen in fünf Minuten – Stammdaten, KZV, SEPA-Mandat, Passwort. Danach sofort anmelden: Der Einrichtungsassistent führt Sie bis zum ersten HKP aus Ihrem PVS.</p>
+      <p>Online buchen in fünf Minuten – Stammdaten, KZV, SEPA-Mandat, Passwort. Danach anmelden: Der Einrichtungsassistent führt Sie durch die Einrichtung für Ihr PVS.</p>
     </div>
     <div class="hp-kontakt-wege hp-ein">
       <a class="hp-knopf hp-knopf-voll" href="#buchen-clara">Jetzt online buchen</a>
