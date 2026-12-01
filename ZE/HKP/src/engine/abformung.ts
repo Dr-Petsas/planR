@@ -184,6 +184,32 @@ function zahnlosScannen(positionen: Position[], digital: ProtheseDigital): { pos
   }
 }
 
+/**
+ * Interimsprothese (Befundklasse 5, BEMA 96a–c bzw. 97a/b im genannten Kiefer) nach Intraoralscan: wie beim zahnlosen Kiefer
+ * ersetzt der Scan die anatomische Erstabformung – GOZ 0065 für beide Kieferhälften und ein gedrucktes Modell (BEB 0009)
+ * statt des Situationsmodells aus Gips. Das Gegenkiefermodell, Bissregistrierung, Aufstellung, Fertigstellung und die
+ * Klammern bleiben, im Eigenlabor wie im Fremdlabor (Chef 01.12.2026: das Labor darf auch nach Scan nicht fehlen).
+ */
+export function interimScannen(positionen: Position[], kiefer: readonly ('OK' | 'UK')[]): { positionen: Position[]; hinweise: string[] } {
+  const dran = kiefer.filter((k) => positionen.some((p) => p.zahn === k && p.ebene === 'BEMA' && /^(96[abc]|97[ab])$/.test(p.nr)))
+  if (!dran.length) return { positionen, hinweise: [] }
+  let out = positionen
+  const neu: Position[] = []
+  for (const k of dran) {
+    const gescannt = new Set([...out, ...neu].filter((p) => p.ebene === 'GOZ' && p.nr === '0065').map((p) => p.zahn))
+    neu.push(...zweiJeKiefer([...KIEFER_BEREICHE[k]], [...gescannt])
+      .map((b) => pos('GOZ', '0065', b, { text: `Optisch-elektronische Abformung ${k} (Interimsprothese)` })))
+    const modell = out.find(SITUATIONSMODELL(k))
+    if (modell) out = out.flatMap((p) => (p !== modell ? [p] : (p.anzahl ?? 1) > 1 ? [{ ...p, anzahl: (p.anzahl ?? 1) - 1 }] : []))
+    if (!out.some((p) => p.ebene === 'BEB' && p.nr === '0009' && p.zahn === k))
+      neu.push(pos('BEB', '0009', k, { text: `Modell aus Kunststoff ${k} (gedruckt)`, ...(modell?.labor ? { labor: modell.labor } : {}) }))
+  }
+  return {
+    positionen: [...out, ...neu],
+    hinweise: [`Interimsprothese ${dran.join(', ')}: Intraoralscan statt Abformung – GOZ 0065 je Kieferhälfte, gedrucktes Modell (BEB 0009) statt Situationsmodell; Gegenkiefermodell, Bissregistrierung, Aufstellung und Fertigstellung bleiben.`],
+  }
+}
+
 /** BEB-ITZ 0037: Konstruieren und Fräsen einer Basis aus Kunststoff */
 export const PROTHESE_BASIS_GEFRAEST = '0037'
 

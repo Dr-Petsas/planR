@@ -1,7 +1,7 @@
 import type { Ebene, FestzuschussBefund, HkpPlan, KlinischeAngaben, Position, Reparatur, ZahnZeilen } from '../types'
 import { reparaturenAnwenden } from './reparaturen'
 import { implantatPositionen, supraAlsRegelversorgung } from './implantat'
-import { abformungAnwenden, implantatAbformung } from './abformung'
+import { abformungAnwenden, implantatAbformung, interimScannen } from './abformung'
 import { TP_ZUORDNUNG, therapieplanAnwenden } from './therapie'
 import { ADHAESIV_NICHT_ANGENOMMEN, adhaesivPlanung, type AdhaesivBruecke } from './adhaesiv'
 import {
@@ -119,6 +119,42 @@ function endpfeiler32(seite: string[], fehlt: (z: string) => boolean): string | 
     if (z && !fehlt(z) && fehltPos(p + 1) && fehltPos(p + 2)) return z
   }
   return undefined
+}
+
+/**
+ * Klammerzähne der Interimsprothese (Vorgabe Chef 01.12.2026: je nach Befund, in der Regel zwei Klammern je Lücke):
+ * die eigenen Zähne, die eine Lücke begrenzen. Ein Zahn zwischen zwei Lücken trägt eine Klammer. Am Freiendsattel steht
+ * nur ein Zahn an der Lücke – die zweite Klammer sitzt dann am letzten Zahn der anderen Kieferhälfte (möglichst kein 8er).
+ * Implantate tragen keine Klammer.
+ */
+function interimsKlammern(a: ReturnType<typeof kieferAnalyse>, ersetzt: Set<string>, implantat: (z: string) => boolean): string[] {
+  const traegt = (z: string | undefined): z is string => !!z && a.vorhanden.includes(z) && !implantat(z)
+  const rechts = (z: string) => z[0] === '1' || z[0] === '4'
+  const klammern = new Set<string>()
+  const gegenseite: boolean[] = []
+  let i = 0
+  while (i < a.sitz.length) {
+    if (!a.fehlt(a.sitz[i])) { i++; continue }
+    let j = i
+    while (j < a.sitz.length && a.fehlt(a.sitz[j])) j++
+    const lauf = a.sitz.slice(i, j)
+    if (lauf.some((z) => ersetzt.has(z))) {
+      const nachbarn = [a.sitz[i - 1], a.sitz[j]].filter(traegt)
+      for (const z of nachbarn) klammern.add(z)
+      // Freiend: die Seite merken, auf der der Sattel liegt
+      if (nachbarn.length === 1 && (i === 0 || j === a.sitz.length)) gegenseite.push(!rechts(lauf[i === 0 ? 0 : lauf.length - 1]))
+    }
+    i = j
+  }
+  for (const seiteRechts of gegenseite) {
+    if ([...klammern].some((z) => rechts(z) === seiteRechts)) continue
+    // von distal nach mesial, der Weisheitszahn zuletzt
+    const dort = a.sitz.filter((z) => rechts(z) === seiteRechts && traegt(z))
+    const reihe = seiteRechts ? dort : [...dort].reverse()
+    const ziel = reihe.find((z) => !istWeisheitszahn(z)) ?? reihe[0]
+    if (ziel) klammern.add(ziel)
+  }
+  return a.sitz.filter((z) => klammern.has(z))
 }
 
 const IMPLANTAT_ERNEUERUNG = new Set(['skw', 'sbw'])
@@ -389,8 +425,21 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
       if (a.vorhanden.length === 0) positionen.push(pos('BEMA', kiefer === 'OK' ? '97a' : '97b', kiefer))
       else if (n > 0) positionen.push(pos('BEMA', n <= 4 ? '96a' : n <= 8 ? '96b' : '96c', kiefer))
       for (const z of luecken) R[z] = 'E'
-      if (n > 0) hinweise.push(`${kieferName}: Interimsprothese (Befund 5.x) – zahntechnische Leistungen bitte ergänzen.`)
-      else hinweise.push(`${kieferName}: Interimsversorgung angekreuzt, aber kein fehlender Zahn im Befund.`)
+      if (n > 0) {
+        // Zahntechnische Leistungen der Regelversorgung (G-BA, Befunde 5.1 bis 5.4; KZBV-Kompendium S. 11-25 ff.): Arbeits- und
+        // Gegenkiefermodell, Basis für Bissregistrierung mit Bisswall, Mittelwertartikulator, Aufstellung und Fertigstellung
+        // je Kiefer und je Zahn. Kunststoffprothese: keine Metallbasis, kein Doublieren, keine gegossenen Klammern.
+        // Bis 01.12.2026 stand hier nur ein Hinweis – der Plan ging ohne einen Cent Labor hinaus.
+        positionen.push(
+          pos('BEL', '0010', kiefer, 2), pos('BEL', '0213', kiefer), pos('BEL', '0220', kiefer), pos('BEL', '0120', kiefer),
+          pos('BEL', '3010', kiefer), pos('BEL', '3020', kiefer, n), pos('BEL', '3610', kiefer), pos('BEL', '3620', kiefer, n),
+        )
+        const klammern = interimsKlammern(a, new Set(luecken), (z) => istImplantat(b(z)))
+        if (klammern.length) {
+          positionen.push(pos('BEL', '3800', klammern.join(','), klammern.length))
+          hinweise.push(`${kieferName}: Interimsprothese mit ${klammern.length === 1 ? 'einer gebogenen Klammer' : `${klammern.length} gebogenen Klammern`} an ${klammern.join(', ')} (BEL 3800, zwei je Lücke) – bitte prüfen. Doppelarmige oder mehrarmige gebogene Klammern: BEL 3810 und BEMA 98f.`)
+        } else if (a.vorhanden.length) hinweise.push(`${kieferName}: Interimsprothese ohne Klammerzahn neben der Lücke – Halteelemente bitte prüfen.`)
+      } else hinweise.push(`${kieferName}: Interimsversorgung angekreuzt, aber kein fehlender Zahn im Befund.`)
       continue
     }
 
@@ -900,7 +949,7 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
  */
 export function therapieAnwenden(
   regel: RegelErgebnis, zaehne: Record<string, ZahnZeilen>,
-  plan?: Pick<HkpPlan, 'implantat' | 'einstellungen'> & Partial<Pick<HkpPlan, 'abformung' | 'abformungProthese'>>,
+  plan?: Pick<HkpPlan, 'implantat' | 'einstellungen'> & Partial<Pick<HkpPlan, 'abformung' | 'abformungProthese' | 'weitere'>>,
 ): RegelErgebnis {
   const r = therapieplanAnwenden(regel, zaehne)
   if (!plan) return r
@@ -911,5 +960,8 @@ export function therapieAnwenden(
   const abformung = plan.abformung || (implantatAbf === 'scan' && imp.positionen.length ? 'scan' : '')
   const abf = abformungAnwenden([...r.positionen, ...imp.positionen], mitR, abformung, plan.abformungProthese ?? '', plan.einstellungen.labor === 'praxis',
     plan.einstellungen.protheseDigital ?? 'voll')
-  return { ...r, positionen: abf.positionen, hinweise: [...r.hinweise, ...imp.hinweise, ...abf.hinweise] }
+  // Interimsprothese nach Intraoralscan: sie hat keine zweite Abformung und keine Funktionsabformung, der Scan ersetzt die Erstabformung
+  const interimKiefer = (['OK', 'UK'] as const).filter((k) => (k === 'OK' ? plan.weitere?.interimOK : plan.weitere?.interimUK))
+  const interim = abformung === 'scan' || plan.abformungProthese === 'scan' ? interimScannen(abf.positionen, interimKiefer) : { positionen: abf.positionen, hinweise: [] }
+  return { ...r, positionen: interim.positionen, hinweise: [...r.hinweise, ...imp.hinweise, ...abf.hinweise, ...interim.hinweise] }
 }

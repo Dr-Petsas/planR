@@ -403,8 +403,10 @@ export function therapieplanAnwenden(regel: RegelErgebnis, zaehne: Record<string
     }
     for (const z of sitz) {
       if (tp[z] !== 'R' || stegAnker.has(z)) continue
-      hinweis(`Wurzelstiftkappe ${z}: zahnärztlich GOZ 5030, zahntechnische Leistung bitte ergänzen.`)
-      neu.push(pos('GOZ', '5030', z))
+      // Privat geplante Wurzelstiftkappe: die Kappe selbst gehört ins Labor (BEB 2012). Bis 01.12.2026 stand hier nur ein Hinweis,
+      // der Plan führte das Honorar ohne zahntechnische Leistung. Ein Anker auf der Kappe ist eine eigene Entscheidung.
+      hinweis(`Wurzelstiftkappe ${z}: zahnärztlich GOZ 5030, zahntechnisch BEB 2012. Ein Verankerungselement auf der Kappe (Anker, Geschiebe) bitte ergänzen, falls geplant.`)
+      neu.push(pos('GOZ', '5030', z), pos('BEB', '2012', z))
     }
 
     // ---- neue Brücken (nicht in der Regelversorgung) ----
