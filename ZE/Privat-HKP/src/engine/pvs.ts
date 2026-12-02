@@ -7,10 +7,14 @@ const NR = /^[0-9A-Za-zÄä.-]{1,6}$/
 /** Privat-ZE als Kostenvoranschlag im Praxisprogramm: GOZ einzeln, Labor und Material als Summe (wie DS-Win). */
 export function pvsPlaene(plan: Plan, kalk: Kalkulation): PvsPlan[] {
   const gueltig = (z: Zeile) => z.anzahl > 0 && z.einzel >= 0
+  // Ist das Labor gewählt (Laborwahl des Plans oder eine Zeile beim Fremdlabor), gilt die Wahl je Zeile; ohne Wahl
+  // wie bisher: Zeilen mit Position aus dem Eigenlabor-Katalog fertigt die Praxis.
+  const gewaehlt = !!plan.labor || kalk.labor.some((z) => z.labor === 'fremd')
   const labor = (z: Zeile): PvsPosition => ({
-    ...(z.ebene === 'BEB' && /^\d{4}$/.test(z.nr) ? { ebene: 'BEB', nr: z.nr } : z.ebene === 'BEB' ? { ebene: 'LABOR' } : { ebene: 'MAT' }),
+    // BEL-Zeile einer Laborrechnung: ihre Nummer ist keine BEB-Nummer
+    ...(z.ebene === 'BEB' && z.ausXml !== 'BEL' && /^\d{4}$/.test(z.nr) ? { ebene: 'BEB', nr: z.nr } : z.ebene === 'BEB' ? { ebene: 'LABOR' } : { ebene: 'MAT' }),
     zahn: pvsZahn(z.zahn), anzahl: z.anzahl, einzelpreis: z.einzel, betrag: z.betrag,
-    labor: z.eigen ? 'eigen' : 'fremd', ...(z.eigen && z.ebene === 'MAT' ? { eigen: z.eigen } : {}), bezeichnung: z.text.slice(0, 300),
+    labor: (gewaehlt ? z.labor === 'fremd' : !z.eigen) ? 'fremd' : 'eigen', ...(z.eigen && z.ebene === 'MAT' ? { eigen: z.eigen } : {}), bezeichnung: z.text.slice(0, 300),
     mwst: kalk.mwstSatz,
   })
   const positionen: PvsPosition[] = [

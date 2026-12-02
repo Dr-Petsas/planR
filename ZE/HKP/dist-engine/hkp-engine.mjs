@@ -17807,7 +17807,7 @@ var fz_2026_default = {
 	]
 };
 //#endregion
-//#region node_modules/react/cjs/react.production.js
+//#region ../../../PlanR/ZE/HKP/node_modules/react/cjs/react.production.js
 /**
 * @license React
 * react.production.js
@@ -18194,7 +18194,7 @@ var require_react_production = /* @__PURE__ */ __commonJSMin(((exports) => {
 	exports.version = "19.3.0";
 }));
 //#endregion
-//#region node_modules/react/cjs/react.development.js
+//#region ../../../PlanR/ZE/HKP/node_modules/react/cjs/react.development.js
 /**
 * @license React
 * react.development.js
@@ -23023,6 +23023,13 @@ function brueckenBereiche(reihe, kuerzel, marke) {
 var pfeilerIm = (b, kuerzel) => b.zaehne.filter((z) => PFEILER.test(kuerzel(z)));
 //#endregion
 //#region src/engine/tpAmtlich.ts
+/** Brückenglied, auch implantatgetragen oder adhäsiv */
+var GLIED$1 = /^(S?B|AB)[VM]?$|^ZAB$/;
+/**
+* Festsitzende Arbeit am Zahn (Krone, Teilkrone, Veneer, Inlay, Brücke, Adhäsivflügel, Wurzelkappe): ihr Arbeitsmodell ist
+* das Sägemodell. Teleskope und Prothesenzähne gehören nicht dazu. Gilt im HKP wie im Privat-ZE-Planer.
+*/
+var FESTSITZEND = /^(S?K|PK|VE|ZA$|ZAS$|ZAB$|I\d|C\d|ONK?|S?B|AB|A$|R$)/;
 var IMPLANTAT_BEFUND = /* @__PURE__ */ new Set([
 	"i",
 	"ix",
@@ -24491,10 +24498,8 @@ var TP_ZUORDNUNG = {
 		beb: ["2351", "2612"]
 	}
 };
-/** Brückenglied, auch implantatgetragen oder adhäsiv */
-var GLIED$1 = /^(S?B|AB)[VM]?$|^ZAB$/;
 /** ersetzter Zahn einer Prothese, auch über einem Steg oder auf einem Implantat-Verbindungselement */
-var PROTHESENZAHN = /^(S?EO?|SO)$/;
+var PROTHESENZAHN$1 = /^(S?EO?|SO)$/;
 /** ersetzter Zahn über einem Steg */
 var STEGZAHN = /^S?EO$/;
 /** Krone mit Geschiebe */
@@ -24528,10 +24533,10 @@ var EINHEIT_BEL = /* @__PURE__ */ new Set([
 	"1100"
 ]);
 var ZAHNARBEIT_BEL = /^(1013|1021|1022|1023|1024|1026|1100|1200|1201)$/;
-var zaehler$3 = 0;
+var zaehler$4 = 0;
 function pos$3(ebene, nr, zahn, anzahl = 1) {
 	return {
-		id: `auto-tp-${Date.now().toString(36)}-${(zaehler$3++).toString(36)}`,
+		id: `auto-tp-${Date.now().toString(36)}-${(zaehler$4++).toString(36)}`,
 		ebene,
 		nr,
 		zahn,
@@ -24676,7 +24681,7 @@ function therapieplanAnwenden(regel, zaehne) {
 				}
 			}
 			hinweis(`Brücke ${p.zahn} entfällt (Glieder durch ${glieder(p).some((z) => roh(z).startsWith("S")) ? "Implantate" : "Prothese"} ersetzt); Anker ohne eigenen Kronenbefund werden nicht versorgt, der Festzuschuss bleibt.`);
-			if (glieder(p).every((z) => PROTHESENZAHN.test(roh(z)))) {
+			if (glieder(p).every((z) => PROTHESENZAHN$1.test(roh(z)))) {
 				prothesenSpannen.add(spanne(glieder(p)));
 				neu.push(pos$3("GOZ", "5070", spanne(glieder(p))));
 			}
@@ -24735,7 +24740,7 @@ function therapieplanAnwenden(regel, zaehne) {
 			return out;
 		};
 		const istPfeiler = (x) => !!x && (PFEILERKRONE.test(plan(x)) || plan(x) === "A");
-		const prothesenZaehne = sitz.filter((z) => PROTHESENZAHN.test(plan(z)) && !nurZeileR(z));
+		const prothesenZaehne = sitz.filter((z) => PROTHESENZAHN$1.test(plan(z)) && !nurZeileR(z));
 		const nurVerbindung = !implantatProthese && !entfaellt && verbindungAndersartig(sitz, (z) => R[z] ?? "", (z) => tp[z] ?? R[z] ?? "");
 		const prothese = implantatProthese || nurVerbindung || !regelProthese && prothesenZaehne.length ? "andersartig" : entfaellt ? "entfaellt" : regelProthese ? "regel" : "keine";
 		const markiert = brueckenBereiche(reihe, plan, (z) => zaehne[z]).filter((b) => b.explizit);
@@ -24762,7 +24767,7 @@ function therapieplanAnwenden(regel, zaehne) {
 		const anders = new Set(sitz.filter((z) => tp[z] && !gleichTeleskop.has(z) && andersartig(R[z] ?? "", tp[z], regelProthese)));
 		if (prothese === "andersartig") for (const z of sitz) {
 			const k = plan(z);
-			if (PROTHESENZAHN.test(k) || /^S?T/.test(k) || GESCHIEBE.test(k) || /H$/.test(k) && !(nurVerbindung && !tp[z]) || stegAnker.has(z)) anders.add(z);
+			if (PROTHESENZAHN$1.test(k) || /^S?T/.test(k) || GESCHIEBE.test(k) || /H$/.test(k) && !(nurVerbindung && !tp[z]) || stegAnker.has(z)) anders.add(z);
 		}
 		for (const b of bruecken) {
 			const teile = [...b.zaehne, ...b.anker];
@@ -24811,7 +24816,7 @@ function therapieplanAnwenden(regel, zaehne) {
 			const andersZ = anders.has(z);
 			const hatte19 = positionen.some((p) => p.ebene === "BEMA" && p.nr === "19" && p.zahn === z);
 			const regelGozBeb = TP_ZUORDNUNG[R[z] ?? ""];
-			entfernen((p) => p.zahn === z && (p.ebene === "BEMA" && (ZAHN_BEMA.test(p.nr) || andersZ && p.nr === "19") || p.ebene === "BEL" && ZAHN_BEL.test(p.nr) || !!regelGozBeb && (p.ebene === "GOZ" && (p.nr === regelGozBeb.goz || p.nr === regelGozBeb.gozAnker) || p.ebene === "BEB" && regelGozBeb.beb.includes(p.nr))));
+			entfernen((p) => p.zahn === z && (p.ebene === "BEMA" && (ZAHN_BEMA.test(p.nr) || andersZ && p.nr === "19") || p.ebene === "BEL" && ZAHN_BEL.test(p.nr) || R[z] === "SO" && p.ebene === "BEB" && p.nr === "3027" || !!regelGozBeb && (p.ebene === "GOZ" && (p.nr === regelGozBeb.goz || p.nr === regelGozBeb.gozAnker) || p.ebene === "BEB" && regelGozBeb.beb.includes(p.nr))));
 			if (andersZ) {
 				const stifte = positionen.filter((p) => p.zahn === z && p.ebene === "BEMA" && /^18[ab]$/.test(p.nr));
 				entfernen((p) => p.zahn === z && (p.ebene === "BEMA" && /^18[ab]$/.test(p.nr) || p.ebene === "BEL" && /^(1033|1050)$/.test(p.nr)));
@@ -24827,7 +24832,7 @@ function therapieplanAnwenden(regel, zaehne) {
 					});
 				}
 			}
-			if (!k || PROTHESENZAHN.test(k) || k === "H" || k === "R" || k === ")(") continue;
+			if (!k || PROTHESENZAHN$1.test(k) || k === "H" || k === "R" || k === ")(") continue;
 			const zuo = TP_ZUORDNUNG[k];
 			if (!zuo) {
 				hinweis(`Für Therapiekürzel ${k} (Zahn ${z}) ist keine GOZ/BEB-Zuordnung hinterlegt – bitte manuell ergänzen.`);
@@ -24879,7 +24884,7 @@ function therapieplanAnwenden(regel, zaehne) {
 			} else {
 				neu.push(pos$3("GOZ", "5210", kiefer));
 				if (nurVerbindung) neu.push(pos$3("GOZ", "5170", kiefer));
-				for (const l of laeufe((z) => PROTHESENZAHN.test(plan(z)) && !STEGZAHN.test(plan(z)))) if (!prothesenSpannen.has(spanne(l.zaehne)) && (nurVerbindung || [l.links, l.rechts].some((x) => !!x && PFEILERKRONE.test(plan(x))))) neu.push(pos$3("GOZ", "5070", spanne(l.zaehne)));
+				for (const l of laeufe((z) => PROTHESENZAHN$1.test(plan(z)) && !STEGZAHN.test(plan(z)))) if (!prothesenSpannen.has(spanne(l.zaehne)) && (nurVerbindung || [l.links, l.rechts].some((x) => !!x && PFEILERKRONE.test(plan(x))))) neu.push(pos$3("GOZ", "5070", spanne(l.zaehne)));
 				neu.push(pos$3("BEB", "4001", kiefer), pos$3("BEB", "6001", kiefer), pos$3("BEB", "6003", kiefer, n), pos$3("BEB", "6311", kiefer), pos$3("BEB", "6312", kiefer, n));
 			}
 			hinweis(`${kieferName}: ${implantatProthese ? "implantatgetragene Prothese" : regelProthese ? "Prothese mit anderer Verankerung" : "Prothese statt Brücke"} – andersartige Versorgung, Leistungen nach GOZ/BEB.`);
@@ -25418,10 +25423,10 @@ function supraEinzelzahnluecke(zaehne, z) {
 function supraAlsRegelversorgung(zaehne, klinisch, z) {
 	return !!klinisch?.supraRegel?.includes(z) && supraEinzelzahnluecke(zaehne, z) && nachbarn(z).every((n) => befundVon(zaehne[n]) === "");
 }
-var zaehler$2 = 0;
+var zaehler$3 = 0;
 function pos$2(ebene, nr, zahn, anzahl = 1, extra = {}) {
 	return {
-		id: `impl-${Date.now().toString(36)}-${(zaehler$2++).toString(36)}`,
+		id: `impl-${Date.now().toString(36)}-${(zaehler$3++).toString(36)}`,
 		ebene,
 		nr,
 		zahn,
@@ -25864,9 +25869,9 @@ function implantatAbformung(plan) {
 	if (plan.abformung === "abdruck") return plan.implantat.abformung === "offen" ? "offen" : "geschlossen";
 	return plan.implantat.abformung;
 }
-var zaehler$1 = 0;
+var zaehler$2 = 0;
 var pos$1 = (ebene, nr, zahn, extra = {}) => ({
-	id: `abf-${Date.now().toString(36)}-${(zaehler$1++).toString(36)}`,
+	id: `abf-${Date.now().toString(36)}-${(zaehler$2++).toString(36)}`,
 	ebene,
 	nr,
 	zahn,
@@ -26210,6 +26215,73 @@ function scanAnwenden(positionen, zaehne) {
 		positionen: [...positionen.filter((p) => !GIPSMODELL(p)), ...neu],
 		hinweise
 	};
+}
+//#endregion
+//#region src/engine/modelle.ts
+var KIEFER = ["OK", "UK"];
+var teile = (gebiet) => gebiet.split(/[,;\s-]+/);
+/** Kiefer einer Zahn- oder Gebietsangabe: „16“, „14-16“, „43,36“, „OK“, „OK,UK“, „UK links“, „OK-Front“. Leer = ohne Kieferbezug. */
+function kieferIm(gebiet) {
+	const out = /* @__PURE__ */ new Set();
+	for (const teil of teile(gebiet)) if (teil === "OK" || teil === "UK") out.add(teil);
+	else if (ALLE_ZAEHNE.includes(teil)) out.add(kieferVon(teil));
+	return [...out];
+}
+var zaehneIm = (gebiet) => teile(gebiet).filter((t) => ALLE_ZAEHNE.includes(t));
+/** Modelle der BEB-Liste, die die Planer setzen. BEB 0018 (Modell bei Implantatversorgung) kommt zum Arbeitsmodell dazu. */
+var MODELL_BEB = /* @__PURE__ */ new Set([
+	"0001",
+	"0002",
+	"0004",
+	"0009",
+	"0021"
+]);
+var ARTIKULATOR_BEB = /* @__PURE__ */ new Set([
+	"0401",
+	"0402",
+	"0403",
+	"0404",
+	"0405"
+]);
+var istModell = (p) => p.ebene === "BEL" && (p.nr === "0010" || p.nr === "0051") || p.ebene === "BEB" && MODELL_BEB.has(p.nr);
+var istArtikulator = (p) => p.ebene === "BEL" && p.nr === "0120" || p.ebene === "BEB" && ARTIKULATOR_BEB.has(p.nr);
+/** Wiederherstellungen (reparaturen.ts) brauchen kein Arbeitsmodell des Planers. */
+var istReparatur = (p) => p.id.startsWith("rep-");
+/** Private zahntechnische Arbeit: jede BEB-Leistung außer Modell, Implantatmodell und Artikulator selbst */
+var istPrivateArbeit = (p) => p.ebene === "BEB" && !istReparatur(p) && !MODELL_BEB.has(p.nr) && p.nr !== "0018" && !ARTIKULATOR_BEB.has(p.nr);
+var zaehler$1 = 0;
+var beb$1 = (nr, zahn) => ({
+	id: `modell-${Date.now().toString(36)}-${(zaehler$1++).toString(36)}`,
+	ebene: "BEB",
+	nr,
+	zahn,
+	anzahl: 1,
+	auto: true
+});
+/**
+* Konventionelle Abformung (Abdruck oder noch offen): Jede private zahntechnische Arbeit braucht ihr Arbeitsmodell, das
+* Gegenkiefermodell und den Artikulator. Die Regelversorgung bringt sie als BEL mit (0010, 0051, 0120); ersetzt die private
+* Planung die Kassenprothese, steht der Zahn ohne Befund da (Veneer) oder ist nur Implantat-Zahnersatz geplant, fehlten sie
+* bis 02.12.2026 ganz (Prüfung „Fälle ohne Laborpositionen“, H1/H2; bestätigt von Michael Petsas).
+* Regel wie im Privat-ZE-Planer (planung.ts): je Kiefer mit festsitzender Arbeit das Sägemodell BEB 0021, sonst das Modell
+* BEB 0002; dazu das Gegenkiefermodell (BEB 0002 ohne Kieferangabe, wie beim festsitzenden Zahnersatz der Regelversorgung)
+* und der Mittelwertartikulator BEB 0402. Was schon im Plan steht, kommt nicht doppelt; Honorar und Befunde bleiben unberührt.
+* Beim Intraoralscan regelt abformung.ts die gedruckten Modelle.
+*/
+function modelleErgaenzen(positionen, zaehne) {
+	const arbeit = positionen.filter(istPrivateArbeit);
+	const arbeitsKiefer = KIEFER.filter((k) => arbeit.some((p) => kieferIm(p.zahn).includes(k)));
+	if (!arbeitsKiefer.length) return positionen;
+	const kuerzel = (z) => (zaehne[z]?.TP.trim() || zaehne[z]?.R || "").toUpperCase();
+	const festsitzend = new Set(arbeit.flatMap((p) => zaehneIm(p.zahn)).filter((z) => FESTSITZEND.test(kuerzel(z)) && !GLIED$1.test(kuerzel(z))).map(kieferVon));
+	const modelle = positionen.filter(istModell);
+	const hatModell = (k) => modelle.some((p) => kieferIm(p.zahn).includes(k));
+	const neu = [];
+	for (const k of arbeitsKiefer) if (!hatModell(k)) neu.push(beb$1(festsitzend.has(k) ? "0021" : "0002", k));
+	const mitNeu = [...modelle, ...neu];
+	if (!(mitNeu.some((p) => p.zahn === "") || KIEFER.every((k) => mitNeu.some((p) => kieferIm(p.zahn).includes(k))) || mitNeu.some((p) => (p.zahn === "OK" || p.zahn === "UK") && p.anzahl >= 2))) neu.push(beb$1("0002", ""));
+	if (!positionen.some(istArtikulator)) neu.push(beb$1("0402", ""));
+	return neu.length ? [...positionen, ...neu] : positionen;
 }
 //#endregion
 //#region src/engine/adhaesiv.ts
@@ -27022,15 +27094,21 @@ function regelRechnen(zaehne, optionen = {}) {
 			const ersetzt = reihe.filter((z) => /^se/.test(kuerzel(zaehne[z]))).length;
 			const konnektoren = reihe.filter((z) => kuerzel(zaehne[z]) === "sow").length;
 			const sekundaer = reihe.filter((z) => kuerzel(zaehne[z]) === "stw").length;
+			const verbindung = () => {
+				if (konnektoren) positionen.push(pos("GOZ", "5090", kiefer, konnektoren));
+				if (sekundaer) positionen.push(pos("GOZ", "5100", kiefer, sekundaer));
+			};
 			if (zahnlos) {
 				positionen.push(pos("GOZ", kiefer === "OK" ? "5220" : "5230", kiefer), pos("GOZ", kiefer === "OK" ? "5180" : "5190", kiefer));
-				if (konnektoren) positionen.push(pos("GOZ", "5090", kiefer, konnektoren));
+				verbindung();
 				positionen.push(pos("BEB", "0018", kiefer), pos("BEB", "1108", kiefer), pos("BEB", "6001", kiefer), pos("BEB", "6002", kiefer, ersetzt), pos("BEB", "6301", kiefer), pos("BEB", "6302", kiefer, ersetzt));
 			} else {
 				positionen.push(pos("GOZ", "5210", kiefer));
-				if (sekundaer) positionen.push(pos("GOZ", "5100", kiefer, sekundaer));
+				verbindung();
 				positionen.push(pos("BEB", "0018", kiefer), pos("BEB", "4001", kiefer), pos("BEB", "6001", kiefer), pos("BEB", "6003", kiefer, ersetzt), pos("BEB", "6311", kiefer), pos("BEB", "6312", kiefer, ersetzt));
 			}
+			for (const z of reihe) if (kuerzel(zaehne[z]) === "sow") positionen.push(pos("BEB", "3027", z));
+			else if (kuerzel(zaehne[z]) === "stw") positionen.push(pos("BEB", "3001", z));
 			hinweise.push(`${kiefer === "OK" ? "Oberkiefer" : "Unterkiefer"}: Implantatgetragene Prothesenkonstruktion (Befund 7.5) – Leistungen nach GOZ/BEB vorgeschlagen, bitte prüfen. Natürliche Pfeiler (tw) werden gesondert geplant.`);
 		}
 		if (reihe.some((z) => IMPLANTAT_ERNEUERUNG.has(kuerzel(zaehne[z])) && !supraRegel.has(z))) hinweise.push(`${kiefer === "OK" ? "Oberkiefer" : "Unterkiefer"}: Suprakonstruktionen werden nach GOZ/BEB abgerechnet; der Festzuschuss richtet sich nach Befund 7.1/7.2. Implantologische Leistungen gehören nicht in den HKP.`);
@@ -27130,9 +27208,10 @@ function therapieAnwenden(regel, zaehne, plan) {
 		positionen: abf.positionen,
 		hinweise: []
 	};
+	const positionen = abformung === "scan" ? interim.positionen : modelleErgaenzen(interim.positionen, mitR);
 	return {
 		...r,
-		positionen: interim.positionen,
+		positionen,
 		hinweise: [
 			...r.hinweise,
 			...imp.hinweise,
@@ -27607,7 +27686,94 @@ function rolleFinden(katalog, rolle, ablauf = "abdruck", hersteller = "") {
 		const h = herstellerWort(hersteller);
 		passend = h ? passend.filter((e) => woerter(e.text).some((w) => gleichesWort(w, h))) : [];
 	}
+	if (rolle.startsWith("abform-")) {
+		const rang = (e) => e.zuordnung === "hand" ? 0 : klein(e.text).includes("modell") ? 2 : 1;
+		passend = [...passend].sort((a, b) => rang(a) - rang(b));
+	}
 	return passend[0];
+}
+//#endregion
+//#region src/engine/rollenmaterial.ts
+/**
+* Standardpreise in Euro (netto, je Zahn bzw. je Kiefer oder Auftrag) für Material, das der Katalog der Praxis bzw.
+* die Preisliste des Fremdlabors nicht führt. Die einzige Stelle für diese Beträge.
+*
+* Herkunft: Median der Preise, die die Eigenlabor-Kataloge am Server am 02.12.2026 für die jeweilige Rolle führen
+* (ein Preis je Katalog; Konfektionszähne 4 Kataloge, Alginat und Präzisionsabformung 5, Funktionsabformung 4,
+* Registrat 2). Steht die Rolle im Katalog, gilt immer dessen Preis.
+*/
+var STANDARDPREIS = {
+	"zahn-front": 5.18,
+	"zahn-seite": 5.17,
+	"abform-alginat": 3,
+	"abform-praezision": 18.2,
+	"abform-funktion": 15,
+	registrat: 5.43
+};
+var hatStandardpreis = (rolle) => !!rolle && Object.hasOwn(STANDARDPREIS, rolle);
+/** Kürzel der Planung, hinter denen ein aufgestellter Prothesenzahn steht: ersetzter Zahn, auch auf Implantaten und am Steg */
+var PROTHESENZAHN = /* @__PURE__ */ new Set([
+	"E",
+	"SE",
+	"SEO",
+	"EO"
+]);
+var istProthesenzahn = (kuerzel) => PROTHESENZAHN.has((kuerzel ?? "").trim().toUpperCase());
+/** Frontzahn 13–23 bzw. 33–43 */
+var istFront = (zahn) => zahn.length === 2 && "123".includes(zahn[1]);
+/**
+* Material, das die Arbeit braucht: Konfektionszähne je aufgestelltem Zahn, Funktionsabformung je zahnlosem Kiefer,
+* Alginat für Situations- bzw. Gegenkiefermodell, Präzisionsabformung je präpariertem Kiefer und ein Registrat –
+* Abformmaterial und Registrat nur bei Abdruck.
+*/
+function rollenBedarf(lage) {
+	const out = [];
+	const dazu = (rolle, zahn, anzahl, labor) => {
+		if (anzahl > 0) out.push({
+			rolle,
+			zahn,
+			anzahl,
+			...labor ? { labor } : {}
+		});
+	};
+	for (const p of lage.prothesen) {
+		dazu("zahn-front", p.kiefer, p.zaehne.filter(istFront).length, p.labor);
+		dazu("zahn-seite", p.kiefer, p.zaehne.filter((z) => !istFront(z)).length, p.labor);
+		if (p.funktionsabformung) dazu("abform-funktion", p.kiefer, 1);
+	}
+	if (lage.abdruck) {
+		for (const k of lage.kronenKiefer) dazu("abform-praezision", k, 1);
+		if (lage.kronenKiefer.length) dazu("registrat", "", 1);
+	}
+	const gegenkiefer = lage.abdruck && lage.kronenKiefer.length ? ["OK", "UK"].filter((k) => !lage.kronenKiefer.includes(k)) : [];
+	for (const k of /* @__PURE__ */ new Set([...lage.prothesen.filter((p) => p.abdruck).map((p) => p.kiefer), ...gegenkiefer])) dazu("abform-alginat", k, 1);
+	return out;
+}
+var STANDARD_KENNUNG = "Standardpreis";
+/** Preis einer Rolle: die Katalogposition, sonst der Standardpreis mit sichtbarer Kennzeichnung im Text */
+function rollenPreis(katalog, rolle, ablauf, labor) {
+	const e = rolleFinden(katalog, rolle, ablauf);
+	if (e) return {
+		nr: e.nr,
+		text: e.text,
+		preis: e.preis,
+		standard: false
+	};
+	const quelle = labor === "fremd" ? "der Preisliste des Fremdlabors" : "dem Katalog der Praxis";
+	return {
+		text: `${ROLLEN[rolle].titel} (${STANDARD_KENNUNG}, nicht aus ${quelle})`,
+		preis: STANDARDPREIS[rolle],
+		standard: true
+	};
+}
+/** Hinweis für den Plan, wenn Zeilen mit Standardpreis gerechnet sind */
+function standardHinweis(zeilen) {
+	const mit = zeilen.filter((z) => hatStandardpreis(z.rolle));
+	const namen = [...new Set(mit.map((z) => z.rolle).filter(hatStandardpreis))].map((r) => ROLLEN[r].titel);
+	if (!namen.length) return void 0;
+	const fremd = mit.some((z) => z.labor === "fremd");
+	const quelle = [mit.some((z) => z.labor !== "fremd") ? "dem Katalog der Praxis" : "", fremd ? "der Preisliste des Fremdlabors" : ""].filter(Boolean).join(" bzw. ");
+	return `${STANDARD_KENNUNG} für ${namen.join(", ")}: Der Betrag stammt nicht aus ${quelle}. Dort eine Position mit dem eigenen Preis anlegen, dann gilt sie.`;
 }
 //#endregion
 //#region src/engine/berechnung.ts
@@ -27917,6 +28083,17 @@ function positionBerechnen(roh, listen, plan) {
 					betrag: runden$1(einzel * anzahl)
 				};
 			}
+			if (p.auto && hatStandardpreis(p.rolle) && p.preis === void 0) {
+				const s = rollenPreis(void 0, p.rolle, "abdruck", p.labor);
+				return {
+					...basis,
+					labor: p.labor,
+					bezeichnung: s.text,
+					einzelpreis: s.preis,
+					betrag: runden$1(s.preis * anzahl),
+					standardpreis: true
+				};
+			}
 			const einzel = p.preis ?? 0;
 			return {
 				...basis,
@@ -28005,46 +28182,44 @@ var METALL = /* @__PURE__ */ new Set([
 	"hochgold"
 ]);
 /**
-* Material aus den Rollen des Katalogs, wo der Ablauf es braucht: Konfektionszähne je Prothesenzahn,
-* Funktionsabformung je Kiefer, Alginat (Situations-/Gegenkiefermodell), Präzisionsabformung und Registrat nur
-* bei Abdruck. Ohne zugeordnete Position im Katalog der Praxis bzw. des Fremdlabors entsteht keine Zeile.
+* Material, das die Arbeit braucht: Konfektionszähne je aufgestelltem Prothesenzahn (ersetzte Zähne, auch auf Implantaten
+* und am Steg), Funktionsabformung je Kiefer, Alginat (Situations-/Gegenkiefermodell), Präzisionsabformung und Registrat
+* nur bei Abdruck. Der Preis kommt aus dem Katalog der Praxis bzw. der Preisliste des Fremdlabors; führt der die Rolle
+* nicht, gilt der Standardpreis (rollenmaterial.ts). Mit eingelesener Laborrechnung sind die Zähne des Fremdlabors deren Sache.
+* Steht das Labor vollständig laut Beleg im Plan (laborLautBeleg), kommt nichts dazu.
 */
-function rollenMaterial(plan, positionen, listen) {
-	const out = [];
-	const dazu = (rolle, zahn, anzahl, labor) => {
-		if (anzahl <= 0 || !materialFinden(listen, plan, rolle, labor)) return;
-		out.push({
-			id: `rolle-${rolle}-${zahn}`,
-			ebene: "MAT",
-			nr: "",
-			zahn,
-			anzahl,
-			rolle,
-			auto: true,
-			material: true,
-			...labor ? { labor } : {}
-		});
-	};
+function rollenMaterial(plan, positionen) {
+	if (plan.einstellungen.laborLautBeleg) return [];
 	const prothesenKiefer = ["OK", "UK"].filter((k) => positionen.some((p) => p.zahn === k && PROTHESE$1(p)));
-	for (const k of prothesenKiefer) {
-		const total = plan.befunde.some((b) => /^4\.[1-4]$/.test(b.nr) && b.zahnGebiet === k);
-		const ersetzt = Object.entries(plan.zaehne).filter(([z, v]) => kieferVon(z) === k && (v.TP.trim() || v.R || "").toUpperCase() === "E" && !(total && z[1] === "8" && !v.TP.trim())).map(([z]) => z);
-		const laborPos = positionen.find((p) => p.zahn === k && (p.ebene === "BEL" || p.ebene === "BEB"));
-		const labor = laborPos ? laborVon(laborPos, plan) : plan.einstellungen.labor === "praxis" ? "eigen" : "fremd";
-		dazu("zahn-front", k, ersetzt.filter((z) => /^[1-4][1-3]$/.test(z)).length, labor);
-		dazu("zahn-seite", k, ersetzt.filter((z) => /^[1-4][4-8]$/.test(z)).length, labor);
-		if (positionen.some((p) => p.zahn === k && FUNKTIONSABFORMUNG(p))) dazu("abform-funktion", k, 1);
-	}
-	const abdruck = plan.abformung !== "scan";
-	const kronenKiefer = [...new Set(positionen.filter(KRONE).map((p) => kieferVon(p.zahn)))];
-	const prothesenAbdruck = (plan.abformungProthese || plan.abformung) !== "scan" ? prothesenKiefer : [];
-	if (abdruck) {
-		for (const k of kronenKiefer) dazu("abform-praezision", k, 1);
-		if (kronenKiefer.length) dazu("registrat", "", 1);
-	}
-	const gegenkiefer = abdruck && kronenKiefer.length ? ["OK", "UK"].filter((k) => !kronenKiefer.includes(k)) : [];
-	for (const k of /* @__PURE__ */ new Set([...prothesenAbdruck, ...gegenkiefer])) dazu("abform-alginat", k, 1);
-	return out;
+	const prothesenAbdruck = (plan.abformungProthese || plan.abformung) !== "scan";
+	const zeilen = ohneRegelInTp(plan.zaehne);
+	return rollenBedarf({
+		prothesen: prothesenKiefer.map((k) => {
+			const total = plan.befunde.some((b) => /^4\.[1-4]$/.test(b.nr) && b.zahnGebiet === k);
+			const zaehne = Object.entries(zeilen).filter(([z, v]) => kieferVon(z) === k && istProthesenzahn(v.TP.trim() || v.R) && !(total && z[1] === "8" && !v.TP.trim())).map(([z]) => z);
+			const laborPos = positionen.find((p) => p.zahn === k && (p.ebene === "BEL" || p.ebene === "BEB"));
+			const labor = (laborPos ? laborVon(laborPos, plan) : void 0) ?? (plan.einstellungen.labor === "praxis" ? "eigen" : "fremd");
+			return {
+				kiefer: k,
+				zaehne,
+				funktionsabformung: positionen.some((p) => p.zahn === k && FUNKTIONSABFORMUNG(p)),
+				abdruck: prothesenAbdruck,
+				labor
+			};
+		}),
+		kronenKiefer: [...new Set(positionen.filter(KRONE).map((p) => kieferVon(p.zahn)))],
+		abdruck: plan.abformung !== "scan"
+	}).filter((b) => !(b.labor === "fremd" && plan.fremdlabor.import)).map((b) => ({
+		id: `rolle-${b.rolle}-${b.zahn}`,
+		ebene: "MAT",
+		nr: "",
+		zahn: b.zahn,
+		anzahl: b.anzahl,
+		rolle: b.rolle,
+		auto: true,
+		material: true,
+		...b.labor ? { labor: b.labor } : {}
+	}));
 }
 function berechnen(plan, listen) {
 	const hinweise = [];
@@ -28054,7 +28229,7 @@ function berechnen(plan, listen) {
 		...mat.basis,
 		...zusatz.positionen,
 		...mat.positionen,
-		...rollenMaterial(plan, mat.basis, listen)
+		...rollenMaterial(plan, mat.basis)
 	];
 	const versorgungsart = versorgungsartErmitteln({
 		...plan,
@@ -28125,6 +28300,12 @@ function berechnen(plan, listen) {
 		stufe: "fehler",
 		text: p.fehler,
 		ids: [p.id]
+	});
+	const standard = standardHinweis(positionen.filter((p) => p.standardpreis));
+	if (standard) hinweise.push({
+		stufe: "info",
+		text: standard,
+		ids: positionen.filter((p) => p.standardpreis).map((p) => p.id)
 	});
 	const richtpreise = [...new Set(positionen.filter((p) => p.richtpreis).map((p) => p.nr))].sort();
 	if (richtpreise.length) hinweise.push({
@@ -30893,7 +31074,7 @@ function aufZielpreis(plan, ziel, praxis = {}) {
 }
 //#endregion
 //#region src/clara/index.ts
-var ENGINE_STAND = "2026-12-01 20:45";
+var ENGINE_STAND = "2026-12-02 06:57";
 var ausKatalog = /* @__PURE__ */ new WeakMap();
 /** Eigenlabor-Katalog und Praxis-GOZ wie im Browser nach dem PVS-Abgleich (je Katalog einmal gebildet) */
 function katalogTeile(k, eigen) {

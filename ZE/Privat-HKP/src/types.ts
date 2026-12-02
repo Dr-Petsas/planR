@@ -2,9 +2,16 @@ import type { Patient, Praxis } from './stammdaten'
 export type { Patient, Praxis } from './stammdaten'
 
 import type { EigenPosition } from './engine/eigenlabor'
+import type { Fremdlabor, PositionsArt } from './engine/laborabrechnung'
 import type { Werkstoff } from './engine/material'
+export type { Fremdlabor } from './engine/laborabrechnung'
 
 export type Ebene = 'GOZ' | 'GOAE' | 'BEB' | 'MAT'
+
+/** Herstellendes Labor einer Laborposition: Praxislabor oder gewerbliches Labor */
+export type Labor = 'eigen' | 'fremd'
+/** Wer die Laborarbeiten eines Plans fertigt (wie im HKP-Planer) */
+export type Laborwahl = 'praxis' | 'gewerbe'
 
 export interface Zahn {
   /** Befund (Status), Kürzel wie im HKP: k, kw, ww, f, x … */
@@ -40,6 +47,12 @@ export interface Position {
   grund?: string
   /** Legierung bzw. Rohling aus der Kronenmaterial-Wahl (zahntechnisch, mit MwSt.) */
   material?: boolean
+  /** BEB und Labormaterial: herstellendes Labor; fehlt die Angabe, gilt die Laborwahl des Plans */
+  labor?: Labor
+  /** Zeile aus der eingelesenen Rechnung des Fremdlabors: Positionsart der Labor-XML (BEL-Zeilen tragen ihre BEL-Nummer) */
+  ausXml?: PositionsArt
+  /** Material, das die Planung über seine Rolle im Katalog ansetzt (Konfektionszahn, Abformmaterial, Registrat) */
+  rolle?: string
 }
 
 export interface Regler {
@@ -56,7 +69,7 @@ export interface Regler {
 }
 
 /** Änderungen an automatisch erzeugten Positionen bleiben über Neuberechnungen erhalten */
-export type Anpassung = Partial<Pick<Position, 'anzahl' | 'faktor' | 'preis' | 'begruendung'>>
+export type Anpassung = Partial<Pick<Position, 'anzahl' | 'faktor' | 'preis' | 'begruendung' | 'labor'>>
 
 /** '' = noch nicht festgelegt (die Abformung der Zähne wird bei jedem neuen Plan abgefragt) */
 export type Abformung = 'scan' | 'abdruck' | ''
@@ -89,6 +102,10 @@ export interface Plan {
   entfernt: string[]
   regler: Regler
   bemerkung: string
+  /** Laborwahl des Plans; fehlt sie, fertigt das Praxislabor (Stand vor dem Fremdlabor im Privat-ZE) */
+  labor?: Laborwahl
+  /** gewerbliches Labor: Name, Auftragsnummer und die eingelesene Rechnung (Labor-XML) */
+  fremdlabor?: Fremdlabor
   ankerGesagt?: string
   haltung?: string
   kronenArt?: string
@@ -106,6 +123,10 @@ export interface Einstellungen {
   naechsteNummer: number
   /** praxiseigene Laborpositionen */
   eigenlabor: EigenPosition[]
+  /** Laborwahl, mit der neue Kostenvoranschläge beginnen (fehlt = Praxislabor) */
+  labor?: Laborwahl
+  /** Preisliste des Fremdlabors; in der Oberfläche die gemeinsame Liste der Praxis (fremdlaborListe.ts) */
+  fremdlabor?: EigenPosition[]
   /** zuletzt übernommener Praxiskatalog aus dem PVS (Eigenlabor-Positionen mit Praxispreisen) */
   praxiskatalog?: { pvs: string; stand: string; anzahl: number }
 }

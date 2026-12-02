@@ -35,6 +35,9 @@ describe('Golden Master: Privat-HKP Abrechnungsstabilität', () => {
     }
     const k = kalkulieren(plan, STANDARD_EINSTELLUNGEN)
     expect(k.honorar.some((z) => z.nr === '34')).toBe(false)
+    // 02.12.2026 (Michael Petsas, Punkt 6): Abformmaterial und Registrat stehen auch ohne Katalog der Praxis im Plan, zum
+    // Standardpreis: Präzisionsabformung OK 18,20 € + Registrat 5,43 € + Alginat Gegenkiefer 3,00 € = 26,63 € Praxismaterial
+    // (ohne MwSt.). Gesamt 1.611,12 € → 1.637,75 €; Honorar, Labor und MwSt. sind gleich geblieben.
     expect(kurz(k)).toMatchInlineSnapshot(`
       {
         "goz": [
@@ -51,10 +54,10 @@ describe('Golden Master: Privat-HKP Abrechnungsstabilität', () => {
         ],
         "laborAnzahl": 15,
         "summen": {
-          "gesamt": 1611.12,
+          "gesamt": 1637.75,
           "honorar": 445.9,
           "labor": 1088.99,
-          "material": 0,
+          "material": 26.63,
           "mwst": 76.23,
         },
       }

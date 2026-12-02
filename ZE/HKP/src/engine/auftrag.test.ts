@@ -491,7 +491,7 @@ describe('Plan aus Auftrag', () => {
     if (r.status !== 'ok') return
     expect(r.plan.zaehne['16'].TP).toBe('KM')
     expect(r.plan.werkstoffe).toEqual({ 16: 'zirkon', 26: 'zirkon' })
-    expect(berechnen(r.plan, LISTEN).positionen.filter((p) => p.material).map((p) => p.betrag)).toEqual([15, 15])
+    expect(berechnen(r.plan, LISTEN).positionen.filter((p) => p.material && p.id.startsWith('mat-')).map((p) => p.betrag)).toEqual([15, 15])
   })
 
   it('eine Brücke bestellt: eine andere Lücke im Kiefer wird nicht mitgeplant (Live 14.11.2026, Appler)', () => {

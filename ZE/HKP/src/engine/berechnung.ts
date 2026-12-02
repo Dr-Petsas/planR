@@ -13,6 +13,8 @@ import { mitDigital } from './digital'
 import { kronenEinheiten, materialErmitteln, werkstoffVon } from './material'
 import { DIGITAL_BEB, FUNKTIONSABFORMUNG, GIPSMODELL, KRONE, PROTHESE } from './abformung'
 import { katalogZuordnen, rolleFinden, type Rolle, ROLLEN } from './zuordnung'
+import { ohneRegelInTp } from './regelInTp'
+import { hatStandardpreis, istProthesenzahn, rollenBedarf, rollenPreis, standardHinweis } from './rollenmaterial'
 import { implantatsystem } from '../data/implantatsysteme'
 
 export interface Listen {
@@ -50,6 +52,8 @@ export interface BerechnetePosition extends Position {
   fremd?: string
   /** Preis stammt aus einer BEB-Standardposition, die die Praxis noch nicht bepreist hat */
   richtpreis?: boolean
+  /** Standardpreis: der Betrag stammt nicht aus dem Katalog der Praxis bzw. der Preisliste des Fremdlabors */
+  standardpreis?: boolean
   fehler?: string
 }
 
@@ -378,6 +382,11 @@ export function positionBerechnen(roh: Position, listen: Listen, plan: HkpPlan):
         const einzel = r.preis
         return { ...basis, labor: p.labor, ...(p.labor === 'fremd' ? { fremd: r.nr } : { eigen: r.nr }), bezeichnung: r.text, listenpreis: p.preis, einzelpreis: einzel, betrag: runden(einzel * anzahl) }
       }
+      // Zähne, Abformmaterial und Registrat, die der Katalog nicht führt: Standardpreis, im Text gekennzeichnet
+      if (p.auto && hatStandardpreis(p.rolle) && p.preis === undefined) {
+        const s = rollenPreis(undefined, p.rolle, 'abdruck', p.labor)
+        return { ...basis, labor: p.labor, bezeichnung: s.text, einzelpreis: s.preis, betrag: runden(s.preis * anzahl), standardpreis: true }
+      }
       const einzel = p.preis ?? 0
       return { ...basis, labor: p.labor, bezeichnung: p.text || 'Material', einzelpreis: einzel, betrag: runden(einzel * anzahl) }
     }
@@ -448,46 +457,39 @@ export function kronenmaterial(plan: HkpPlan) {
 const METALL = new Set(['nem', 'goldreduziert', 'hochgold'])
 
 /**
- * Material aus den Rollen des Katalogs, wo der Ablauf es braucht: Konfektionszähne je Prothesenzahn,
- * Funktionsabformung je Kiefer, Alginat (Situations-/Gegenkiefermodell), Präzisionsabformung und Registrat nur
- * bei Abdruck. Ohne zugeordnete Position im Katalog der Praxis bzw. des Fremdlabors entsteht keine Zeile.
+ * Material, das die Arbeit braucht: Konfektionszähne je aufgestelltem Prothesenzahn (ersetzte Zähne, auch auf Implantaten
+ * und am Steg), Funktionsabformung je Kiefer, Alginat (Situations-/Gegenkiefermodell), Präzisionsabformung und Registrat
+ * nur bei Abdruck. Der Preis kommt aus dem Katalog der Praxis bzw. der Preisliste des Fremdlabors; führt der die Rolle
+ * nicht, gilt der Standardpreis (rollenmaterial.ts). Mit eingelesener Laborrechnung sind die Zähne des Fremdlabors deren Sache.
+ * Steht das Labor vollständig laut Beleg im Plan (laborLautBeleg), kommt nichts dazu.
  */
-export function rollenMaterial(plan: HkpPlan, positionen: Position[], listen: Listen): Position[] {
-  const out: Position[] = []
-  const dazu = (rolle: Rolle, zahn: string, anzahl: number, labor?: Labor) => {
-    if (anzahl <= 0 || !materialFinden(listen, plan, rolle, labor)) return
-    out.push({ id: `rolle-${rolle}-${zahn}`, ebene: 'MAT', nr: '', zahn, anzahl, rolle, auto: true, material: true, ...(labor ? { labor } : {}) })
-  }
+export function rollenMaterial(plan: HkpPlan, positionen: Position[]): Position[] {
+  if (plan.einstellungen.laborLautBeleg) return []
   const prothesenKiefer = (['OK', 'UK'] as const).filter((k) => positionen.some((p) => p.zahn === k && PROTHESE(p)))
-  for (const k of prothesenKiefer) {
+  const prothesenAbdruck = (plan.abformungProthese || plan.abformung) !== 'scan'
+  // Zeile TP ohne die Kopie der Regelversorgung (regelInTp): nur eine eigene Planung stellt einen Weisheitszahn auf
+  const zeilen = ohneRegelInTp(plan.zaehne)
+  const prothesen = prothesenKiefer.map((k) => {
     // Befundklasse 4: Ein fehlender Weisheitszahn trägt in Zeile R ein E, aufgestellt wird er nicht.
     const total = plan.befunde.some((b) => /^4\.[1-4]$/.test(b.nr) && b.zahnGebiet === k)
-    const ersetzt = Object.entries(plan.zaehne)
-      .filter(([z, v]) => kieferVon(z) === k && (v.TP.trim() || v.R || '').toUpperCase() === 'E' && !(total && z[1] === '8' && !v.TP.trim()))
+    const zaehne = Object.entries(zeilen)
+      .filter(([z, v]) => kieferVon(z) === k && istProthesenzahn(v.TP.trim() || v.R) && !(total && z[1] === '8' && !v.TP.trim()))
       .map(([z]) => z)
     const laborPos = positionen.find((p) => p.zahn === k && (p.ebene === 'BEL' || p.ebene === 'BEB'))
-    const labor = laborPos ? laborVon(laborPos, plan) : plan.einstellungen.labor === 'praxis' ? 'eigen' : 'fremd'
-    dazu('zahn-front', k, ersetzt.filter((z) => /^[1-4][1-3]$/.test(z)).length, labor)
-    dazu('zahn-seite', k, ersetzt.filter((z) => /^[1-4][4-8]$/.test(z)).length, labor)
-    if (positionen.some((p) => p.zahn === k && FUNKTIONSABFORMUNG(p))) dazu('abform-funktion', k, 1)
-  }
-  const abdruck = plan.abformung !== 'scan'
+    const labor: Labor = (laborPos ? laborVon(laborPos, plan) : undefined) ?? (plan.einstellungen.labor === 'praxis' ? 'eigen' : 'fremd')
+    return { kiefer: k, zaehne, funktionsabformung: positionen.some((p) => p.zahn === k && FUNKTIONSABFORMUNG(p)), abdruck: prothesenAbdruck, labor }
+  })
   const kronenKiefer = [...new Set(positionen.filter(KRONE).map((p) => kieferVon(p.zahn)))]
-  const prothesenAbdruck = (plan.abformungProthese || plan.abformung) !== 'scan' ? prothesenKiefer : []
-  if (abdruck) {
-    for (const k of kronenKiefer) dazu('abform-praezision', k, 1)
-    if (kronenKiefer.length) dazu('registrat', '', 1)
-  }
-  const gegenkiefer = abdruck && kronenKiefer.length ? (['OK', 'UK'] as const).filter((k) => !kronenKiefer.includes(k)) : []
-  for (const k of new Set([...prothesenAbdruck, ...gegenkiefer])) dazu('abform-alginat', k, 1)
-  return out
+  return rollenBedarf({ prothesen, kronenKiefer, abdruck: plan.abformung !== 'scan' })
+    .filter((b) => !(b.labor === 'fremd' && plan.fremdlabor.import))
+    .map((b): Position => ({ id: `rolle-${b.rolle}-${b.zahn}`, ebene: 'MAT', nr: '', zahn: b.zahn, anzahl: b.anzahl, rolle: b.rolle, auto: true, material: true, ...(b.labor ? { labor: b.labor } : {}) }))
 }
 
 export function berechnen(plan: HkpPlan, listen: Listen): Ergebnis {
   const hinweise: Hinweis[] = []
   const zusatz = zusatzleistungen(plan)
   const mat = kronenmaterial(plan)
-  const allePositionen = [...mat.basis, ...zusatz.positionen, ...mat.positionen, ...rollenMaterial(plan, mat.basis, listen)]
+  const allePositionen = [...mat.basis, ...zusatz.positionen, ...mat.positionen, ...rollenMaterial(plan, mat.basis)]
   const versorgungsart = versorgungsartErmitteln({ ...plan, positionen: allePositionen })
   const positionen = allePositionen.map((p) => positionBerechnen(p, listen, plan))
 
@@ -555,6 +557,8 @@ export function berechnen(plan: HkpPlan, listen: Listen): Ergebnis {
   hinweise.push(...(listen.hinweise ?? []))
   for (const text of mat.hinweise) hinweise.push({ stufe: text.startsWith('Kronenmaterial nicht') || text.startsWith('Lithium') ? 'warnung' : 'info', text })
   for (const p of positionen) if (p.fehler) hinweise.push({ stufe: 'fehler', text: p.fehler, ids: [p.id] })
+  const standard = standardHinweis(positionen.filter((p) => p.standardpreis))
+  if (standard) hinweise.push({ stufe: 'info', text: standard, ids: positionen.filter((p) => p.standardpreis).map((p) => p.id) })
   const richtpreise = [...new Set(positionen.filter((p) => p.richtpreis).map((p) => p.nr))].sort()
   if (richtpreise.length)
     hinweise.push({ stufe: 'info', text: `BEB ${richtpreise.join(', ')}: Richtpreis der Standardposition – Preis in der BEB-Liste (Preislisten) prüfen und eintragen.` })

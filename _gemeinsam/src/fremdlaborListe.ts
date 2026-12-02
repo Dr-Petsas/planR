@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
-import type { EigenPosition } from '../engine/eigenlabor'
-import { mk } from '../mandant'
+import type { EigenPosition } from './engine/eigenlabor'
+import { mk } from './mandant'
 
-/** Preisliste des Fremdlabors (eigene Nummern und Preise), zugeordnet wie die Eigenlabor-Positionen */
+/** Preisliste des Fremdlabors (eigene Nummern und Preise), zugeordnet wie die Eigenlabor-Positionen. Eine Liste je Praxis: HKP- und Privat-ZE-Planer lesen dieselbe. */
 const SPEICHER_KEY = mk('hkp.fremdlabor.v1')
 
 function laden(): EigenPosition[] {

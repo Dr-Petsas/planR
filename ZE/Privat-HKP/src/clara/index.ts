@@ -3,7 +3,7 @@
  * HKP-Engine (gleiche Kürzel), gerechnet wird mit der Engine dieses Planers. `npm run build:engine` baut
  * daraus MAS-2/backend/src/vendor/privat-ze-engine.mjs.
  */
-import { auftragVerstehen, planAusAuftrag, type Befund, type Rueckfrage } from '../../../HKP/src/engine/auftrag'
+import { auftragVerstehen, planAusAuftrag, type Befund, type HkpAuftrag, type Rueckfrage } from '../../../HKP/src/engine/auftrag'
 import { ALLE_ZAEHNE } from '../../../HKP/src/engine/zahnschema'
 import type { HkpPlan } from '../../../HKP/src/types'
 import { kalkulieren, type Kalkulation } from '../engine/berechnung'
@@ -56,13 +56,20 @@ const NUR_KASSE = /bonus|festzuschuss|härtefall|kasse|bema|richtlinie|hkp/i
 
 const sortiert = (zs: string[]) => [...zs].sort((a, b) => ALLE_ZAEHNE.indexOf(a) - ALLE_ZAEHNE.indexOf(b))
 
-/** Zahnschema des HKP-Entwurfs; ohne eigene Planung gilt dort die Regelversorgung (Zeile R) */
-function zaehneAus(hkp: HkpPlan['zaehne']): Record<string, Zahn> {
+/**
+ * Zahnschema des HKP-Entwurfs; ohne eigene Planung gilt dort die Regelversorgung (Zeile R).
+ * Plant der Auftrag beides – eine Versorgung in Zeile TP und daneben eine, die der HKP als Regelversorgung führt („Krone an 16
+ * und Interimsprothese Unterkiefer“) –, gilt die Zeile R für die Zähne, die der Auftrag nennt. Ein Zahn mit Befund, den der
+ * Auftrag nicht nennt, bleibt ohne Planung.
+ */
+function zaehneAus(hkp: HkpPlan['zaehne'], auftrag: HkpAuftrag): Record<string, Zahn> {
   const ohneTp = Object.values(hkp).every((z) => !z.TP?.trim())
+  const genannt = new Set([auftrag, ...(auftrag.teile ?? [])].flatMap((a) => [...a.pfeiler, ...(a.glieder ?? [])]))
   const zaehne: Record<string, Zahn> = {}
   for (const [nr, z] of Object.entries(hkp)) {
     const B = (z.B ?? '').trim()
-    const TP = ((ohneTp ? z.R : z.TP) ?? '').trim().toUpperCase()
+    const eigene = (z.TP ?? '').trim()
+    const TP = (ohneTp || (!eigene && genannt.has(nr)) ? z.R ?? '' : eigene).trim().toUpperCase()
     if (!B && !TP) continue
     zaehne[nr] = { B, TP, ...(!ohneTp && z.bAnfang ? { bAnfang: true } : {}), ...(!ohneTp && z.bEnde ? { bEnde: true } : {}), ...(z.labor ? { labor: z.labor } : {}) }
   }
@@ -98,7 +105,7 @@ export function privatZeEntwurf(auftragText: string, befund: Befund, optionen: P
     ...neuerPlan(1),
     nummer: '',
     patient: { ...neuerPlan(1).patient, ...optionen.patient },
-    zaehne: zaehneAus(r.plan.zaehne),
+    zaehne: zaehneAus(r.plan.zaehne, r.auftrag),
     abformung: r.plan.abformung,
     abformungProthese: r.plan.abformungProthese,
     werkstoffe: { ...r.plan.werkstoffe },

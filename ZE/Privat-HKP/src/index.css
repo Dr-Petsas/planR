@@ -124,6 +124,30 @@ textarea { width: 100%; border: 1px solid var(--linie); border-radius: 6px; padd
 .regler-info { font-size: 11px; color: var(--grau); margin: auto 0 0; }
 .regler-info.begruendung { color: var(--warn); }
 .kl-summenblock .klein-btn { margin-left: 0; align-self: flex-start; }
+/* Laborwahl und Fremdlabor (wie im HKP) */
+.kostenleiste:has(.kl-fremd) { grid-template-columns: 1fr 1fr 1fr 0.8fr; }
+.kl-fremd { border-top-color: var(--kasse); }
+.kl-fremd .klein-btn { margin-left: 0; align-self: flex-start; }
+.kl-laborwahl { display: flex; align-items: center; gap: 4px; margin: 2px 0 4px; font-size: 12px; color: #555; }
+.kl-laborwahl span { margin-right: auto; }
+.kl-laborwahl button { padding: 2px 8px; font-size: 12px; border-radius: 10px; border: 1px solid var(--linie); background: white; }
+.kl-laborwahl button.aktiv { background: var(--labor); color: #fff; border-color: var(--labor); }
+.kl-laborwahl small { color: var(--grau); }
+.kl-zeile { display: flex; gap: 6px; align-items: center; font-size: 12px; flex-wrap: wrap; }
+.kl-zeile button { font-size: 12px; padding: 3px 8px; border: 1px solid var(--linie); border-radius: 6px; background: white; }
+.kl-zeile button:disabled { opacity: .45; cursor: not-allowed; }
+.kl-name { flex: 1; min-width: 0; font-size: 12px; padding: 3px 6px; border: 1px solid var(--linie); border-radius: 5px; }
+.kl-an code { font-size: 11px; background: var(--stahl-hell); padding: 1px 4px; border-radius: 3px; word-break: break-all; }
+.regler-info.ok { color: #1a7f37; }
+.kl-meldungen { margin: 2px 0 0; padding-left: 16px; font-size: 11px; color: var(--kasse); }
+.labor-gruppe td { background: var(--stahl-hell); font-size: 11px; font-weight: 700; color: var(--kasse); text-transform: uppercase; letter-spacing: .3px; }
+.labor-gruppe td small { font-weight: 400; text-transform: none; letter-spacing: 0; }
+.labor-wechsel { border: 1px solid var(--linie); background: white; border-radius: 5px; font-size: 11px; padding: 1px 5px; color: var(--kasse); white-space: nowrap; }
+.labor-wechsel:hover { background: var(--stahl-hell); }
+.tag.fremd { background: var(--stahl-hell); color: var(--kasse); margin-left: 6px; }
+.tag.xml { background: #e6f4ea; color: #1a7f37; margin-left: 6px; }
+.tag.standardpreis { background: var(--warn-hell); color: var(--warn); margin-left: 6px; }
+.kv-tabelle tr.kv-labor td { font-weight: 600; padding-top: 6px; }
 .zusatz-liste { display: flex; flex-wrap: wrap; gap: 3px; max-height: 66px; overflow-y: auto; }
 .zusatz-chip {
   display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; padding: 0 2px 0 5px;

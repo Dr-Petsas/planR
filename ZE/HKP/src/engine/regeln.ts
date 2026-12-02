@@ -3,6 +3,7 @@ import { reparaturenAnwenden } from './reparaturen'
 import { implantatPositionen, supraAlsRegelversorgung } from './implantat'
 import { abformungAnwenden, implantatAbformung, interimScannen } from './abformung'
 import { TP_ZUORDNUNG, therapieplanAnwenden } from './therapie'
+import { modelleErgaenzen } from './modelle'
 import { ADHAESIV_NICHT_ANGENOMMEN, adhaesivPlanung, type AdhaesivBruecke } from './adhaesiv'
 import {
   FEHLEND, KRONE_NOETIG, OBERKIEFER, TEILKRONE_NOETIG, UNTERKIEFER, VERSORGUNG_NOETIG,
@@ -851,16 +852,28 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
       const ersetzt = reihe.filter((z) => /^se/.test(kuerzel(zaehne[z]))).length
       const konnektoren = reihe.filter((z) => kuerzel(zaehne[z]) === 'sow').length
       const sekundaer = reihe.filter((z) => kuerzel(zaehne[z]) === 'stw').length
+      // Honorar zum Laborstück, in beiden Lagen des Kiefers: GOZ 5090 je Verbindungselement (sow, BEB 3027), GOZ 5100 je
+      // Sekundärteleskop (stw, BEB 3001). Bis 02.12.2026 gab es 5090 nur im zahnlosen, 5100 nur im nicht zahnlosen Kiefer.
+      const verbindung = () => {
+        if (konnektoren) positionen.push(pos('GOZ', '5090', kiefer, konnektoren))
+        if (sekundaer) positionen.push(pos('GOZ', '5100', kiefer, sekundaer))
+      }
       if (zahnlos) {
         positionen.push(pos('GOZ', kiefer === 'OK' ? '5220' : '5230', kiefer), pos('GOZ', kiefer === 'OK' ? '5180' : '5190', kiefer))
-        if (konnektoren) positionen.push(pos('GOZ', '5090', kiefer, konnektoren))
+        verbindung()
         positionen.push(pos('BEB', '0018', kiefer), pos('BEB', '1108', kiefer), pos('BEB', '6001', kiefer), pos('BEB', '6002', kiefer, ersetzt),
           pos('BEB', '6301', kiefer), pos('BEB', '6302', kiefer, ersetzt))
       } else {
         positionen.push(pos('GOZ', '5210', kiefer))
-        if (sekundaer) positionen.push(pos('GOZ', '5100', kiefer, sekundaer))
+        verbindung()
         positionen.push(pos('BEB', '0018', kiefer), pos('BEB', '4001', kiefer), pos('BEB', '6001', kiefer), pos('BEB', '6003', kiefer, ersetzt),
           pos('BEB', '6311', kiefer), pos('BEB', '6312', kiefer, ersetzt))
+      }
+      // Laborstück zum Verbindungselement bzw. Sekundärteleskop der neuen Prothese, wie bei der Planung in Zeile TP (SO: BEB 3027,
+      // ST: BEB 3001). Bis 02.12.2026 stand am Implantat nur das Abutment (BEB 4421).
+      for (const z of reihe) {
+        if (kuerzel(zaehne[z]) === 'sow') positionen.push(pos('BEB', '3027', z))
+        else if (kuerzel(zaehne[z]) === 'stw') positionen.push(pos('BEB', '3001', z))
       }
       hinweise.push(`${kiefer === 'OK' ? 'Oberkiefer' : 'Unterkiefer'}: Implantatgetragene Prothesenkonstruktion (Befund 7.5) – Leistungen nach GOZ/BEB vorgeschlagen, bitte prüfen. Natürliche Pfeiler (tw) werden gesondert geplant.`)
     }
@@ -963,5 +976,7 @@ export function therapieAnwenden(
   // Interimsprothese nach Intraoralscan: sie hat keine zweite Abformung und keine Funktionsabformung, der Scan ersetzt die Erstabformung
   const interimKiefer = (['OK', 'UK'] as const).filter((k) => (k === 'OK' ? plan.weitere?.interimOK : plan.weitere?.interimUK))
   const interim = abformung === 'scan' || plan.abformungProthese === 'scan' ? interimScannen(abf.positionen, interimKiefer) : { positionen: abf.positionen, hinweise: [] }
-  return { ...r, positionen: interim.positionen, hinweise: [...r.hinweise, ...imp.hinweise, ...abf.hinweise, ...interim.hinweise] }
+  // Abdruck oder noch offen: private Laborarbeit bekommt Arbeitsmodell, Gegenkiefermodell und Artikulator (beim Scan: abformung.ts)
+  const positionen = abformung === 'scan' ? interim.positionen : modelleErgaenzen(interim.positionen, mitR)
+  return { ...r, positionen, hinweise: [...r.hinweise, ...imp.hinweise, ...abf.hinweise, ...interim.hinweise] }
 }

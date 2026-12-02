@@ -53,6 +53,45 @@ describe('privater Zahnersatz per Sprache', () => {
     expect(e.hinweise.filter((h) => /chirurgisch/i.test(h))).toHaveLength(1)
   })
 
+  // Prüfung „Fälle ohne Laborpositionen“ P2 (02.12.2026): Die Krone stand nur in Zeile R des HKP-Entwurfs, die Prothese in
+  // Zeile TP – der Privatplan nahm dann allein die Zeile TP und verlor die Krone ganz.
+  describe('Krone und Prothese in einem Auftrag', () => {
+    const UK_LUECKE = { 42: 'f', 41: 'f', 31: 'f', 32: 'f', 33: 'f', 34: 'f', 35: 'f' }
+    const labor = (e: PrivatEntwurf) => e.kalkulation.labor.map((z) => `${z.nr}/${z.zahn}`)
+
+    it('„Krone an 16 und Interimsprothese Unterkiefer“: Krone mit Honorar und Labor, die Prothese daneben', () => {
+      const e = ok(privatZeEntwurf('Krone an 16 und Interimsprothese Unterkiefer', { 16: 'ww', ...UK_LUECKE }))
+      expect(Object.fromEntries(Object.entries(tp(e)).filter(([, k]) => k))).toEqual({ 16: 'K', 42: 'E', 41: 'E', 31: 'E', 32: 'E', 33: 'E', 34: 'E', 35: 'E' })
+      expect(goz(e)).toEqual(expect.arrayContaining(['2210/16', '2270/16', '5210/UK']))
+      expect(labor(e)).toEqual(expect.arrayContaining(['2101/16', '0021/OK', '4001/UK', '6003/UK']))
+      expect(e.kalkulation.labor.find((z) => z.nr === '2101')!.betrag).toBeGreaterThan(0)
+      expect(e.zusammenfassung.kronen).toEqual(['16'])
+    })
+
+    it('die Prothese rechnet dabei genau wie ohne die Krone', () => {
+      const mit = ok(privatZeEntwurf('Krone an 16 und Interimsprothese Unterkiefer', { 16: 'ww', ...UK_LUECKE }))
+      const ohne = ok(privatZeEntwurf('Interimsprothese Unterkiefer', { 16: 'ww', ...UK_LUECKE }))
+      const uk = (e: PrivatEntwurf) => [...e.kalkulation.honorar, ...e.kalkulation.labor].filter((z) => /UK|^[34]\d/.test(z.zahn)).map((z) => `${z.ebene} ${z.nr}/${z.zahn}×${z.anzahl}=${z.betrag}`)
+      expect(uk(mit)).toEqual(uk(ohne))
+      expect(mit.zusammenfassung.gesamt).toBeGreaterThan(ohne.zusammenfassung.gesamt)
+    })
+
+    it('ein Zahn mit Befund, den der Auftrag nicht nennt, bekommt keine Krone', () => {
+      const e = ok(privatZeEntwurf('Interimsprothese Unterkiefer', { 16: 'ww', ...UK_LUECKE }))
+      expect(tp(e)['16']).toBe('')
+      expect(goz(e).some((z) => z.endsWith('/16'))).toBe(false)
+      const zwei = ok(privatZeEntwurf('Krone an 16 und Interimsprothese Unterkiefer', { 16: 'ww', 26: 'ww', ...UK_LUECKE }))
+      expect(tp(zwei)).toMatchObject({ 16: 'K', 26: '' })
+      expect(goz(zwei).some((z) => z.endsWith('/26'))).toBe(false)
+    })
+
+    it('Auftrag ohne eigene Planungszeile bleibt, wie er war: die Regelversorgung wird privat gerechnet', () => {
+      const e = ok(privatZeEntwurf('Krone an 16', { 16: 'ww', ...UK_LUECKE }))
+      expect(tp(e)['16']).toBe('K')
+      expect(goz(e)).toEqual(expect.arrayContaining(['2210/16', '2270/16']))
+    })
+  })
+
   it('Rückfragen kommen wie beim HKP', () => {
     expect(privatZeEntwurf('Brücke von 14 auf 16', {})).toMatchObject({ status: 'rueckfrage', grund: 'befund_fehlt' })
     expect(privatZeEntwurf('Brücke von 14 auf 16', { 14: 'ww', 15: '', 16: 'kw' })).toMatchObject({ status: 'rueckfrage', grund: 'glied_vorhanden' })

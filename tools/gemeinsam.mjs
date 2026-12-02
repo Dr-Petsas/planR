@@ -14,8 +14,8 @@ const QUELLE = join(WURZEL, '_gemeinsam', 'src')
 const DATEN = join(WURZEL, 'Start', 'public', 'daten')
 
 const PLANER = {
-  'ZE/HKP': ['basis', 'kasse', 'labor', 'laborimport', 'versand'],
-  'ZE/Privat-HKP': ['basis', 'ablage', 'befund', 'labor', 'laborimport', 'praxiskatalog', 'pvsplan', 'versand'],
+  'ZE/HKP': ['basis', 'kasse', 'labor', 'laborimport', 'fremdlabor', 'rollenmaterial', 'versand'],
+  'ZE/Privat-HKP': ['basis', 'ablage', 'befund', 'labor', 'laborimport', 'fremdlabor', 'rollenmaterial', 'praxiskatalog', 'pvsplan', 'versand'],
   'Implantologie/Privat-Impl': ['basis', 'ablage', 'befund', 'labor', 'praxiskatalog', 'pvsplan', 'versand'],
   'KONS/MKV': ['basis', 'ablage', 'kasse', 'befund', 'labor', 'inlay', 'praxiskatalog', 'pvsplan'],
   'KONS/Privat-Kons': ['basis', 'ablage', 'befund', 'labor', 'inlay', 'praxiskatalog', 'pvsplan', 'versand'],
@@ -46,6 +46,10 @@ const SAETZE = {
   ],
   inlay: ['engine/inlaylabor.ts', 'engine/inlaylabor.test.ts'],
   laborimport: ['engine/eigenlabor-pdf.ts'],
+  // Fremdlabor: Labor-XML (Auftrag schreiben, Rechnung lesen) und die Preisliste des Labors, eine je Praxis
+  fremdlabor: ['engine/laborabrechnung.ts', 'engine/laborabrechnung.test.ts', 'fremdlaborListe.ts'],
+  // Material aus Rollen (Konfektionszähne, Abformmaterial, Registrat): Bedarf und Standardpreise der ZE-Planer
+  rollenmaterial: ['engine/rollenmaterial.ts', 'engine/rollenmaterial.test.ts'],
   praxiskatalog: ['praxiskatalog.ts'],
   pvsplan: ['pvsplan.ts', 'pvsplan.test.ts'],
   versand: ['versand.ts', 'versand.test.ts', 'pdf.ts', 'components/Versenden.tsx'],

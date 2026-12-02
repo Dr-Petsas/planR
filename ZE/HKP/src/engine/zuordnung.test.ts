@@ -138,6 +138,93 @@ describe('Berechnung mit zugeordneten Positionen', () => {
     expect(abdruck.map((x) => [x.eigen, x.anzahl, x.einzelpreis]).sort()).toEqual([['AB01', 1, 8], ['F01', 1, 12], ['FZ', 6, 4], ['SZ', 8, 5]])
     expect(rechne('scan').map((x) => x.eigen).sort()).toEqual(['F01', 'FZ', 'SZ'])
   })
+
+  // Punkt 6 (02.12.2026): fehlt die Rolle im Katalog, gilt der Standardpreis – sichtbar gekennzeichnet
+  const totale = (abformung: HkpPlan['abformung'], labor: HkpPlan['einstellungen']['labor'] = 'praxis') => {
+    const p0 = leererPlan()
+    for (const z of ['18', '17', '16', '15', '14', '13', '12', '11', '21', '22', '23', '24', '25', '26', '27', '28']) p0.zaehne[z].B = 'f'
+    p0.abformung = abformung
+    p0.einstellungen.labor = labor
+    return regelUebernehmen(p0, therapieAnwenden(regelversorgungErmitteln(p0.zaehne, regelOptionen(p0)), p0.zaehne, p0))
+  }
+  const material = (p: HkpPlan, l: Listen) => berechnen(p, l).positionen.filter((x) => x.ebene === 'MAT')
+
+  it('Totalprothese ohne Katalog: Zähne, Funktionsabformung und Alginat zum Standardpreis, gekennzeichnet', () => {
+    const e = berechnen(totale('abdruck'), LISTEN)
+    const mat = e.positionen.filter((x) => x.ebene === 'MAT')
+    expect(mat.map((x) => [x.rolle, x.anzahl, x.einzelpreis, x.labor, x.standardpreis])).toEqual([
+      ['zahn-front', 6, 5.18, 'eigen', true], ['zahn-seite', 8, 5.17, 'eigen', true],
+      ['abform-funktion', 1, 15, undefined, true], ['abform-alginat', 1, 3, undefined, true],
+    ])
+    expect(mat.map((x) => x.bezeichnung)).toEqual([
+      'Konfektionszahn Front (Standardpreis, nicht aus dem Katalog der Praxis)',
+      'Konfektionszahn Seitenzahn (Standardpreis, nicht aus dem Katalog der Praxis)',
+      'Funktionsabformung (Standardpreis, nicht aus dem Katalog der Praxis)',
+      'Alginatabformung (Standardpreis, nicht aus dem Katalog der Praxis)',
+    ])
+    expect(mat.map((x) => x.betrag)).toEqual([31.08, 41.36, 15, 3])
+    expect(e.hinweise.some((h) => h.text.startsWith('Standardpreis für Konfektionszahn Front, Konfektionszahn Seitenzahn, Funktionsabformung, Alginatabformung:'))).toBe(true)
+    // Honorar und Festzuschuss sind dieselben wie mit Katalogpreisen
+    const ohne = berechnen(totale('abdruck'), { ...LISTEN, eigen: [pvs('FZ', 'Vita Frontzahn Kunststoff', 4), pvs('SZ', 'Vita Seitenzahn Kunststoff', 5), pvs('F01', 'Funktionsabformung je Kiefer', 12)] })
+    expect([e.summen.bemaHonorar, e.summen.gozHonorar, e.summen.festzuschuss]).toEqual([ohne.summen.bemaHonorar, ohne.summen.gozHonorar, ohne.summen.festzuschuss])
+  })
+
+  it('Katalogpreis gilt vor dem Standardpreis – je Rolle einzeln', () => {
+    const mat = material(totale('abdruck'), { ...LISTEN, eigen: [pvs('FZ', 'Vita Frontzahn Kunststoff', 4)] })
+    expect(mat.map((x) => [x.rolle, x.eigen, x.einzelpreis, !!x.standardpreis])).toEqual([
+      ['zahn-front', 'FZ', 4, false], ['zahn-seite', undefined, 5.17, true], ['abform-funktion', undefined, 15, true], ['abform-alginat', undefined, 3, true],
+    ])
+  })
+
+  it('Fremdlabor: Zähne gehören dem Labor – Standardpreis bis zur Preisliste, mit Laborrechnung deren Sache', () => {
+    const p = totale('abdruck', 'gewerbe')
+    const zaehne = (l: Listen, plan = p) => material(plan, l).filter((x) => x.rolle?.startsWith('zahn-'))
+    expect(zaehne(LISTEN).map((x) => [x.labor, x.einzelpreis, x.bezeichnung])).toEqual([
+      ['fremd', 5.18, 'Konfektionszahn Front (Standardpreis, nicht aus der Preisliste des Fremdlabors)'],
+      ['fremd', 5.17, 'Konfektionszahn Seitenzahn (Standardpreis, nicht aus der Preisliste des Fremdlabors)'],
+    ])
+    expect(zaehne({ ...LISTEN, fremd: [pvs('L-1', 'Frontzahn Kunststoff', 6)] }).map((x) => [x.fremd, x.einzelpreis])).toEqual([['L-1', 6], [undefined, 5.17]])
+    const mitRechnung = { ...p, fremdlabor: { ...p.fremdlabor, import: { datei: 'x.xml', eingelesen: '', rechnungsnummer: '1', lieferdatum: '', herstellungsort: '', abrechnungsbereich: '', netto: 0, mwst: 0, brutto: 0 } } }
+    expect(zaehne(LISTEN, mitRechnung)).toEqual([])
+    // Abformmaterial bleibt Material der Praxis
+    expect(material(mitRechnung, LISTEN).map((x) => [x.rolle, x.labor])).toEqual([['abform-funktion', undefined], ['abform-alginat', undefined]])
+  })
+
+  it('H7: Zähne auf Implantaten und am Steg zählen wie ersetzte Zähne (SE, SEO, EO)', () => {
+    const p = leererPlan()
+    p.abformung = 'scan'
+    p.abformungProthese = 'scan'
+    p.einstellungen.labor = 'praxis'
+    for (const z of ['32', '31', '41', '42']) p.zaehne[z].TP = 'SEO'
+    for (const z of ['35', '36']) p.zaehne[z].TP = 'SE'
+    p.zaehne['45'].TP = 'EO'
+    p.zaehne['46'].TP = 'E'
+    p.zaehne['33'].TP = 'SO'
+    p.positionen = [
+      { id: 'g', ebene: 'GOZ', nr: '5230', zahn: 'UK', anzahl: 1, auto: true },
+      { id: 'l', ebene: 'BEB', nr: '6001', zahn: 'UK', anzahl: 1, auto: true },
+    ]
+    expect(material(p, LISTEN).map((x) => [x.rolle, x.zahn, x.anzahl])).toEqual([['zahn-front', 'UK', 4], ['zahn-seite', 'UK', 4]])
+  })
+
+  it('Kronen im Abdruck ohne Katalog: Präzisionsabformung, Registrat und Alginat für den Gegenkiefer zum Standardpreis; im Scan nichts', () => {
+    const krone = (abformung: HkpPlan['abformung']) => {
+      const p = leererPlan()
+      p.abformung = abformung
+      p.positionen = [{ id: 'k', ebene: 'GOZ', nr: '2210', zahn: '16', anzahl: 1, auto: true }]
+      return material(p, LISTEN).map((x) => [x.rolle, x.zahn, x.einzelpreis])
+    }
+    expect(krone('abdruck')).toEqual([['abform-praezision', 'OK', 18.2], ['registrat', '', 5.43], ['abform-alginat', 'UK', 3]])
+    expect(krone('scan')).toEqual([])
+  })
+
+  it('Labor vollständig laut Beleg (öffentliche Probe): kein abgeleitetes Material daneben', () => {
+    const p = leererPlan()
+    p.abformung = 'abdruck'
+    p.einstellungen = { ...p.einstellungen, laborLautBeleg: true }
+    p.positionen = [{ id: 'k', ebene: 'GOZ', nr: '2210', zahn: '16', anzahl: 1, auto: true }]
+    expect(material(p, LISTEN)).toEqual([])
+  })
 })
 
 describe('MAS: Katalog aus PlanR und Zuordnungen aus dem Browser', () => {
