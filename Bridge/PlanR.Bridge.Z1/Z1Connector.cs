@@ -197,6 +197,16 @@ public sealed class Z1Connector(string mdb, bool schreiben) : IConnector
                 var roh = daten.Befund(m.Groups[1].Value);
                 return roh is null ? Fehler(404, "Patient nicht gefunden.") : (200, Z1Befund.Lesen(roh));
             }
+            if ((m = Regex.Match(pfad, @"\A/patients/(\d{1,9})/(leistungen|notizen)\z")).Success)
+            {
+                // Karteikarte nur lesen, Antwort wie bei DS-Win: {"entries":[…]}
+                if (query.Length > 0) return Fehler(400, "Keine Query-Parameter erlaubt.");
+                var kartei = daten.Kartei(m.Groups[1].Value);
+                if (kartei is null) return Fehler(404, "Patient nicht gefunden.");
+                return m.Groups[2].Value == "leistungen"
+                    ? (200, Z1Kartei.Leistungen(kartei, daten.Leistungstexte()))
+                    : (200, Z1Kartei.Notizen(kartei, daten.Freitexte(m.Groups[1].Value)));
+            }
             if ((m = Regex.Match(pfad, @"\A/patients/(\d{1,9})/clinical\z")).Success)
                 return (200, new Zeile { ["hkps"] = daten.Plaene(m.Groups[1].Value) });
             if ((m = Regex.Match(pfad, @"\A/patients/(\d{1,9})/hkps/(\d{1,5})/planr\z")).Success)

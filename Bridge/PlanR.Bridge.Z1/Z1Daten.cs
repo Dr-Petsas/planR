@@ -133,14 +133,15 @@ public sealed class Z1Daten(string mdb)
         var rows = new List<Zeile>();
         if (!long.TryParse((patnr ?? "").Trim(), out var gesucht)) return rows;
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT PATNR, LFDPLAN, PLANUNGSDATUM, BEMERKUNG1 FROM [ZPLAN]";
+        cmd.CommandText = "SELECT PATNR, LFDPLAN, PLANUNGSDATUM, BEMERKUNG1, PLANSTATUS, GENEHMIGUNGSDATUM, ENDDATUM, KZVABRDATUM FROM [ZPLAN]";
         using var r = cmd.ExecuteReader();
         while (r.Read())
         {
             if (!long.TryParse(Zelle(r, 0), out var pat) || pat != gesucht) continue;
             if (!int.TryParse(Zelle(r, 1), out var nr)) continue;
             var titel = Zelle(r, 3);
-            rows.Add(new Zeile { ["number"] = nr, ["date"] = Datum(Zelle(r, 2)), ["description"] = titel, ["title"] = titel, ["status"] = "" });
+            var stand = Z1Kartei.PlanStand(Zelle(r, 4), Zelle(r, 5), Zelle(r, 6), Zelle(r, 7));
+            rows.Add(new Zeile { ["number"] = nr, ["date"] = Datum(Zelle(r, 2)), ["description"] = titel, ["title"] = titel, ["status"] = stand });
         }
         return rows;
     });
@@ -204,6 +205,44 @@ public sealed class Z1Daten(string mdb)
             }
         }
         return new Zeile { ["date"] = datum, ["befund"] = befund };
+    });
+
+    /// <summary>Karteikarte eines Patienten (BEH) in Folge; null, wenn es den Patienten nicht gibt.</summary>
+    public List<Zeile>? Kartei(string patnr) => Lesen(conn =>
+    {
+        if (!long.TryParse((patnr ?? "").Trim(), out var p) || p < 0) return null;
+        var pat = p.ToString().PadLeft(10);
+        if (Zeilen(conn, "SELECT PATNR FROM [PAT] WHERE PATNR=?", ["patnr"], pat).Count == 0) return null;
+        return Zeilen(conn,
+            "SELECT DATUM, LFDSESSIONENTRY, BEHTEXTART, BEHTEXT, LSTNR, GOART, ANZAHL, ZAEHNE FROM [BEH] WHERE PATNR=?",
+            ["datum", "lfd", "textart", "text", "nr", "goart", "anzahl", "zaehne"], pat);
+    });
+
+    /// <summary>Volle Karteitexte (FREITEXT, Art "d") eines Patienten: LFDNR1 → Text in Zeilenfolge.</summary>
+    public Dictionary<string, string> Freitexte(string patnr) => Lesen(conn =>
+    {
+        var aus = new Dictionary<string, string>();
+        if (!long.TryParse((patnr ?? "").Trim(), out var p) || p < 0) return aus;
+        var zeilen = Zeilen(conn, "SELECT LFDNR1, LFDZEILE, BESCHREIBUNG FROM [FREITEXT] WHERE PATNR=? AND FREITEXTART='d'",
+            ["nr", "zeile", "text"], p.ToString().PadLeft(10));
+        foreach (var g in zeilen.GroupBy(z => Convert.ToString(z["nr"]) ?? ""))
+            aus[g.Key] = string.Join(' ', g
+                .OrderBy(z => int.TryParse(Convert.ToString(z["zeile"]), out var n) ? n : 0)
+                .Select(z => Convert.ToString(z["text"]) ?? ""));
+        return aus;
+    });
+
+    /// <summary>Kurztexte der BEMA- und GOZ-Nummern (GO, Arten g/k/q/p); bei mehreren Ständen der jüngste.</summary>
+    public Dictionary<(string Art, string Nr), string> Leistungstexte() => Lesen(conn =>
+    {
+        var aus = new Dictionary<(string, string), (string Ab, string Text)>();
+        foreach (var z in Zeilen(conn, "SELECT GOART, LSTNR, ABDATUM, KURZTEXT FROM [GO] WHERE GOART IN ('g','k','q','p')", ["art", "nr", "ab", "text"]))
+        {
+            var key = (Convert.ToString(z["art"]) ?? "", Convert.ToString(z["nr"]) ?? "");
+            var ab = Convert.ToString(z["ab"]) ?? "";
+            if (!aus.TryGetValue(key, out var alt) || string.CompareOrdinal(ab, alt.Ab) > 0) aus[key] = (ab, Convert.ToString(z["text"]) ?? "");
+        }
+        return aus.ToDictionary(e => e.Key, e => e.Value.Text);
     });
 
     /// <summary>Genehmigte ZE-Pläne ohne KZV-Abrechnung (Planstatus 4 = abgerechnet).</summary>

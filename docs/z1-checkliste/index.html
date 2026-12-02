@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Z1.PRO-Checkliste – PlanR-Bridge</title>
+<style>
+  :root { --text:#1c2430; --leise:#5b6675; --linie:#e2e6ec; --flaeche:#f6f8fa;
+    --gruen:#1f7a4d; --gruen-h:#e3f4ea; --blau:#1d5fa8; --blau-h:#e5eefa; --gelb:#8a5a00; --gelb-h:#fdf1d6;
+    --rot:#a3332b; --rot-h:#fbe7e5; --grau:#6b7380; --grau-h:#eef0f3; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--text); background:#fff; }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 36px 0 10px; }
+  .unter { color: var(--leise); margin: 0 0 20px; }
+  .zahlen { display:flex; flex-wrap:wrap; gap:10px; margin: 0 0 20px; }
+  .zahl { border:1px solid var(--linie); border-radius:8px; padding:8px 14px; min-width: 120px; }
+  .zahl b { display:block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .zahl span { color: var(--leise); font-size: 13px; }
+  table { width:100%; border-collapse: collapse; }
+  th, td { text-align:left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--linie); }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--leise); background: var(--flaeche); position: sticky; top: 0; }
+  td.bereich { color: var(--leise); white-space: nowrap; font-size: 13px; }
+  td.funktion { font-weight: 600; }
+  .marke { display:inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .fertig { color: var(--gruen); background: var(--gruen-h); }
+  .praxis { color: var(--blau); background: var(--blau-h); }
+  .arbeit { color: var(--gelb); background: var(--gelb-h); }
+  .offen { color: var(--rot); background: var(--rot-h); }
+  .unnoetig { color: var(--grau); background: var(--grau-h); }
+  .braucht { font-size: 13px; color: var(--text); }
+  .braucht em { font-style: normal; color: var(--leise); }
+  .legende { display:flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--leise); margin-bottom: 12px; }
+  ol.liste li { margin: 0 0 8px; }
+  .hinweis { background: var(--flaeche); border:1px solid var(--linie); border-radius: 8px; padding: 12px 14px; font-size: 14px; }
+  @media (max-width: 760px) { td.bereich, th.bereich { display:none; } th, td { padding: 8px 6px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Z1.PRO in PlanR und der Bridge</h1>
+  <p class="unter">Alles, was PlanR und die Bridge heute mit Dampsoft DS-Win können, und der Stand für CGM Z1.PRO. Internes Arbeitsblatt, keine Patientendaten. Stand: <span id="stand"></span></p>
+  <div class="zahlen" id="zahlen"></div>
+  <div class="legende" id="legende"></div>
+  <table>
+    <thead><tr><th class="bereich">Bereich</th><th>Funktion</th><th>DS-Win</th><th>Z1.PRO</th><th>Stand</th><th>Was ich brauche</th></tr></thead>
+    <tbody id="zeilen"></tbody>
+  </table>
+
+  <h2>Was ich von Frau Thaler brauche</h2>
+  <p class="unter">Gesammelt für Michael. Schreibtests nur an einem Testpatienten.</p>
+  <ol class="liste" id="thaler"></ol>
+
+  <h2>Was ich selbst in der Praxis testen müsste</h2>
+  <ol class="liste" id="tests"></ol>
+</main>
+<script>
+const NAMEN = { fertig: 'Fertig', praxis: 'Praxisprüfung offen', arbeit: 'In Arbeit', offen: 'Offen', unnoetig: 'Nicht nötig' }
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+fetch('daten.json', { cache: 'no-store' }).then((r) => r.json()).then((d) => {
+  document.getElementById('stand').textContent = d.stand
+  const zahlen = document.getElementById('zahlen')
+  for (const k of Object.keys(NAMEN)) {
+    const n = d.zeilen.filter((z) => z.status === k).length
+    const box = el('div', 'zahl'); box.append(el('b', null, String(n)), el('span', null, NAMEN[k])); zahlen.append(box)
+  }
+  const leg = document.getElementById('legende')
+  for (const [k, t] of Object.entries(d.legende)) { const s = el('span'); s.append(el('span', 'marke ' + k, NAMEN[k]), ' ' + t); leg.append(s) }
+  const body = document.getElementById('zeilen')
+  for (const z of d.zeilen) {
+    const tr = el('tr')
+    tr.append(el('td', 'bereich', z.bereich), el('td', 'funktion', z.funktion), el('td', null, z.dswin), el('td', null, z.z1))
+    const st = el('td'); st.append(el('span', 'marke ' + z.status, NAMEN[z.status] ?? z.status)); tr.append(st)
+    const b = el('td', 'braucht')
+    if (z.braucht) { b.append(z.braucht); if (z.wer) b.append(' ', el('em', null, z.wer === 'Thaler' ? '(Frau Thaler)' : '(Test in der Praxis)')) }
+    tr.append(b); body.append(tr)
+  }
+  const liste = (wer, id) => {
+    const ol = document.getElementById(id)
+    for (const z of d.zeilen.filter((x) => x.wer === wer && x.braucht && x.status !== 'fertig')) {
+      const li = el('li'); li.append(el('b', null, z.funktion + ': '), z.braucht); ol.append(li)
+    }
+  }
+  liste('Thaler', 'thaler'); liste('Test', 'tests')
+})
+</script>
+</body>
+</html>

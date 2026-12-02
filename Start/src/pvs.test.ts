@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { planungAmtlich as planungDerEngine } from '../../ZE/HKP/src/engine/tpAmtlich'
 import { planungAmtlich } from './tpAmtlich'
-import { befundAuftrag, befundAusPvs, bridgeFolgtEinstellung, bridgeKann, bridgeKannGemeldet, bridgePvsGemeldet, bridgeSollPvs, bridgeWaehlen, datumIso, dsWinKuerzel, hkpFuerPvs, nachstellen, patientWaehlen, planInsPvsMoeglich, planungJeZahn, pvsFuerBridge, supraErneuerung, vermerkText, zeileRNurGeplant } from './pvs'
+import { PVS_LEISTUNGEN, befundAuftrag, befundAusPvs, bridgeFolgtEinstellung, bridgeKann, bridgeKannGemeldet, bridgePvsGemeldet, bridgeSollPvs, bridgeWaehlen, datumIso, dsWinKuerzel, hkpFuerPvs, nachstellen, patientWaehlen, planInsPvsMoeglich, planungJeZahn, pvsFuerBridge, supraErneuerung, vermerkText, zeileRNurGeplant } from './pvs'
 
 describe('PVS-Vermerk', () => {
   it('ein fremdes Konto wird nur auf der Bridge dieses PCs in DENS nachgestellt', () => {
@@ -25,6 +25,12 @@ describe('PVS-Vermerk', () => {
     expect(['privat-kv', 'privat-impl', 'privat-kons', 'kons-mkv', 'privat-kb'].every((m) => planInsPvsMoeglich('cgm-z1pro', m))).toBe(true)
     expect(planInsPvsMoeglich('ivoris', 'kons-mkv')).toBe(false)
     expect(planInsPvsMoeglich(undefined, 'kons-mkv')).toBe(false)
+  })
+
+  it('abgerechnete Leistungen liest PlanR aus DS-Win und Z1.PRO, sonst noch nicht', () => {
+    expect(PVS_LEISTUNGEN.has('dampsoft')).toBe(true)
+    expect(PVS_LEISTUNGEN.has('cgm-z1pro')).toBe(true)
+    expect(PVS_LEISTUNGEN.has('dens')).toBe(false)
   })
 
   it('die Einstellung in PlanR ist der Schalter für die Bridge', () => {

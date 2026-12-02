@@ -14,6 +14,8 @@ export const PVS_SUCHE: Record<string, string> = { ...PVS_CONNECTOR }
 export const PVS_BEFUND = new Set(['dampsoft', 'dens', 'cgm-z1pro'])
 /** PVS, aus denen PlanR eingereichte und genehmigte, noch nicht abgerechnete Pläne liest (Kontrollbuch) */
 export const PVS_OFFEN = new Set(['dampsoft', 'dens', 'cgm-z1pro'])
+/** PVS, aus deren Karteikarte PlanR die abgerechneten Leistungen eines Patienten liest (MAS, nur lesen) */
+export const PVS_LEISTUNGEN = new Set(['dampsoft', 'cgm-z1pro'])
 
 export interface PvsTreffer {
   id: string

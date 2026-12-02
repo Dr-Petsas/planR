@@ -1,0 +1,240 @@
+{
+  "stand": "2026-12-02 12:15",
+  "legende": {
+    "fertig": "In der Bridge für Z1 vorhanden und in der Z1-Demo geprüft",
+    "praxis": "Für Z1 gebaut, aber noch nicht in einer echten Z1-Praxis geprüft",
+    "arbeit": "Baue ich gerade",
+    "offen": "Fehlt noch – siehe „Was ich brauche“",
+    "unnoetig": "Gibt es nur wegen einer DS-Win-Eigenheit, für Z1 nicht nötig"
+  },
+  "zeilen": [
+    {
+      "bereich": "Verbindung",
+      "funktion": "Bridge findet das Praxisprogramm von selbst",
+      "dswin": "DS-Win-Ordner suchen",
+      "z1": "Sucht C:/CGM/Z1/data/z1.mdb, Setup fragt sonst nach der Datei",
+      "status": "praxis",
+      "braucht": "Wo liegt z1.mdb in der Praxis (Einzelplatz oder Server, Laufwerk/Pfad)?",
+      "wer": "Thaler"
+    },
+    {
+      "bereich": "Verbindung",
+      "funktion": "Datenbank öffnen (Kennwort)",
+      "dswin": "keins",
+      "z1": "Jet-Datenbank mit dem Standardkennwort von Z1; abweichend per Z1_DB_PASSWORD",
+      "status": "praxis",
+      "braucht": "Prüfen, ob die Bridge die Praxis-Datenbank mit dem Standardkennwort öffnen kann (ein Lesetest genügt)",
+      "wer": "Test"
+    },
+    {
+      "bereich": "Verbindung",
+      "funktion": "Status und Version (/health)",
+      "dswin": "ja",
+      "z1": "ja",
+      "status": "fertig"
+    },
+    {
+      "bereich": "Verbindung",
+      "funktion": "Mehrere Praxen / Mandanten (Praxisgemeinschaft)",
+      "dswin": "PRAX1, PRAX2 … getrennt",
+      "z1": "Z1 kennt Mandanten (Tabelle MANDANT); die Bridge trennt sie noch nicht",
+      "status": "offen",
+      "braucht": "Hat die Praxis mehr als einen Mandanten in Z1? Wenn ja: Screenshot der Mandantenauswahl",
+      "wer": "Thaler"
+    },
+    {
+      "bereich": "Lesen",
+      "funktion": "Patient suchen (Name, Nummer)",
+      "dswin": "ja",
+      "z1": "ja, nach Name, Vor-/Nachname oder Nummer",
+      "status": "fertig"
+    },
+    {
+      "bereich": "Lesen",
+      "funktion": "Stammdaten (Geburtsdatum, Ort, Telefon)",
+      "dswin": "ja",
+      "z1": "ja, Ort und bis zu vier Telefonnummern",
+      "status": "fertig"
+    },
+    {
+      "bereich": "Lesen",
+      "funktion": "01-Befund lesen",
+      "dswin": "ja",
+      "z1": "ja",
+      "status": "praxis",
+      "braucht": "Ein Testpatient mit gemischtem Befund (Krone, Brücke, Implantat, fehlend): Screenshot des Befunds in Z1 zum Vergleich",
+      "wer": "Thaler"
+    },
+    {
+      "bereich": "Lesen",
+      "funktion": "Pläne eines Patienten auflisten",
+      "dswin": "ja, mit Status",
+      "z1": "ja, mit Stand aus den Plandaten (geplant, genehmigt, eingegliedert, abgerechnet); in der Demo geprüft",
+      "status": "praxis",
+      "braucht": "Kurz mit der Z1-Planverwaltung vergleichen, ob der Stand passt",
+      "wer": "Thaler"
+    },
+    {
+      "bereich": "Lesen",
+      "funktion": "HKP aus dem PVS in PlanR übernehmen",
+      "dswin": "ja",
+      "z1": "ja",
+      "status": "praxis",
+      "braucht": "Ein echter Kassen-HKP (anonymisiert oder Testpatient) zum Vergleich PlanR gegen Z1-Ausdruck",
+      "wer": "Thaler"
+    },
+    {
+      "bereich": "Lesen",
+      "funktion": "Kontrollbuch: genehmigte, noch nicht abgerechnete Pläne",
+      "dswin": "ja",
+      "z1": "ja (ZE-Kassenpläne mit Genehmigungsdatum, nicht abgerechnet)",
+      "status": "praxis",
+      "braucht": "Bestätigen, dass die Liste mit der Z1-Planverwaltung (Filter genehmigt/offen) übereinstimmt",
+      "wer": "Thaler"
+    },
+    {
+      "bereich": "Lesen",
+      "funktion": "Leistungsverzeichnis und Preise der Praxis (GOZ, Analog, Labor)",
+      "dswin": "ja",
+      "z1": "ja",
+      "status": "fertig"
+    },
+    {
+      "bereich": "Lesen",
+      "funktion": "Abgerechnete Leistungen des Patienten (für MAS/Clara)",
+      "dswin": "ja",
+      "z1": "neu gebaut: Leistungszeilen aus der Karteikarte (BEMA und GOZ mit Text aus dem Z1-Katalog, Zahn, Anzahl); in der Demo geprüft",
+      "status": "praxis",
+      "braucht": "Einen Patienten mit vielen Leistungen in Z1 und PlanR nebeneinander ansehen (Screenshot der Karteikarte)",
+      "wer": "Thaler"
+    },
+    {
+      "bereich": "Lesen",
+      "funktion": "Karteinotizen lesen (für ReplyR)",
+      "dswin": "ja (Stand 2.0.19+, noch nicht ausgerollt)",
+      "z1": "neu gebaut: Karteitexte, lange Texte aus dem Freitext vollständig; aufeinanderfolgende Textzeilen eines Tages werden ein Eintrag; in der Demo geprüft",
+      "status": "praxis",
+      "braucht": "Screenshot einer Karteikarte mit mehreren kurzen Notizen an einem Tag: Z1 trennt sie nicht sichtbar, ich fasse sie zu einem Eintrag zusammen. Passt das so?",
+      "wer": "Thaler"
+    },
+    {
+      "bereich": "Lesen",
+      "funktion": "Patientendokumente (PDF, Bilder) auflisten und holen",
+      "dswin": "ja (Stand 2.0.20+, noch nicht ausgerollt)",
+      "z1": "fehlt; Z1 hat eine Dokumentenhistorie, in der Demo ist sie leer, Ablageort unbekannt",
+      "status": "offen",
+      "braucht": "Screenshot der Dokumentenhistorie (Strg+P im Patientenstamm) und der Pfad, unter dem Z1 die PDFs ablegt; nutzt die Praxis das CGM PRAXISARCHIV für Röntgen/Bilder?",
+      "wer": "Thaler"
+    },
+    {
+      "bereich": "Lesen",
+      "funktion": "Ablage-Übersicht (wo liegen Bilder/Dokumente)",
+      "dswin": "ja (noch nicht ausgerollt)",
+      "z1": "fehlt; baut auf dem noch nicht ausgerollten DS-Win-Stand (Ablage.cs) auf, folgt danach",
+      "status": "offen",
+      "braucht": "Nach Ausrollen von Bridge 2.0.19–2.0.22 ergänze ich Z1",
+      "wer": ""
+    },
+    {
+      "bereich": "Lesen",
+      "funktion": "Zählung der Kassenstände / e-Antrag (EBZ)",
+      "dswin": "ja, nur für eine Praxis freigegeben",
+      "z1": "nicht übertragen",
+      "status": "offen",
+      "braucht": "Nur falls gewünscht: wie Z1 den EBZ-Status eines Plans zeigt (Screenshot Planverwaltung mit e-Antrag)",
+      "wer": "Thaler"
+    },
+    {
+      "bereich": "Schreiben",
+      "funktion": "Kassen-HKP in Z1 anlegen",
+      "dswin": "ja",
+      "z1": "ja, in der Demo geschrieben",
+      "status": "praxis",
+      "braucht": "Schreibtest nur auf einem Testpatienten in der Praxis, Plan danach in Z1 öffnen und drucken: Screenshot/PDF des Plans",
+      "wer": "Thaler"
+    },
+    {
+      "bereich": "Schreiben",
+      "funktion": "Privatpläne anlegen (Privat-ZE, Implantologie, Kons, Füllungs-MKV, Schiene)",
+      "dswin": "ja",
+      "z1": "ja, in der Demo geschrieben",
+      "status": "praxis",
+      "braucht": "Wie oben, je ein Testplan",
+      "wer": "Thaler"
+    },
+    {
+      "bereich": "Schreiben",
+      "funktion": "Geänderten 01-Befund zurückschreiben",
+      "dswin": "ja",
+      "z1": "ja, mit Schutz gegen gleichzeitige Änderung",
+      "status": "praxis",
+      "braucht": "Testpatient: Befund in PlanR ändern, in Z1 ansehen",
+      "wer": "Thaler"
+    },
+    {
+      "bereich": "Schreiben",
+      "funktion": "Karteieintrag / Diktat (Clara-Memo)",
+      "dswin": "ja",
+      "z1": "ja, aber höchstens 8 Zeilen à 60 Zeichen; längere Texte lehnt die Bridge ab",
+      "status": "offen",
+      "braucht": "Wie lang darf ein Karteitext in Z1 sein, und ist es in Ordnung, einen langen Text auf mehrere Karteizeilen zu verteilen?",
+      "wer": "Thaler"
+    },
+    {
+      "bereich": "Schreiben",
+      "funktion": "Sicherung vor dem Schreiben",
+      "dswin": "ja, Kopie der Tabellen",
+      "z1": "je Auftrag eine Transaktion (alles oder nichts), keine eigene Kopie",
+      "status": "praxis",
+      "braucht": "Wie sichert die Praxis Z1 (täglich? Z1-Datensicherung)?",
+      "wer": "Thaler"
+    },
+    {
+      "bereich": "Schreiben",
+      "funktion": "Schreiben, während Z1 an den Arbeitsplätzen offen ist",
+      "dswin": "geprüft",
+      "z1": "in der Demo nur am Einzelplatz geprüft",
+      "status": "praxis",
+      "braucht": "Ein Schreibtest auf einem Testpatienten, während Z1 an anderen Plätzen läuft",
+      "wer": "Test"
+    },
+    {
+      "bereich": "Schreiben",
+      "funktion": "Testhilfen (Dummy-Befund, Dummy-HKP)",
+      "dswin": "ja",
+      "z1": "–",
+      "status": "unnoetig",
+      "braucht": ""
+    },
+    {
+      "bereich": "PlanR",
+      "funktion": "Z1.PRO in den Einstellungen wählbar",
+      "dswin": "ja",
+      "z1": "ja",
+      "status": "fertig"
+    },
+    {
+      "bereich": "PlanR",
+      "funktion": "Z1-Fenster nach dem Anlegen nach vorn holen",
+      "dswin": "ja",
+      "z1": "ja (Programm z1men)",
+      "status": "fertig"
+    },
+    {
+      "bereich": "PlanR",
+      "funktion": "Abgerechnete Leistungen an MAS weitergeben",
+      "dswin": "ja",
+      "z1": "freigegeben für Z1 (wie DS-Win nur für freigegebene Praxen)",
+      "status": "praxis",
+      "braucht": ""
+    },
+    {
+      "bereich": "PlanR",
+      "funktion": "Karteikarte für ReplyR (Notizen + Leistungen)",
+      "dswin": "ja (noch nicht ausgerollt)",
+      "z1": "Bridge kann beide Abfragen; PlanR leitet „notizen“ erst weiter, wenn der noch nicht ausgerollte Stand (Bridge 2.0.19+) live ist",
+      "status": "praxis",
+      "braucht": ""
+    }
+  ]
+}

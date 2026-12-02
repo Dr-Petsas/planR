@@ -13,7 +13,7 @@ import { dsWinPlanText } from './pvsText.ts'
 import { GOZ_KLASSEN_IDS } from './src/gozKlassen.ts'
 import { einstellungenPruefen, LEER, MANDANT_RE, pvsFreiKonten, pvsStehtFest, pvsVon } from './src/einstellungen.ts'
 import {
-  PVS_BEFUND, PVS_OFFEN, PVS_CONNECTOR, PVS_PLANER, PVS_SUCHE, TEILPLANUNG_NUR_GEPLANT, zeileRNurGeplant, NACHSTELL_PATIENT, bridgeFolgtEinstellung, bridgeKann, bridgeKannGemeldet, bridgePvsGemeldet, bridgeSollPvs, bridgeWaehlen, nachstellen, planInsPvsMoeglich, pvsFuerBridge, befundAuftrag, befundAusPvs, hkpFuerPvs, patientWaehlen, vermerkText, type PlanPatient, type PvsBefund, type PvsTreffer, type PvsVermerk, type PvsWahl,
+  PVS_BEFUND, PVS_LEISTUNGEN, PVS_OFFEN, PVS_CONNECTOR, PVS_PLANER, PVS_SUCHE, TEILPLANUNG_NUR_GEPLANT, zeileRNurGeplant, NACHSTELL_PATIENT, bridgeFolgtEinstellung, bridgeKann, bridgeKannGemeldet, bridgePvsGemeldet, bridgeSollPvs, bridgeWaehlen, nachstellen, planInsPvsMoeglich, pvsFuerBridge, befundAuftrag, befundAusPvs, hkpFuerPvs, patientWaehlen, vermerkText, type PlanPatient, type PvsBefund, type PvsTreffer, type PvsVermerk, type PvsWahl,
 } from './src/pvs.ts'
 import { patientFuerLesen } from './src/pvsLesen.ts'
 import { zaehlungSicher } from './src/pvsZaehlung.ts'
@@ -2957,7 +2957,7 @@ async function internLeistungen(req: IncomingMessage, w: Wer, q: URLSearchParams
   if (!LEISTUNGEN_PRAXEN.has(q.get('clientId') ?? '')) return json(res, 403, { ok: false, meldung: 'Für diese Praxis ist die Abfrage nicht freigegeben.' })
   const c = await pvsConnector(req, w, 'suche')
   if (!c.rufen) return wegFehler(res, c)
-  if (c.id !== 'dampsoft') return json(res, 501, { ok: false, pvs: c.name, meldung: `Abgerechnete Leistungen liest PlanR aus ${c.name} noch nicht.` })
+  if (!PVS_LEISTUNGEN.has(c.id ?? '')) return json(res, 501, { ok: false, pvs: c.name, meldung: `Abgerechnete Leistungen liest PlanR aus ${c.name} noch nicht.` })
   const p: PlanPatient = { vorname: (q.get('vorname') ?? '').trim(), name: (q.get('name') ?? '').trim(), geburtsdatum: (q.get('geburt') ?? '').trim() }
   if (!p.name || !p.geburtsdatum) return json(res, 400, { ok: false, pvs: c.name, meldung: `Ohne Name und Geburtsdatum finde ich den Patienten in ${c.name} nicht sicher.` })
   const nummer = (q.get('nummer') ?? '').trim().replace(/^0+(?=\d)/, '')
