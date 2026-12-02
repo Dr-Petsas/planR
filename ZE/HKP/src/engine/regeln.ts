@@ -852,14 +852,20 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
       const ersetzt = reihe.filter((z) => /^se/.test(kuerzel(zaehne[z]))).length
       const konnektoren = reihe.filter((z) => kuerzel(zaehne[z]) === 'sow').length
       const sekundaer = reihe.filter((z) => kuerzel(zaehne[z]) === 'stw').length
+      // Honorar zum Laborstück, in beiden Lagen des Kiefers: GOZ 5090 je Verbindungselement (sow, BEB 3027), GOZ 5100 je
+      // Sekundärteleskop (stw, BEB 3001). Bis 02.12.2026 gab es 5090 nur im zahnlosen, 5100 nur im nicht zahnlosen Kiefer.
+      const verbindung = () => {
+        if (konnektoren) positionen.push(pos('GOZ', '5090', kiefer, konnektoren))
+        if (sekundaer) positionen.push(pos('GOZ', '5100', kiefer, sekundaer))
+      }
       if (zahnlos) {
         positionen.push(pos('GOZ', kiefer === 'OK' ? '5220' : '5230', kiefer), pos('GOZ', kiefer === 'OK' ? '5180' : '5190', kiefer))
-        if (konnektoren) positionen.push(pos('GOZ', '5090', kiefer, konnektoren))
+        verbindung()
         positionen.push(pos('BEB', '0018', kiefer), pos('BEB', '1108', kiefer), pos('BEB', '6001', kiefer), pos('BEB', '6002', kiefer, ersetzt),
           pos('BEB', '6301', kiefer), pos('BEB', '6302', kiefer, ersetzt))
       } else {
         positionen.push(pos('GOZ', '5210', kiefer))
-        if (sekundaer) positionen.push(pos('GOZ', '5100', kiefer, sekundaer))
+        verbindung()
         positionen.push(pos('BEB', '0018', kiefer), pos('BEB', '4001', kiefer), pos('BEB', '6001', kiefer), pos('BEB', '6003', kiefer, ersetzt),
           pos('BEB', '6311', kiefer), pos('BEB', '6312', kiefer, ersetzt))
       }

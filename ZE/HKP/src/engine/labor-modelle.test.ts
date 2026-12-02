@@ -182,5 +182,49 @@ describe('H3: erneuerte implantatgetragene Prothese (Befund 7.5) – Laborstück
     const { plan } = rechne({ befund: { 16: 'sew' } })
     expect(zeilen(plan.positionen, 'BEB', '3027')).toEqual([])
     expect(zeilen(plan.positionen, 'BEB', '3001')).toEqual([])
+    expect(zeilen(plan.positionen, 'GOZ', '5090')).toEqual([])
+    expect(zeilen(plan.positionen, 'GOZ', '5100')).toEqual([])
+  })
+
+  // Michael Petsas 02.12.2026, 06:26 Uhr: Honorar und Laborstück gehören zusammen. Bis dahin gab es GOZ 5090 nur im
+  // zahnlosen und GOZ 5100 nur im nicht zahnlosen Kiefer; das Laborstück (BEB 3027 bzw. 3001) stand in beiden Lagen.
+  it('Verbindungselement (sow) im nicht zahnlosen Kiefer: GOZ 5090 je Verbindungselement, wie BEB 3027', () => {
+    const { plan } = rechne({ befund: { 36: 'sow', 46: 'sow', 35: 'sew', 45: 'sew' } })
+    expect(plan.befunde.map((b) => b.nr)).toContain('7.5')
+    expect(zeilen(plan.positionen, 'GOZ', '5210')).toEqual(['UK×1'])
+    expect(zeilen(plan.positionen, 'GOZ', '5090')).toEqual(['UK×2'])
+    expect(zeilen(plan.positionen, 'BEB', '3027').sort()).toEqual(['36×1', '46×1'])
+    expect(zeilen(plan.positionen, 'GOZ', '5100')).toEqual([])
+  })
+
+  it('Sekundärteleskop (stw) im zahnlosen Kiefer: GOZ 5100 je Sekundärteil, wie BEB 3001', () => {
+    const { plan } = rechne({ befund: { ...alle(OBERKIEFER, 'sew'), 13: 'stw', 23: 'stw' } })
+    expect(zeilen(plan.positionen, 'GOZ', '5220')).toEqual(['OK×1'])
+    expect(zeilen(plan.positionen, 'GOZ', '5100')).toEqual(['OK×2'])
+    expect(zeilen(plan.positionen, 'BEB', '3001').sort()).toEqual(['13×1', '23×1'])
+    expect(zeilen(plan.positionen, 'GOZ', '5090')).toEqual([])
+  })
+
+  it('beides in einem Kiefer: GOZ 5090 und GOZ 5100 nebeneinander, je Laborstück einmal', () => {
+    const lagen: Record<string, string>[] = [
+      { ...alle(UNTERKIEFER, 'sew'), 33: 'sow', 43: 'stw' },
+      { 36: 'sow', 46: 'stw', 35: 'sew' },
+    ]
+    for (const befund of lagen) {
+      const { plan } = rechne({ befund })
+      expect(zeilen(plan.positionen, 'GOZ', '5090')).toEqual(['UK×1'])
+      expect(zeilen(plan.positionen, 'GOZ', '5100')).toEqual(['UK×1'])
+      expect(zeilen(plan.positionen, 'BEB', '3027')).toHaveLength(1)
+      expect(zeilen(plan.positionen, 'BEB', '3001')).toHaveLength(1)
+    }
+  })
+
+  it('Festzuschuss, BEMA und Versorgungsart hängen nicht am Verbindungselement', () => {
+    const mit = rechne({ befund: { 36: 'sow', 46: 'sow', 35: 'sew', 45: 'sew' } })
+    const ohne = rechne({ befund: { 36: 'sew', 46: 'sew', 35: 'sew', 45: 'sew' } })
+    expect(mit.ergebnis.summen.festzuschuss).toBe(ohne.ergebnis.summen.festzuschuss)
+    expect(mit.ergebnis.summen.bemaHonorar).toBe(ohne.ergebnis.summen.bemaHonorar)
+    expect(mit.ergebnis.versorgungsart).toBe(ohne.ergebnis.versorgungsart)
+    expect(mit.plan.befunde.map((b) => `${b.nr}×${b.anzahl}`)).toEqual(ohne.plan.befunde.map((b) => `${b.nr}×${b.anzahl}`))
   })
 })
