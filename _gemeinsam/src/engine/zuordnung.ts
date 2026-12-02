@@ -322,6 +322,12 @@ export function rolleFinden(katalog: readonly EigenPosition[] | undefined, rolle
     const h = herstellerWort(hersteller)
     passend = h ? passend.filter((e) => woerter(e.text).some((w) => gleichesWort(w, h))) : []
   }
+  if (rolle.startsWith('abform-')) {
+    // „Modell nach Funktionsabdruck“ ist ein Modell, kein Abformmaterial: führt der Katalog eine Abformposition, gilt die.
+    // Von Hand zugeordnet gilt immer.
+    const rang = (e: EigenPosition) => (e.zuordnung === 'hand' ? 0 : klein(e.text).includes('modell') ? 2 : 1)
+    passend = [...passend].sort((a, b) => rang(a) - rang(b))
+  }
   return passend[0]
 }
 

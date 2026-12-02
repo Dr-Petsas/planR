@@ -141,6 +141,8 @@ export function blattUebernehmen(
     const art: Labor = summen.laborBeleg !== undefined || plan.einstellungen.labor === 'praxis' ? 'eigen' : 'fremd'
     const zeilen = laborVomBlatt(plan, listen, labor, art, betraege)
     positionen = [...positionen.filter((p) => !istLabor(p)), ...zeilen]
+    // Material und Labor stehen laut Beleg im Plan: kein abgeleitetes Material zum Standardpreis daneben
+    einstellungen = { ...einstellungen, laborLautBeleg: true }
     if (laborZiel !== undefined) {
       einstellungen = { ...einstellungen, mwstLabor: 0 }
       // Die MwSt. steht auf dem Beleg je Satz in einer eigenen Summenzeile.
@@ -163,7 +165,7 @@ export function blattUebernehmen(
       }
     }
   } else if (laborZiel !== undefined) {
-    einstellungen = { ...einstellungen, mwstLabor: 0 }
+    einstellungen = { ...einstellungen, mwstLabor: 0, laborLautBeleg: true }
     positionen = positionen.filter((p) => !istLabor(p))
     if (laborZiel > 0) {
       const id = `${BLATT}MAT-summe`
@@ -222,5 +224,6 @@ export function originalErgebnis(e: Ergebnis, o: BlattStand): Ergebnis {
 /** Vor einem Lauf der Regelengine: Die Zeilen vom Blatt gehen raus, PlanR plant Honorar und Labor selbst. */
 export function ohneBlatt(plan: HkpPlan, o: BlattStand | null): HkpPlan {
   if (!o || !plan.positionen.some(vomBlatt)) return plan
-  return { ...plan, positionen: plan.positionen.filter((p) => !vomBlatt(p)), einstellungen: { ...plan.einstellungen, mwstLabor: o.mwst } }
+  const { laborLautBeleg: _, ...einstellungen } = plan.einstellungen
+  return { ...plan, positionen: plan.positionen.filter((p) => !vomBlatt(p)), einstellungen: { ...einstellungen, mwstLabor: o.mwst } }
 }

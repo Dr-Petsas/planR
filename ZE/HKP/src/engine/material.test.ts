@@ -21,7 +21,8 @@ function geplant(befund: Record<string, string>, tp: Record<string, string> = {}
   for (const [z, t] of Object.entries(tp)) p.zaehne[z].TP = t
   return regelUebernehmen(p, therapieAnwenden(regelversorgungErmitteln(p.zaehne, regelOptionen(p)), p.zaehne, p))
 }
-const material = (e: ReturnType<typeof berechnen>) => e.positionen.filter((p) => p.material)
+// Kronenmaterial (Legierung, Rohling); Abformmaterial und Registrat sind eigene Zeilen (rollenMaterial, id »rolle-…«)
+const material = (e: ReturnType<typeof berechnen>) => e.positionen.filter((p) => p.material && p.id.startsWith('mat-'))
 const nem9700 = (e: ReturnType<typeof berechnen>) => e.positionen.filter((p) => p.ebene === 'BEL' && p.nr === '9700').reduce((s, p) => s + p.anzahl, 0)
 
 describe('Kronenmaterial', () => {
@@ -51,7 +52,8 @@ describe('Kronenmaterial', () => {
     expect(m).toEqual([expect.objectContaining({ labor: 'eigen', anzahl: 2.1, einzelpreis: 105 })])
     expect(e.summen.eigenMat).toBe(220.5)
     expect(e.summen.eigenNetto).toBe(Math.round((e.summen.eigenBel + e.summen.eigenBeb + 220.5) * 100) / 100)
-    expect(e.summen.material).toBe(0)
+    // Praxismaterial ist nur das Abformmaterial der Krone im Abdruck (Standardpreise: 18,20 + 5,43 + 3,00), nicht die Legierung
+    expect(e.summen.material).toBe(26.63)
   })
 
   it('Privatkrone vollkeramisch: Zirkon als Standard, Presskeramik und LiSi wählbar', () => {

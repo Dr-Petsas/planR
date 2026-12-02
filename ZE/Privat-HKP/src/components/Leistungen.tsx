@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import type { Ebene, Plan, Position } from '../types'
+import { Fragment, useMemo, useState } from 'react'
+import type { Ebene, Labor, Plan, Position } from '../types'
 import { BEB, GOZ, euro, type Kalkulation, type Zeile } from '../engine/berechnung'
 import type { EigenPosition } from '../engine/eigenlabor'
 import { mitDigital } from '../engine/digital'
@@ -29,10 +29,33 @@ export function Leistungen({ plan, kalk, gozFaktor, eigenlabor, onChange }: Prop
     if (z.auto) onChange({ ...plan, entfernt: [...plan.entfernt, z.id] })
     else onChange({ ...plan, manuell: plan.manuell.filter((p) => p.id !== z.id) })
   }
+  /** einzelne Laborleistung dem anderen Labor zuweisen (das Kronenmaterial folgt seiner Krone) */
+  const laborSetzen = (z: Zeile, labor: Labor) => {
+    if (z.auto) onChange({ ...plan, anpassungen: { ...plan.anpassungen, [z.id]: { ...plan.anpassungen[z.id], labor } } })
+    else onChange({ ...plan, manuell: plan.manuell.map((p) => (p.id === z.id ? { ...p, labor } : p)) })
+  }
+  const rechnung = plan.fremdlabor?.import
+  const laborName = plan.fremdlabor?.name.trim()
   const zuruecksetzen = () => onChange({ ...plan, anpassungen: {}, entfernt: [] })
   const hinzufuegen = (p: Omit<Position, 'id'>) => onChange({ ...plan, manuell: [...plan.manuell, { ...p, id: `m:${Date.now().toString(36)}` }] })
 
-  const tabelle = (titel: string, zeilen: Zeile[], ebene: Ebene) => (
+  const tabelle = (titel: string, alle: Zeile[], ebene: Ebene) => {
+    // Laborleistungen nach herstellendem Labor: erst das Eigenlabor, dann das Fremdlabor (Rechnungszeilen in ihrer Reihenfolge)
+    const geteilt = ebene === 'BEB' && alle.some((z) => z.labor === 'fremd')
+    const zeilen = geteilt ? [...alle.filter((z) => z.labor !== 'fremd'), ...alle.filter((z) => z.labor === 'fremd')] : alle
+    const gruppe = (z: Zeile, i: number) => {
+      if (!geteilt || (i > 0 && zeilen[i - 1].labor === z.labor)) return null
+      return (
+        <tr className="labor-gruppe">
+          <td colSpan={7}>
+            {z.labor === 'fremd'
+              ? <>Fremdlabor{laborName ? ` · ${laborName}` : ''} <small>{rechnung ? `Rechnung ${rechnung.rechnungsnummer} vom ${rechnung.lieferdatum}` : 'vorläufige Preise, bis die Labor-XML eingelesen ist'}</small></>
+              : <>Eigenlabor <small>Praxislabor</small></>}
+          </td>
+        </tr>
+      )
+    }
+    return (
     <section className="block">
       <h3>{titel}</h3>
       {zeilen.length === 0 ? <p className="leer">Keine Positionen.</p> : (
@@ -45,16 +68,21 @@ export function Leistungen({ plan, kalk, gozFaktor, eigenlabor, onChange }: Prop
             </tr>
           </thead>
           <tbody>
-            {zeilen.map((z) => {
+            {zeilen.map((z, i) => {
               const angepasst = z.auto && plan.anpassungen[z.id]
               return (
-                <tr key={z.id} className={`${angepasst ? 'angepasst' : ''} ${z.zusatz ? 'zeile-zusatz' : ''}`} title={z.grund}>
-                  <td className="mono">{z.ebene === 'GOAE' ? `Ä${z.nr}` : z.ebene === 'MAT' ? '–' : z.nr}</td>
+                <Fragment key={z.id}>
+                {gruppe(z, i)}
+                <tr className={`${angepasst ? 'angepasst' : ''} ${z.zusatz ? 'zeile-zusatz' : ''}`} title={z.grund}>
+                  <td className="mono">{z.ebene === 'GOAE' ? `Ä${z.nr}` : z.ebene === 'MAT' ? '–' : z.ausXml === 'BEL' ? `BEL ${z.nr}` : z.nr}</td>
                   <td>{z.auto ? z.zahn : <input className="klein" value={z.zahn} onChange={(e) => aendern(z, 'zahn', e.target.value)} />}</td>
                   <td className="text">
                     {ebene === 'MAT' && !z.auto ? <input value={z.text} onChange={(e) => aendern(z, 'text', e.target.value)} /> : z.text}
-                    {z.material && <span className="tag material" title="Aus „Kronenmaterial“ – Gewicht und Preis sind Mittelwerte und lassen sich hier anpassen">Material</span>}
+                    {z.material && <span className="tag material" title={z.rolle ? 'Konfektionszähne der Prothese – Menge aus der Planung, Preis aus Katalog bzw. Preisliste' : 'Aus „Kronenmaterial“ – Gewicht und Preis sind Mittelwerte und lassen sich hier anpassen'}>Material</span>}
+                    {z.standardpreis && <span className="tag standardpreis" title={`Standardpreis – die Position fehlt ${z.labor === 'fremd' ? 'in der Preisliste des Fremdlabors' : 'im Katalog der Praxis'}. Unter „Praxis“ eine Position mit dem eigenen Preis anlegen, dann gilt sie.`}>Standardpreis</span>}
                     {z.eigen && <span className="tag eigen" title={z.eigen === z.nr ? 'Praxiseigene Laborposition' : `Preis und Text aus der Eigenlabor-Position ${z.eigen} (statt BEB ${z.nr})`}>Eigen {z.eigen}</span>}
+                    {z.fremd && <span className="tag fremd" title={`Preis und Text aus der Preisliste des Fremdlabors, Position ${z.fremd}${z.fremd === z.nr ? '' : ` (statt BEB ${z.nr})`}`}>Labor {z.fremd}</span>}
+                    {z.ausXml && <span className="tag xml" title="Zeile aus der eingelesenen Rechnung des Fremdlabors (Labor-XML)">XML</span>}
                     {ebene === 'GOZ' && z.faktor! > 2.3 && (
                       <textarea className="begruendung" rows={2} value={z.begruendung ?? ''} placeholder="Begründung nach § 10 Abs. 3 GOZ"
                         onChange={(e) => aendern(z, 'begruendung', e.target.value)} />
@@ -65,15 +93,23 @@ export function Leistungen({ plan, kalk, gozFaktor, eigenlabor, onChange }: Prop
                     ? <td className="r"><input className="klein r" type="number" min={1} max={10} step={0.1} value={z.faktor} onChange={(e) => aendern(z, 'faktor', e.target.value)} /></td>
                     : <td className="r"><input className="mittel r" type="number" min={0} step={0.01} value={z.einzel} onChange={(e) => aendern(z, 'preis', e.target.value)} /></td>}
                   <td className="r mono">{euro(z.betrag)}</td>
-                  <td><button className="x" title="Position entfernen" onClick={() => entfernen(z)}>×</button></td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    {z.ebene === 'BEB' && !z.ausXml && !rechnung && (
+                      <button className="labor-wechsel" title={z.labor === 'fremd' ? 'Diese Leistung fertigt das Eigenlabor' : 'Diese Leistung fertigt das Fremdlabor'}
+                        onClick={() => laborSetzen(z, z.labor === 'fremd' ? 'eigen' : 'fremd')}>{z.labor === 'fremd' ? '→E' : '→F'}</button>
+                    )}
+                    <button className="x" title="Position entfernen" onClick={() => entfernen(z)}>×</button>
+                  </td>
                 </tr>
+                </Fragment>
               )
             })}
           </tbody>
         </table>
       )}
     </section>
-  )
+    )
+  }
 
   return (
     <div className="leistungen">
@@ -85,7 +121,7 @@ export function Leistungen({ plan, kalk, gozFaktor, eigenlabor, onChange }: Prop
       </div>
       <Hinzufuegen gozFaktor={gozFaktor} eigenlabor={eigenlabor} onAdd={hinzufuegen} />
       {tabelle('Zahnärztliches Honorar (GOZ und GOÄ)', kalk.honorar, 'GOZ')}
-      {tabelle('Zahntechnische Leistungen (BEB)', kalk.labor, 'BEB')}
+      {tabelle(rechnung ? 'Zahntechnische Leistungen (BEB, Laborrechnung)' : 'Zahntechnische Leistungen (BEB)', kalk.labor, 'BEB')}
       {tabelle('Material und Implantatteile', kalk.material, 'MAT')}
     </div>
   )

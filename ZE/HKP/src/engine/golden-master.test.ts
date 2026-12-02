@@ -56,6 +56,15 @@ function rechne(
   }
 }
 
+// 02.12.2026 (Punkt 6, entschieden von Michael Petsas): Konfektionszähne, Abformmaterial und Registrat stehen auch ohne
+// Katalogeintrag im Plan, zum Standardpreis (rollenmaterial.ts, im Plan gekennzeichnet). Diese Fälle rechnen ohne Katalog und
+// mit offener Abformung (= Abdruck). Neu sind allein MAT-Zeilen, Summen mit 7 % USt.:
+//   1, 2, 3, 6, 7: Präzisionsabformung OK 18,20 + Registrat 5,43 + Alginat UK 3,00 = 26,63 € netto, +28,49 €
+//   4: dazu 4 Front- und 8 Seitenzähne (20,72 + 41,36) und Alginat OK 3,00 = 91,71 € netto, +98,12 €
+//   5: 6 Front- und 8 Seitenzähne (31,08 + 41,36), Funktionsabformung 15,00, Präzisionsabformung 18,20, Registrat 5,43,
+//      Alginat OK und UK 6,00 = 117,07 € netto, +125,26 €
+//   5b: 6 Front- und 8 Seitenzähne, Funktionsabformung 15,00, Alginat OK 3,00 = 90,44 € netto, +96,77 €
+// BEMA, GOZ und Festzuschuss sind in allen Fällen unverändert; im Härtefall (Fall 2) bleibt der Eigenanteil 0.
 describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
   it('1. Regelversorgung: Brücke 14–16 (Befund 2.1, Bonus 70 %)', () => {
     const r = rechne({ 15: 'f' }, {})
@@ -84,14 +93,17 @@ describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
           "BEL:0120×1=12.42",
           "BEL:9700×3=51.66",
           "BEL:9330×2=14.34",
+          "MAT:@OK×1=18.20",
+          "MAT:×1=5.43",
+          "MAT:@UK×1=3.00",
         ],
         "summen": {
           "bema": 454.81,
-          "eigenanteil": 303.04,
+          "eigenanteil": 331.53,
           "festzuschuss": 830.54,
-          "gesamt": 1133.58,
+          "gesamt": 1162.07,
           "goz": 0,
-          "labor": 678.77,
+          "labor": 707.26,
         },
         "versorgungsart": "regel",
       }
@@ -114,27 +126,27 @@ describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
     expect(stufen).toMatchInlineSnapshot(`
       [
         {
-          "eigen": 421.7,
+          "eigen": 450.19,
           "fz": 711.88,
-          "gesamt": 1133.58,
+          "gesamt": 1162.07,
           "stufe": "60 %",
         },
         {
-          "eigen": 303.04,
+          "eigen": 331.53,
           "fz": 830.54,
-          "gesamt": 1133.58,
+          "gesamt": 1162.07,
           "stufe": "70 %",
         },
         {
-          "eigen": 243.72,
+          "eigen": 272.21,
           "fz": 889.86,
-          "gesamt": 1133.58,
+          "gesamt": 1162.07,
           "stufe": "75 %",
         },
         {
           "eigen": 0,
           "fz": 1186.48,
-          "gesamt": 1133.58,
+          "gesamt": 1162.07,
           "stufe": "Härtefall",
         },
       ]
@@ -177,14 +189,17 @@ describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
           "MAT:@15×1=15.00",
           "MAT:@16×1=15.00",
           "MAT:@26×1=15.00",
+          "MAT:@OK×1=18.20",
+          "MAT:×1=5.43",
+          "MAT:@UK×1=3.00",
         ],
         "summen": {
           "bema": 112.52,
-          "eigenanteil": 836.15,
+          "eigenanteil": 864.64,
           "festzuschuss": 1109.41,
-          "gesamt": 1945.56,
+          "gesamt": 1974.05,
           "goz": 652.48,
-          "labor": 1180.56,
+          "labor": 1209.05,
         },
         "versorgungsart": "gleichartig",
       }
@@ -232,14 +247,20 @@ describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
           "BEB:3001@23×1=210.00",
           "MAT:@13×1.8=1.53",
           "MAT:@23×1.8=1.53",
+          "MAT:@OK×4=20.72",
+          "MAT:@OK×8=41.36",
+          "MAT:@OK×1=18.20",
+          "MAT:×1=5.43",
+          "MAT:@OK×1=3.00",
+          "MAT:@UK×1=3.00",
         ],
         "summen": {
           "bema": 349.4,
-          "eigenanteil": 320.59,
+          "eigenanteil": 418.71,
           "festzuschuss": 1753.93,
-          "gesamt": 2074.52,
+          "gesamt": 2172.64,
           "goz": 673.94,
-          "labor": 1051.18,
+          "labor": 1149.3,
         },
         "versorgungsart": "gleichartig",
       }
@@ -283,14 +304,21 @@ describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
           "BEMA:19@28×1=22.50",
           "BEL:1200@28×1=325.75",
           "BEL:9330×2=14.34",
+          "MAT:@OK×6=31.08",
+          "MAT:@OK×8=41.36",
+          "MAT:@OK×1=15.00",
+          "MAT:@OK×1=18.20",
+          "MAT:×1=5.43",
+          "MAT:@OK×1=3.00",
+          "MAT:@UK×1=3.00",
         ],
         "summen": {
           "bema": 773.41,
-          "eigenanteil": 369.82,
+          "eigenanteil": 495.08,
           "festzuschuss": 1654.22,
-          "gesamt": 2024.04,
+          "gesamt": 2149.3,
           "goz": 0,
-          "labor": 1250.63,
+          "labor": 1375.89,
         },
         "versorgungsart": "regel",
       }
@@ -321,14 +349,18 @@ describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
           "BEL:3610@OK×1=65.39",
           "BEL:3620@OK×14=57.26",
           "BEL:9330×2=14.34",
+          "MAT:@OK×6=31.08",
+          "MAT:@OK×8=41.36",
+          "MAT:@OK×1=15.00",
+          "MAT:@OK×1=3.00",
         ],
         "summen": {
           "bema": 386.11,
-          "eigenanteil": 44.36,
+          "eigenanteil": 141.13,
           "festzuschuss": 672.52,
-          "gesamt": 716.88,
+          "gesamt": 813.65,
           "goz": 0,
-          "labor": 330.77,
+          "labor": 427.54,
         },
         "versorgungsart": "regel",
       }
@@ -358,14 +390,20 @@ describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
           'BEB:0223@OK-Front×1=31.00',
           'BEB:4421@21×1=41.00',
           'MAT:@21×1=106.00',
+          // 02.12.2026 (Punkt 6, entschieden von Michael Petsas): Abformmaterial und Registrat stehen auch ohne Katalogeintrag
+          // im Plan, zum Standardpreis (rollenmaterial.ts): Präzisionsabformung 18,20 €, Registrat 5,43 €, Alginat für den
+          // Gegenkiefer 3,00 € = 26,63 € netto, 28,49 € mit 7 % USt. Festzuschuss, BEMA und GOZ sind unverändert.
+          'MAT:@OK×1=18.20',
+          'MAT:×1=5.43',
+          'MAT:@UK×1=3.00',
         ],
         summen: {
           bema: 232.14,
-          eigenanteil: 449.62,
+          eigenanteil: 478.11,
           festzuschuss: 372.37,
-          gesamt: 821.99,
+          gesamt: 850.48,
           goz: 80.98,
-          labor: 508.87,
+          labor: 537.36,
         },
         versorgungsart: 'gleichartig',
       },
@@ -388,14 +426,18 @@ describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
           'BEB:0002×1=10.40',
           'BEB:0402×1=14.75',
           'MAT:@21×1.3=1.11',
+          // 02.12.2026 (Punkt 6): Abformmaterial und Registrat zum Standardpreis, wie im Ausnahmefall darüber (+28,49 €)
+          'MAT:@OK×1=18.20',
+          'MAT:×1=5.43',
+          'MAT:@UK×1=3.00',
         ],
         summen: {
           bema: 22.5,
-          eigenanteil: 319.47,
+          eigenanteil: 347.96,
           festzuschuss: 372.37,
-          gesamt: 691.84,
+          gesamt: 720.33,
           goz: 286.92,
-          labor: 382.42,
+          labor: 410.91,
         },
         versorgungsart: 'andersartig',
       },
@@ -407,22 +449,24 @@ describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
     const f35 = rechne({ 15: 'f' }, { 14: 'KM', 15: 'BM', 16: 'KM' }, { gozFaktor: 3.5 }).summen
     expect(f35.goz).toBeGreaterThan(f23.goz)
     expect(f35.festzuschuss).toBe(f23.festzuschuss)
+    // 02.12.2026 (Punkt 6): Labor, Gesamt und Eigenanteil je +28,49 € (Präzisionsabformung, Registrat, Alginat Gegenkiefer
+    // zum Standardpreis, 26,63 € netto mit 7 % USt.); BEMA, GOZ und Festzuschuss unverändert.
     expect({ f23, f35 }).toEqual({
       f23: {
         bema: 90.01,
-        eigenanteil: 597.03,
+        eigenanteil: 625.52,
         festzuschuss: 830.54,
-        gesamt: 1427.57,
+        gesamt: 1456.06,
         goz: 435.42,
-        labor: 902.14,
+        labor: 930.63,
       },
       f35: {
         bema: 90.01,
-        eigenanteil: 824.19,
+        eigenanteil: 852.68,
         festzuschuss: 830.54,
-        gesamt: 1654.73,
+        gesamt: 1683.22,
         goz: 662.58,
-        labor: 902.14,
+        labor: 930.63,
       },
     })
   })

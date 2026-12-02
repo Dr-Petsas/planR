@@ -199,13 +199,15 @@ export function Positionen({ plan, listen, berechnet, setPositionen, zusatzAbwae
             </thead>
             <tbody>
               {zeilen.map((p, nr) => [p.material ? (
-                <tr key={p.id} className={`zeile-material${nr % 2 ? ' zebra' : ''}`} title={p.eigen || p.fremd
+                <tr key={p.id} className={`zeile-material${nr % 2 ? ' zebra' : ''}`} title={p.standardpreis
+                  ? `Standardpreis – die Rolle fehlt ${p.labor === 'fremd' ? 'in der Preisliste des Fremdlabors' : 'im Katalog der Praxis'}. Unter „Preislisten“ eine Position mit dem eigenen Preis anlegen, dann gilt sie.`
+                  : p.eigen || p.fremd
                   ? `Preis und Text aus der Position ${p.eigen ?? p.fremd} ${p.eigen ? 'des Eigenlabor-Katalogs' : 'der Fremdlabor-Liste'} – Menge aus der Planung; Zuordnung unter „Preislisten“ ändern`
                   : 'Aus der Kronenmaterial-Wahl – Menge und Preis sind Mittelwerte; ändern unter „Kronenmaterial“'}>
                   <td>{p.zahn}</td>
                   <td>{p.eigen ?? p.fremd ?? '–'}</td>
                   <td><span className="leistungstext">{p.bezeichnung}<b className="badge-material">Material</b>
-                    {p.eigen && <b className="badge-eigen">Eigen</b>}{p.fremd && <b className="badge-fremd">Labor</b>}</span></td>
+                    {p.eigen && <b className="badge-eigen">Eigen</b>}{p.fremd && <b className="badge-fremd">Labor</b>}{p.standardpreis && <b className="badge-nachtrag">Standardpreis</b>}</span></td>
                   <td className="r">{zahlDe(p.anzahl)}</td>
                   <td className="r">{zahlDe(p.einzelpreis)}</td>
                   <td className="r">{euro(p.betrag)}</td>

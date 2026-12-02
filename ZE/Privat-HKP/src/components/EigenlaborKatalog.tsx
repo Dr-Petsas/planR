@@ -8,12 +8,16 @@ interface Props {
   onChange: (katalog: EigenPosition[]) => void
   /** Leistungstext einer BEB-Nr. aus der aktiven Liste */
   bebText: (nr: string) => string | undefined
+  /** 'fremd' = Preisliste des gewerblichen Labors (dieselbe Liste wie im HKP-Planer) */
+  art?: 'eigen' | 'fremd'
 }
 
 const preisDe = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const preisLesen = (s: string) => Number(s.replace(/[€\s]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'))
 
-export function EigenlaborKatalog({ katalog, onChange, bebText }: Props) {
+export function EigenlaborKatalog({ katalog, onChange, bebText, art = 'eigen' }: Props) {
+  const fremd = art === 'fremd'
+  const datei = fremd ? 'fremdlabor-positionen' : 'eigenlabor-positionen'
   const dateiRef = useRef<HTMLInputElement>(null)
   const [analyse, setAnalyse] = useState<(Analyse & { datei: string }) | null>(null)
   const [spalte, setSpalte] = useState(0)
@@ -50,8 +54,8 @@ export function EigenlaborKatalog({ katalog, onChange, bebText }: Props) {
   const zeilen = katalog.map((e, i) => ({ e, i })).filter(({ e }) => !q || `${e.nr} ${e.text} ${e.ersetzt ?? ''}`.toLowerCase().includes(q))
 
   function exportieren() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ art: 'eigenlabor-positionen', stand: new Date().toISOString().slice(0, 10), positionen: katalog }, null, 1)], { type: 'application/json' }))
-    Object.assign(document.createElement('a'), { href: url, download: 'eigenlabor-positionen.json' }).click()
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ art: datei, stand: new Date().toISOString().slice(0, 10), positionen: katalog }, null, 1)], { type: 'application/json' }))
+    Object.assign(document.createElement('a'), { href: url, download: `${datei}.json` }).click()
     URL.revokeObjectURL(url)
   }
 
@@ -59,13 +63,22 @@ export function EigenlaborKatalog({ katalog, onChange, bebText }: Props) {
     <section className="eigenlabor-katalog">
       <header className="el-kopf">
         <div>
-          <h3>Eigenlabor-Positionen der Praxis</h3>
+          <h3>{fremd ? 'Preisliste des Fremdlabors' : 'Eigenlabor-Positionen der Praxis'}</h3>
+          {fremd ? (
+          <p className="el-info">
+            Positionen und Preise (netto) des gewerblichen Labors. Sie gelten für Leistungen, die im Kostenvoranschlag dem Fremdlabor
+            zugeordnet sind, solange dessen Kostenvoranschlag bzw. Rechnung (Labor-XML) nicht eingelesen ist. Gleiche Nummer wie eine
+            BEB-Position oder ein Eintrag bei „statt BEB-Nr.“ ersetzt deren Preis und Text; ohne passende Position gilt die BEB-Liste.
+            Es ist dieselbe Liste wie im HKP-Planer.
+          </p>
+          ) : (
           <p className="el-info">
             Eigene Arbeitsschritte mit eigenen Preisen (netto), die keine BEB-Position abdeckt. Sie gelten für Leistungen
             aus dem Eigenlabor und lassen sich wie BEB-Positionen hinzufügen. Gleiche Nummer wie eine BEB-Position oder ein Eintrag bei
             „statt BEB-Nr.“ ersetzt deren Preis und Text – auch bei automatisch geplanten Positionen, ohne BEB-Aufschlag.
             Rechtlicher Rahmen: § 9 GOZ (tatsächlich entstandene, angemessene Kosten); die Rechnung muss jede Leistung mit Bezeichnung und Preis ausweisen.
           </p>
+          )}
         </div>
         <div className="el-aktionen">
           <input ref={dateiRef} type="file" hidden accept=".pdf,.csv,.txt,.json,application/pdf" onChange={(e) => dateiGewaehlt(e.target.files?.[0])} />
@@ -125,7 +138,7 @@ export function EigenlaborKatalog({ katalog, onChange, bebText }: Props) {
       )}
 
       {katalog.length === 0 ? (
-        <p className="el-leer">Noch keine eigenen Positionen. Preisliste des Praxislabors als PDF hochladen oder Positionen einzeln anlegen.</p>
+        <p className="el-leer">{fremd ? 'Noch keine Preisliste des Fremdlabors. Als PDF oder CSV hochladen oder Positionen einzeln anlegen.' : 'Noch keine eigenen Positionen. Preisliste des Praxislabors als PDF hochladen oder Positionen einzeln anlegen.'}</p>
       ) : (
         <>
           {katalog.length > 8 && <input className="el-suche" placeholder="Suchen …" value={suche} onChange={(e) => setSuche(e.target.value)} />}
@@ -159,7 +172,7 @@ export function EigenlaborKatalog({ katalog, onChange, bebText }: Props) {
         </>
       )}
 
-      <div className="el-digital">
+      {!fremd && <div className="el-digital">
         <div className="el-kopf">
           <div>
             <h4>Digitaler Workflow nach Intraoralscan</h4>
@@ -192,7 +205,7 @@ export function EigenlaborKatalog({ katalog, onChange, bebText }: Props) {
             })}
           </tbody>
         </table>
-      </div>
+      </div>}
     </section>
   )
 }

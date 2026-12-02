@@ -1,3 +1,4 @@
+import type { Fremdlabor } from './engine/laborabrechnung'
 import type { Werkstoff } from './engine/material'
 import type { Patient } from './stammdaten'
 
@@ -120,23 +121,7 @@ export interface Position {
 export type Labor = 'eigen' | 'fremd'
 
 /** Gewerbliches Labor: Austausch über die XML-Schnittstelle Laborabrechnungsdaten (KZBV/VDZI/VDDS) */
-export interface Fremdlabor {
-  name: string
-  auftragsnummer: string
-  laufendeNr: number
-  import?: {
-    datei: string
-    eingelesen: string
-    rechnungsnummer: string
-    lieferdatum: string
-    herstellungsort: string
-    abrechnungsbereich: string
-    netto: number
-    mwst: number
-    brutto: number
-    software?: string
-  }
-}
+export type { Fremdlabor } from './engine/laborabrechnung'
 
 export interface FestzuschussBefund {
   id: string
@@ -297,6 +282,11 @@ export interface Einstellungen {
   fzListe: string
   labor: 'gewerbe' | 'praxis'
   mwstLabor: number
+  /**
+   * Material- und Laborkosten stehen vollständig laut Beleg im Plan (öffentliche Probe: Zeilen vom Blatt). Die Engine leitet
+   * dann kein Material aus der Arbeit ab (Konfektionszähne, Abformmaterial, Registrat), es stünde sonst doppelt im Plan.
+   */
+  laborLautBeleg?: boolean
   gozFaktor: number
   /** Honorar-Regler: GOZ-Mindestfaktor für alle Positionen (0 = aus, max. 3,5 nach § 5 GOZ) */
   honorarFaktor: number

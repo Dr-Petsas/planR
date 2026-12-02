@@ -29,7 +29,9 @@ import { privatAnmelden } from './arbeitPlan'
 import { Befundleiste, useBefundMitPlan } from './components/Befundleiste'
 import { befundZeile, datumDe } from './befund01'
 import { eigenlaborMischen, praxiskatalogHolen } from './praxiskatalog'
-import type { Einstellungen, Plan } from './types'
+import { fremdlaborSpeichern, useFremdlabor } from './fremdlaborListe'
+import type { Einstellungen, Laborwahl, Plan } from './types'
+import type { EigenPosition } from './engine/eigenlabor'
 import { mitPatient, neuAusAdresse, patientName, type Patient } from './stammdaten'
 
 const hatInhalt = (p: Plan) => Boolean(patientName(p.patient).trim() || Object.values(p.zaehne).some((z) => z.B || z.TP) || p.manuell.length)
@@ -47,11 +49,15 @@ const REITER: [Reiter, string][] = [
 let neuAuftrag = neuAusAdresse()
 
 export default function App() {
-  const [einst, setEinst] = useEinstellungen()
+  const [gespeichert, setEinst] = useEinstellungen()
+  // Preisliste des Fremdlabors: eine Liste je Praxis, dieselbe wie im HKP-Planer
+  const fremdListe = useFremdlabor()
+  const einst = useMemo(() => ({ ...gespeichert, fremdlabor: fremdListe }), [gespeichert, fremdListe])
   const [plan, setPlan] = usePlan(einst.naechsteNummer)
   const [reiter, setReiter] = useState<Reiter>('planung')
   const nummerRef = useRef(einst.naechsteNummer)
-  useEffect(() => { nummerRef.current = einst.naechsteNummer })
+  const laborRef = useRef(einst.labor)
+  useEffect(() => { nummerRef.current = einst.naechsteNummer; laborRef.current = einst.labor })
   useEffect(() => {
     const auf = (ev: MessageEvent) => {
       if (ev.origin !== location.origin) return
@@ -67,7 +73,7 @@ export default function App() {
       }
       const implant = daten.schema.planart === 'privat-impl'
       setPlan({
-        ...neuerPlan(nummerRef.current),
+        ...neuerPlan(nummerRef.current), ...(laborRef.current ? { labor: laborRef.current } : {}),
         zaehne,
         manuell,
         implantat: implant ? { ...STANDARD_IMPLANTAT, abutment: 'keramik' } : STANDARD_IMPLANTAT,
@@ -130,8 +136,8 @@ export default function App() {
   const neu = (patient?: Partial<Patient> | null) => {
     sichern()
     const nr = einst.naechsteNummer + 1
-    setEinst({ ...einst, naechsteNummer: nr })
-    setPlan(mitPatient(neuerPlan(nr), patient))
+    setEinst({ ...gespeichert, naechsteNummer: nr })
+    setPlan(mitPatient({ ...neuerPlan(nr), ...(einst.labor ? { labor: einst.labor } : {}) }, patient))
     setReiter(patient?.name && patient.geburtsdatum ? 'planung' : 'patient')
   }
   useEffect(() => {
@@ -261,7 +267,7 @@ export default function App() {
             </fieldset>
           )}
 
-          {reiter === 'praxis' && <><MandantKarte /><PraxisForm einst={einst} onChange={setEinst} /></>}
+          {reiter === 'praxis' && <><MandantKarte /><PraxisForm einst={gespeichert} fremdlabor={fremdListe} onChange={setEinst} /></>}
         </section>
 
         <section className="vorschau">
@@ -300,7 +306,7 @@ function PatientForm({ plan, onChange }: { plan: Plan; onChange: (p: Plan) => vo
   )
 }
 
-function PraxisForm({ einst, onChange }: { einst: Einstellungen; onChange: (e: Einstellungen) => void }) {
+function PraxisForm({ einst, fremdlabor, onChange }: { einst: Einstellungen; fremdlabor: EigenPosition[]; onChange: (e: Einstellungen) => void }) {
   return (
     <div className="block">
       <h3>Praxis (Briefkopf)</h3>
@@ -315,6 +321,21 @@ function PraxisForm({ einst, onChange }: { einst: Einstellungen; onChange: (e: E
       )}
       <EigenlaborKatalog
         katalog={einst.eigenlabor ?? []} onChange={(k) => onChange({ ...einst, eigenlabor: k })}
+        bebText={(nr) => BEB.get(nr.trim().padStart(4, '0'))?.text}
+      />
+      <h3 style={{ marginTop: 18 }}>Labor</h3>
+      <div className="formular">
+        <label className="feld breit">
+          <span>Laborarbeiten neuer Kostenvoranschläge</span>
+          <select value={einst.labor ?? 'praxis'} onChange={(e) => onChange({ ...einst, labor: e.target.value as Laborwahl })}>
+            <option value="praxis">Eigenlabor (Praxislabor)</option>
+            <option value="gewerbe">Fremdlabor (gewerblich · Preise aus Preisliste bzw. Labor-XML)</option>
+          </select>
+        </label>
+      </div>
+      <p className="klein">Im Kostenvoranschlag lässt sich das Labor je Plan und je Position umstellen (Regler „Laborarbeiten“, →E / →F unter „Leistungen“).</p>
+      <EigenlaborKatalog
+        art="fremd" katalog={fremdlabor} onChange={fremdlaborSpeichern}
         bebText={(nr) => BEB.get(nr.trim().padStart(4, '0'))?.text}
       />
     </div>

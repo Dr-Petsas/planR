@@ -32,7 +32,7 @@ export function Kostenvoranschlag({ plan, einst, kalk }: Props) {
       <Fragment key={z.id}>
         {ueberschrift && <tr className="kv-gliederung"><td colSpan={goz ? 7 : 6}>{ueberschrift}</td></tr>}
         <tr>
-          <td className="mono">{goz && z.ebene === 'GOAE' ? `Ä${z.nr}` : goz ? z.nr : z.ebene === 'MAT' ? '' : z.eigen ?? z.nr}</td>
+          <td className="mono">{goz && z.ebene === 'GOAE' ? `Ä${z.nr}` : goz ? z.nr : z.ebene === 'MAT' ? '' : z.ausXml === 'BEL' ? `BEL ${z.nr}` : z.eigen ?? z.fremd ?? z.nr}</td>
           <td>{z.zahn}</td>
           <td>{z.text}</td>
           <td className="r">{z.anzahl.toLocaleString('de-DE')}</td>
@@ -43,6 +43,14 @@ export function Kostenvoranschlag({ plan, einst, kalk }: Props) {
       </Fragment>
     ))
   }
+
+  // Laborleistungen nach herstellendem Labor (wie im HKP): Praxislabor, danach das gewerbliche Labor
+  const fremd = kalk.labor.filter((z) => z.labor === 'fremd')
+  const eigen = kalk.labor.filter((z) => z.labor !== 'fremd')
+  const rechnung = plan.fremdlabor?.import
+  const laborName = plan.fremdlabor?.name.trim()
+  const laborKopf = (text: string) => <tr className="kv-labor"><td colSpan={6}>{text}</td></tr>
+  const fremdKopf = `Gewerbliches Labor${laborName ? ` ${laborName}` : ''} – ${rechnung ? `laut Kostenvoranschlag/Rechnung ${rechnung.rechnungsnummer} vom ${datum(rechnung.lieferdatum) || rechnung.lieferdatum}` : 'geschätzt, vorläufige Preise'}`
 
   return (
     <article className="kv-blatt">
@@ -90,10 +98,15 @@ export function Kostenvoranschlag({ plan, einst, kalk }: Props) {
 
       {kalk.labor.length > 0 && (
         <section>
-          <h2>2. Zahntechnische Leistungen (geschätzt)</h2>
+          <h2>2. Zahntechnische Leistungen{rechnung && !eigen.length ? '' : ' (geschätzt)'}</h2>
           <table className="kv-tabelle">
             <thead><tr><th>BEB</th><th>Zahn</th><th>Leistung</th><th className="r">Anz.</th><th className="r">Einzel</th><th className="r">Betrag</th></tr></thead>
-            <tbody>{zeilen(kalk.labor, false)}</tbody>
+            <tbody>
+              {fremd.length > 0 && eigen.length > 0 && laborKopf('Praxislabor')}
+              {zeilen(eigen, false)}
+              {fremd.length > 0 && laborKopf(fremdKopf)}
+              {zeilen(fremd, false)}
+            </tbody>
             <tfoot>
               <tr><td colSpan={5}>Summe Labor netto</td><td className="r">{euro(kalk.summeLaborNetto)}</td></tr>
               <tr><td colSpan={5}>zzgl. {einst.mwst} % MwSt.</td><td className="r">{euro(kalk.mwst)}</td></tr>
@@ -130,7 +143,7 @@ export function Kostenvoranschlag({ plan, einst, kalk }: Props) {
       {plan.bemerkung && <section><h2>Bemerkungen</h2><p className="kv-bemerkung">{plan.bemerkung}</p></section>}
 
       <section className="kv-hinweise">
-        <p>Dieser Kostenvoranschlag beruht auf dem heutigen Befund. Die tatsächlichen Kosten können abweichen, wenn sich im Verlauf der Behandlung ein anderer Aufwand ergibt. Die zahntechnischen Leistungen sind geschätzt (Grundlage: {BEB_NAME}{plan.regler.laborAufschlag ? `, ${plan.regler.laborAufschlag > 0 ? '+' : ''}${plan.regler.laborAufschlag} %` : ''}); berechnet werden die tatsächlich entstandenen Kosten nach § 9 GOZ. Überschreiten diese die Schätzung um mehr als 20 %, werden Sie vorher informiert.</p>
+        <p>Dieser Kostenvoranschlag beruht auf dem heutigen Befund. Die tatsächlichen Kosten können abweichen, wenn sich im Verlauf der Behandlung ein anderer Aufwand ergibt. Die zahntechnischen Leistungen sind geschätzt (Grundlage: {BEB_NAME}{plan.regler.laborAufschlag ? `, ${plan.regler.laborAufschlag > 0 ? '+' : ''}${plan.regler.laborAufschlag} %` : ''}); berechnet werden die tatsächlich entstandenen Kosten nach § 9 GOZ.{rechnung ? ` Die Leistungen des gewerblichen Labors stehen mit den Preisen seines Kostenvoranschlags ${rechnung.rechnungsnummer}.` : ''} Überschreiten diese die Schätzung um mehr als 20 %, werden Sie vorher informiert.</p>
         <p>Ob und in welcher Höhe Ihre private Krankenversicherung, Beihilfe oder Zusatzversicherung die Kosten erstattet, richtet sich nach Ihrem Vertrag. Eine Erstattung kann nicht zugesichert werden; bitte reichen Sie diesen Kostenvoranschlag vor Behandlungsbeginn dort ein.</p>
         <p>Der Kostenvoranschlag ist gültig bis {gueltigBis(plan.datum, einst.gueltigMonate)}.</p>
       </section>
