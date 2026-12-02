@@ -43,6 +43,26 @@ function ohneLabor(befunde: { nr: string; zahnGebiet: string }[], positionen: Po
     .map((b) => `${b.nr}@${b.zahnGebiet}`)
 }
 
+const MODELL_BEB = new Set(['0001', '0002', '0004', '0021'])
+const istModell = (p: Position) => (p.ebene === 'BEL' && (p.nr === '0010' || p.nr === '0051')) || (p.ebene === 'BEB' && MODELL_BEB.has(p.nr))
+const istArtikulator = (p: Position) => (p.ebene === 'BEL' && p.nr === '0120') || (p.ebene === 'BEB' && /^040[1-5]$/.test(p.nr))
+const kieferIm = (gebiet: string) => (['OK', 'UK'] as const).filter((k) => gebiet.split(/[,\s-]+/).some((t) => t === k || (/^\d\d$/.test(t) && kieferVon(t) === k)))
+
+/**
+ * Konventionelle Abformung: Zu privater zahntechnischer Arbeit (BEB am Zahn oder Kiefer, ohne Wiederherstellungen) gehören das
+ * Arbeitsmodell im Kiefer, ein zweites Modell als Gegenkiefer und der Artikulator. Das Implantatmodell BEB 0018 allein reicht nicht.
+ */
+function ohneModell(positionen: Position[]): string[] {
+  const arbeit = positionen.filter((p) => p.ebene === 'BEB' && !p.id.startsWith('rep-') && !istModell(p) && !istArtikulator(p) && !/^(0009|0018)$/.test(p.nr))
+  const kiefer = (['OK', 'UK'] as const).filter((k) => arbeit.some((p) => kieferIm(p.zahn).includes(k)))
+  if (!kiefer.length) return []
+  const modelle = positionen.filter(istModell)
+  const out = kiefer.filter((k) => !modelle.some((p) => kieferIm(p.zahn).includes(k))).map((k) => `kein Arbeitsmodell ${k}`)
+  if (modelle.reduce((s, p) => s + p.anzahl * Math.max(1, kieferIm(p.zahn).length), 0) < 2) out.push('kein Gegenkiefermodell')
+  if (!positionen.some(istArtikulator)) out.push('kein Artikulator')
+  return out
+}
+
 /** Wiederherstellungen ohne Labor: Klammer aktivieren, Krone, Brücke oder Implantatkrone wiedereinsetzen */
 const OHNE_LABOR_RICHTIG = new Set(['6.0', '6.8-krone', '6.8-bruecke', '7.4'])
 
@@ -88,6 +108,11 @@ describe('Labor vollständig: Befunde mit Laboranteil führen zahntechnische Lei
       const p = plan(b)
       const r = regelversorgungErmitteln(p.zaehne, { ...regelOptionen(p), ...opt })
       melde(`Regel ${name}`, ohneLabor(r.befunde, r.positionen))
+      // Erneuerte implantatgetragene Prothese (7.5): Verbindungselement und Sekundärteleskop haben ihr Laborstück am Implantat
+      for (const [z, k] of Object.entries(b)) {
+        const stueck = k === 'sow' ? '3027' : k === 'stw' ? '3001' : ''
+        if (stueck && !r.positionen.some((x) => x.ebene === 'BEB' && x.nr === stueck && x.zahn === z)) funde.push(`Regel ${name}: ${k} an ${z} ohne BEB ${stueck}`)
+      }
     }
   })
 
@@ -117,6 +142,7 @@ describe('Labor vollständig: Befunde mit Laboranteil führen zahntechnische Lei
           if (honorar && !hatLabor) funde.push(`TP ${k}@${z} (B ${b}, ${labor}, ${abformung}): Honorar am Zahn, kein Labor`)
           melde(`TP ${k}@${z} (B ${b}, ${labor}, ${abformung}) ohne Preis`, [...new Set(ohnePreis)])
           melde(`TP ${k}@${z} (B ${b}, ${labor}, ${abformung})`, ohneLabor(fertig.befunde, fertig.positionen))
+          if (abformung === 'abdruck') melde(`TP ${k}@${z} (B ${b}, ${labor}, Abdruck)`, ohneModell(fertig.positionen))
         }
       }
     }
@@ -151,6 +177,7 @@ describe('Labor vollständig: Befunde mit Laboranteil führen zahntechnische Lei
         const ohnePreis = [...new Set(e.positionen.filter((x) => istLabor(x) && !x.betrag).map((x) => `${x.ebene} ${x.nr}`))]
         melde(`Auftrag „${text}“ ohne Preis`, ohnePreis)
         melde(`Auftrag „${text}“`, ohneLabor(r.plan.befunde, r.plan.positionen))
+        if (r.plan.abformung !== 'scan') melde(`Auftrag „${text}“`, ohneModell(r.plan.positionen))
         const soll = /Eigenlabor/.test(zusatz) ? 'praxis' : 'gewerbe'
         if (r.plan.einstellungen.labor !== soll) funde.push(`Auftrag „${text}“: Labor ${r.plan.einstellungen.labor} statt ${soll}`)
         const falsch = /Eigenlabor/.test(zusatz) ? e.summen.fremdNetto : e.summen.eigenNetto

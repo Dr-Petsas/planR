@@ -7,6 +7,14 @@ import { OBERKIEFER, UNTERKIEFER } from './zahnschema'
  */
 export type LaborWeg = 'vollanatomisch' | 'zirkon-teleskop' | 'zirkon-teleskop-verblendet'
 
+/** Brückenglied, auch implantatgetragen oder adhäsiv */
+export const GLIED = /^(S?B|AB)[VM]?$|^ZAB$/
+/**
+ * Festsitzende Arbeit am Zahn (Krone, Teilkrone, Veneer, Inlay, Brücke, Adhäsivflügel, Wurzelkappe): ihr Arbeitsmodell ist
+ * das Sägemodell. Teleskope und Prothesenzähne gehören nicht dazu. Gilt im HKP wie im Privat-ZE-Planer.
+ */
+export const FESTSITZEND = /^(S?K|PK|VE|ZA$|ZAS$|ZAB$|I\d|C\d|ONK?|S?B|AB|A$|R$)/
+
 const IMPLANTAT_BEFUND = new Set(['i', 'ix', 'sk', 'skw', 'sb', 'sbw', 'se', 'sew', 'so', 'sow', 'st', 'stw'])
 
 function reiheVon(zahn: string) {

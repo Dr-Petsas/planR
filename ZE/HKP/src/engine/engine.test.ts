@@ -1321,7 +1321,9 @@ describe('Therapieplanung nach den Berechnungsbeispielen des Kompendiums', () =>
     const { r, plan } = planen({ 16: 'k', 15: 'f', 14: 'k', 24: 'k', 25: 'f', 26: 'f', 27: 'k' }, { 15: 'E', 25: 'E', 26: 'E' })
     expect(leist(r, 'GOZ')).toEqual(['5070 15', '5070 25-26', '5210 OK'])
     expect(leist(r, 'BEMA')).toEqual(['7b'])
-    expect(leist(r, 'BEB')).toEqual(['4001 OK', '6001 OK', '6003 OK ×3', '6311 OK', '6312 OK ×3'])
+    // 02.12.2026 (H1): Die private Prothese hatte beim Abdruck kein Modell und keinen Artikulator – die Modelle der Brücken
+    // (BEL 0010, 0051, 0120) fallen mit den Brücken weg. Neu: Modell OK, Gegenkiefermodell, Mittelwertartikulator.
+    expect(leist(r, 'BEB')).toEqual(['0002', '0002 OK', '0402', '4001 OK', '6001 OK', '6003 OK ×3', '6311 OK', '6312 OK ×3'])
     expect(nrs(r.befunde)).toEqual(['2.1', '2.2', '2.7'])
     expect(berechnen(plan, LISTEN).versorgungsart).toBe('andersartig')
   })

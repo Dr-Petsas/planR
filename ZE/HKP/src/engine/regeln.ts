@@ -3,6 +3,7 @@ import { reparaturenAnwenden } from './reparaturen'
 import { implantatPositionen, supraAlsRegelversorgung } from './implantat'
 import { abformungAnwenden, implantatAbformung, interimScannen } from './abformung'
 import { TP_ZUORDNUNG, therapieplanAnwenden } from './therapie'
+import { modelleErgaenzen } from './modelle'
 import { ADHAESIV_NICHT_ANGENOMMEN, adhaesivPlanung, type AdhaesivBruecke } from './adhaesiv'
 import {
   FEHLEND, KRONE_NOETIG, OBERKIEFER, TEILKRONE_NOETIG, UNTERKIEFER, VERSORGUNG_NOETIG,
@@ -862,6 +863,12 @@ function regelRechnen(zaehne: Record<string, ZahnZeilen>, optionen: RegelOptione
         positionen.push(pos('BEB', '0018', kiefer), pos('BEB', '4001', kiefer), pos('BEB', '6001', kiefer), pos('BEB', '6003', kiefer, ersetzt),
           pos('BEB', '6311', kiefer), pos('BEB', '6312', kiefer, ersetzt))
       }
+      // Laborstück zum Verbindungselement bzw. Sekundärteleskop der neuen Prothese, wie bei der Planung in Zeile TP (SO: BEB 3027,
+      // ST: BEB 3001). Bis 02.12.2026 stand am Implantat nur das Abutment (BEB 4421).
+      for (const z of reihe) {
+        if (kuerzel(zaehne[z]) === 'sow') positionen.push(pos('BEB', '3027', z))
+        else if (kuerzel(zaehne[z]) === 'stw') positionen.push(pos('BEB', '3001', z))
+      }
       hinweise.push(`${kiefer === 'OK' ? 'Oberkiefer' : 'Unterkiefer'}: Implantatgetragene Prothesenkonstruktion (Befund 7.5) – Leistungen nach GOZ/BEB vorgeschlagen, bitte prüfen. Natürliche Pfeiler (tw) werden gesondert geplant.`)
     }
     if (reihe.some((z) => IMPLANTAT_ERNEUERUNG.has(kuerzel(zaehne[z])) && !supraRegel.has(z)))
@@ -963,5 +970,7 @@ export function therapieAnwenden(
   // Interimsprothese nach Intraoralscan: sie hat keine zweite Abformung und keine Funktionsabformung, der Scan ersetzt die Erstabformung
   const interimKiefer = (['OK', 'UK'] as const).filter((k) => (k === 'OK' ? plan.weitere?.interimOK : plan.weitere?.interimUK))
   const interim = abformung === 'scan' || plan.abformungProthese === 'scan' ? interimScannen(abf.positionen, interimKiefer) : { positionen: abf.positionen, hinweise: [] }
-  return { ...r, positionen: interim.positionen, hinweise: [...r.hinweise, ...imp.hinweise, ...abf.hinweise, ...interim.hinweise] }
+  // Abdruck oder noch offen: private Laborarbeit bekommt Arbeitsmodell, Gegenkiefermodell und Artikulator (beim Scan: abformung.ts)
+  const positionen = abformung === 'scan' ? interim.positionen : modelleErgaenzen(interim.positionen, mitR)
+  return { ...r, positionen, hinweise: [...r.hinweise, ...imp.hinweise, ...abf.hinweise, ...interim.hinweise] }
 }

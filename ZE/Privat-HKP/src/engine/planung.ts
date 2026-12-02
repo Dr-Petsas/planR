@@ -4,7 +4,7 @@ import { KOMPONENTEN, implantatsystem, type Komponente } from '../data/implantat
 import { brueckenBereiche, pfeilerIm } from './bruecken'
 import { DIGITAL, DIGITAL_BEB } from './digital'
 import { kronenEinheiten } from './material'
-import { bebDerPlanung, bebFront } from '../../../HKP/src/engine/tpAmtlich'
+import { FESTSITZEND, GLIED, bebDerPlanung, bebFront } from '../../../HKP/src/engine/tpAmtlich'
 
 export const ABUTMENTS: { id: ImplantatAngaben['abutment']; titel: string }[] = [
   { id: 'standard', titel: 'konfektioniert (Titan)' },
@@ -87,13 +87,11 @@ export const ZUORDNUNG: Record<string, { goz: string; anker?: string; beb: strin
   SBM: { goz: '', beb: ['2351', '2612'] },
 }
 
-const GLIED = /^(S?B|AB)[VM]?$|^ZAB$/
 const PROTHESENZAHN = /^(S?EO?|SO)$/
 const STEGZAHN = /^S?EO$/
 const GESCHIEBE = /^S?K[VM]?O$/
 const PFEILERKRONE = /^(S?K|PK|ZA$|ZAS$|S?T)/
 const IMPLANTAT = /^S(K|T|O)|^ZAS$/
-const FESTSITZEND = /^(S?K|PK|VE|ZA$|ZAS$|ZAB$|I\d|C\d|ONK?|S?B|AB|A$|R$)/
 const VENEER = /^VEK?$/
 
 export interface PlanungsErgebnis {
@@ -233,7 +231,8 @@ export function planen(zaehne: Record<string, Zahn>, abformung: Abformung, impla
       if (IMPLANTAT.test(k)) pos('GOZ', '9050', z, 2)
       if (k === 'R') {
         pos('GOZ', '5030', z)
-        if (!stegAnker.has(z)) pos('BEB', '2181', z)
+        // auch als Steganker: die Kappe trägt den Steg (HKP: BEB 2181 am Steganker). Bis 02.12.2026 fehlte sie dort.
+        pos('BEB', '2181', z)
         continue
       }
       const zuo = ZUORDNUNG[k]
@@ -284,6 +283,13 @@ export function planen(zaehne: Record<string, Zahn>, abformung: Abformung, impla
       if (zahnlos) {
         pos('GOZ', kiefer === 'OK' ? '5220' : '5230', kiefer)
         pos('GOZ', kiefer === 'OK' ? '5180' : '5190', kiefer)
+        // Funktionsabformung „mit individuellem Löffel“ (GOZ 5180/5190) und Kieferrelation: Löffel, Basis und Bisswall kommen aus
+        // dem Labor, wie bei der Kassen-Totalprothese (BEL 0211, 0213, 0220). Wird das Implantat offen abgeformt, ist der Löffel
+        // für die Implantatversorgung (BEB 1108, weiter unten) der Löffel dieses Kiefers.
+        const implantatLoeffel = abformung === 'abdruck' && implantat.loeffel === 'offen' && sitz.some((z) => IMPLANTAT.test(P(z)))
+        if (!implantatLoeffel) pos('BEB', '1006', kiefer)
+        pos('BEB', '1002', kiefer)
+        pos('BEB', '1111', kiefer)
         pos('BEB', '6001', kiefer)
         pos('BEB', '6002', kiefer, n)
         pos('BEB', '6301', kiefer)

@@ -381,15 +381,21 @@ describe('Golden Master: Kassen-HKP Abrechnungsstabilität', () => {
           'BEB:0223@OK-Front×1=31.00',
           'BEB:4421@21×1=41.00',
           'MAT:@21×1=106.00',
+          // 02.12.2026 (H2, bestätigt von Michael Petsas): Die Implantatkrone der Planung hatte bei konventioneller Abformung
+          // kein Modell – der Ausnahmefall darüber führt BEL 0010, 0051 und 0120. Neu: Sägemodell, Gegenkiefermodell und
+          // Mittelwertartikulator, 48,15 € netto = 51,52 € mit 7 % USt. Festzuschuss, BEMA und GOZ sind unverändert.
+          'BEB:0021@OK×1=23.00',
+          'BEB:0002×1=10.40',
+          'BEB:0402×1=14.75',
           'MAT:@21×1.3=1.11',
         ],
         summen: {
           bema: 22.5,
-          eigenanteil: 267.95,
+          eigenanteil: 319.47,
           festzuschuss: 372.37,
-          gesamt: 640.32,
+          gesamt: 691.84,
           goz: 286.92,
-          labor: 330.9,
+          labor: 382.42,
         },
         versorgungsart: 'andersartig',
       },

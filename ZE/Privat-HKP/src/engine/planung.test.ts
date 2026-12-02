@@ -176,7 +176,10 @@ describe('Privatplanung', () => {
     const z: Record<string, Zahn> = {}
     for (const t of ['17', '16', '15', '14', '13', '12', '11', '21', '22', '23', '24', '25', '26', '27']) z[t] = { B: 'f', TP: 'E' }
     const r = planen(z, 'abdruck', undefined, 'abdruck')
-    expect(r.positionen.some((p) => p.nr === '1006' || p.nr === '0004')).toBe(false)
+    // 02.12.2026 (P3): Die Funktionsabformung bekommt ihren Löffel (BEB 1006, einmal). Die zweite Abformung bleibt aus:
+    // kein Überabdruck (GOZ 5170), kein Modell nach Überabformung (BEB 0004), kein zweiter Löffel.
+    expect(r.positionen.some((p) => p.nr === '0004' || p.nr === '5170')).toBe(false)
+    expect(r.positionen.filter((p) => p.nr === '1006').map((p) => `${p.zahn}×${p.anzahl}`)).toEqual(['OK×1'])
     expect(r.hinweise.some((h) => h.includes('zahnlos') && h.includes('5180/5190'))).toBe(true)
   })
 

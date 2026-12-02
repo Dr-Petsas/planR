@@ -1,7 +1,7 @@
 import type { Ebene, Position, ZahnZeilen } from '../types'
 import type { RegelErgebnis } from './regeln'
 import { befundOhneStrich, brueckenBereiche, pfeilerIm } from './bruecken'
-import { bebDerPlanung, bebFront } from './tpAmtlich'
+import { GLIED, bebDerPlanung, bebFront } from './tpAmtlich'
 import { FEHLEND, KRONE_NOETIG, OBERKIEFER, UNTERKIEFER, imVerblendbereich, istFrontzahn, istWeisheitszahn, kieferVon } from './zahnschema'
 
 /**
@@ -65,8 +65,6 @@ export const TP_ZUORDNUNG: Record<string, { goz: string; gozAnker?: string; beb:
   SBM: { goz: '', beb: ['2351', '2612'] },
 }
 
-/** Brückenglied, auch implantatgetragen oder adhäsiv */
-const GLIED = /^(S?B|AB)[VM]?$|^ZAB$/
 /** ersetzter Zahn einer Prothese, auch über einem Steg oder auf einem Implantat-Verbindungselement */
 const PROTHESENZAHN = /^(S?EO?|SO)$/
 /** ersetzter Zahn über einem Steg */
@@ -375,6 +373,8 @@ export function therapieplanAnwenden(regel: RegelErgebnis, zaehne: Record<string
       entfernen((p) => p.zahn === z && (
         (p.ebene === 'BEMA' && (ZAHN_BEMA.test(p.nr) || (andersZ && p.nr === '19'))) ||
         (p.ebene === 'BEL' && ZAHN_BEL.test(p.nr)) ||
+        // Verbindungselement der erneuerten Implantatprothese (Befund sow): weicht die Planung ab, bringt sie ihr eigenes Laborstück
+        (R[z] === 'SO' && p.ebene === 'BEB' && p.nr === '3027') ||
         (!!regelGozBeb && ((p.ebene === 'GOZ' && (p.nr === regelGozBeb.goz || p.nr === regelGozBeb.gozAnker)) || (p.ebene === 'BEB' && regelGozBeb.beb.includes(p.nr))))))
       if (andersZ) {
         const stifte = positionen.filter((p) => p.zahn === z && p.ebene === 'BEMA' && /^18[ab]$/.test(p.nr))
