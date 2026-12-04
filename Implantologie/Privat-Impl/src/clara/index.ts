@@ -9,7 +9,8 @@ import { implantatkoerper } from '../data/implantatkoerper'
 import { euro, kalkulieren, type Kalkulation } from '../engine/berechnung'
 import { ALLE_ZAEHNE, regionVon } from '../engine/zahnschema'
 import { neuerPlan, STANDARD_EINSTELLUNGEN } from '../planNeu'
-import type { Einstellungen, GlobalOptionen, ImplantatDetail, Patient, Plan, Region, RegionOptionen } from '../types'
+import type { Einstellungen, GlobalOptionen, ImplantatDetail, Patient, Plan, Region, RegionOptionen, Regler } from '../types'
+import { ANALOG_KATALOG } from '../data/analog-katalog'
 import { REGION_NAME, REGIONEN } from '../types'
 
 export type { Plan, Kalkulation }
@@ -410,3 +411,27 @@ export function implVersorgungSatz(z: ImplZusammenfassung): string {
 }
 
 export { euro }
+
+// ── Optimierungsberatung für Clara (Michael 04.12.2026: "Hast du an die 9100 nach dem Sinuslift gedacht? … 9140 oder
+// 9090 unter der Voraussetzung, dass …"). Nur lesen und rechnen, ändert keine Rechenlogik.
+
+/** Denselben Plan in einer Variante rechnen: andere Regler, zusätzliche Maßnahmen je Region oder global. */
+export function implVariante(
+  plan: Plan,
+  variante: { regler?: Partial<Regler>; regionen?: Partial<RegionOptionen>; global?: Partial<GlobalOptionen> },
+  einstellungen: Partial<Einstellungen> = {},
+): Kalkulation {
+  const einst: Einstellungen = { ...STANDARD_EINSTELLUNGEN, ...einstellungen, praxis: { ...STANDARD_EINSTELLUNGEN.praxis, ...einstellungen.praxis } }
+  const p: Plan = {
+    ...plan,
+    regler: { ...plan.regler, ...variante.regler },
+    global: { ...plan.global, ...variante.global },
+    regionen: Object.fromEntries(Object.entries(plan.regionen).map(([r, o]) => [r, { ...o, ...variante.regionen }])) as Plan['regionen'],
+  }
+  return kalkulieren(p, einst)
+}
+
+/** Analog-/Exotenkatalog des Implantat-Planers (mit Vergleichsziffer, Beleg, PKV-Haltung, Risiko). */
+export function implAnalogKatalog() {
+  return ANALOG_KATALOG.map((a) => ({ ...a, vergleich: a.vergleich.map((v) => ({ ...v })) }))
+}
