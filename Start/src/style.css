@@ -757,6 +757,9 @@ body.planr-app.plan-offen .kopf-rechts > .plan-pdf { margin-left: auto; flex: 0 
 body.planr-app.plan-offen .kopf-rechts > .plan-pdf + .plan-mail { margin-left: 0; }
 body.planr-app.plan-offen .kopf-rechts > .konto { margin-left: auto; flex: 0 0 auto; }
 body.planr-app.plan-offen .kopf-rechts > .plan-mail + .konto { margin-left: 0; }
+/* Die Kopfzeile scrollt waagerecht (overflow-x) und schneidet damit alles ab, was nach unten herausragt. Das Kontomenü
+   hängt deshalb im offenen Plan am Fenster statt an der Zeile, sonst zeigt der Avatar-Klick nur einen Scrollbalken. */
+body.planr-app.plan-offen .konto-menu { position: fixed; top: 56px; right: 12px; z-index: 60; }
 /* Übersicht: dieselbe Zeile wie der offene Plan, Avatar rechts in der Reihe. */
 @media (min-width: 841px) {
   body.planr-app:not(.plan-offen) .kopf {
