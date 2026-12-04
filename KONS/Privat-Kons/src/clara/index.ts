@@ -5,6 +5,7 @@
  * Zahn- und Flächenerkennung wie im Füllungs-MKV-Planer (KONS/MKV/src/clara).
  */
 import { BEFUND_KUERZEL, konsHinweis, type KonsArt } from '../befund01'
+import { ZUSAETZE } from '../data/katalog'
 import { euro, rechnen } from '../engine/kons'
 import { ALLE_ZAEHNE } from '../engine/zahnschema'
 import { neuerPlan, STANDARD_EINSTELLUNGEN } from '../planNeu'
@@ -357,3 +358,31 @@ export const VEREINBARUNG_TEXT: Record<Vereinbarungsart, string> = {
 }
 
 export { euro }
+
+// ── Optimierungsberatung für Clara (Michael 04.12.2026: "Optimierungsberatung … auch Exoten nennen, sicher handeln
+// und begründen, besonders Analogpositionen"). Nur lesen und rechnen, ändert keine Rechenlogik: derselbe Katalog
+// und dieselbe Engine wie im Planer.
+
+/** Zusatzleistungen aus dem Katalog (mit Quelle), auf Wunsch nur die zu einer Therapie. */
+export function konsZusaetze(therapie?: Therapie) {
+  return ZUSAETZE.filter((z) => !therapie || z.therapien.includes(therapie)).map((z) => ({ ...z, therapien: [...z.therapien] }))
+}
+
+/** Denselben Plan in einer Variante rechnen: anderer Faktor, andere Stufe, zusätzlich gewählte Zusatzleistungen. */
+export function konsVariante(
+  plan: Plan,
+  variante: { faktor?: number; stufe?: 1 | 2 | 3; zusatz?: string[] },
+  einstellungen: Partial<Einstellungen> = {},
+): Rechnung {
+  const einst = { ...STANDARD_EINSTELLUNGEN, ...einstellungen, praxis: { ...STANDARD_EINSTELLUNGEN.praxis, ...einstellungen.praxis } }
+  const p: Plan = {
+    ...plan,
+    regler: {
+      ...plan.regler,
+      ...(variante.faktor != null ? { faktor: variante.faktor } : {}),
+      ...(variante.stufe ? { stufe: variante.stufe } : {}),
+    },
+    zaehne: Object.fromEntries(Object.entries(plan.zaehne).map(([k, z]) => [k, { ...z, zusatz: [...(z.zusatz ?? []), ...(variante.zusatz ?? [])] }])),
+  }
+  return rechnen(p, einst)
+}
