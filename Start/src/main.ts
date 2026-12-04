@@ -16,7 +16,7 @@ import { abmelden, anmeldePopup, anmeldePopupEntfernen, ausPickadoc, benutzerBlo
 import { planArbeit, planGespraechVergessen, planKiZug, planNameGesucht } from './arbeitClient'
 import { zuordnungOeffnen } from './zuordnungSeite'
 import { kastenSatz, OK, schemaVon, UK, type Kasten, type KastenGruppe } from './kasten'
-import { claraDa, spracheDa, dauerStufen, dauerText, geschlecht, kalenderErlaubt, motivFuerPlan, motivPasst, slotBadge, terminKurz, uhrZeiger, type TerminGrund, type TerminMotiv } from './termin'
+import { claraDa, dauerStufen, dauerText, geschlecht, kalenderErlaubt, motivFuerPlan, motivPasst, slotBadge, terminKurz, uhrZeiger, type TerminGrund, type TerminMotiv } from './termin'
 import { trainingOeffnen } from './training'
 import { schritteOeffnen } from './schritteSeite'
 import { PAKETE, PRO_PLAN } from './paket'
@@ -276,7 +276,6 @@ const versandUrl = (url: string) => {
   return u.toString()
 }
 const LUPE = PFEIL('M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.5 15.5 20 20')
-const MIKRO = PFEIL('M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3')
 const DELFIN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M2 13.2C3.2 12.4 4 11.6 5 10.6 7.6 7.8 11.4 6.2 15 6.8L15.6 4.6 17.2 7.4C19.4 8.4 20.6 10.4 21 12.4L23 11.2 22 14.2 22.6 16.6 20.2 14.8C19.2 13.2 17.4 12 15 11.7 12 11.4 9 12.4 7 14.4L6 17 5.2 14.5C4 14.5 2.8 14.1 2 13.2Z"/><circle cx="6.4" cy="11.7" r=".65" fill="#fff"/></svg>'
 const ZAHN = PFEIL('M7.5 3C5 3 3.5 5 3.5 7.6c0 2.3 1 3.9 1.5 6.3.5 2.4.8 7.1 2.5 7.1 1.6 0 1.7-4.5 2.7-6.4.4-.8.9-1.1 1.8-1.1s1.4.3 1.8 1.1c1 1.9 1.1 6.4 2.7 6.4 1.7 0 2-4.7 2.5-7.1.5-2.4 1.5-4 1.5-6.3C20.5 5 19 3 16.5 3 14.6 3 13.6 4 12 4s-2.6-1-4.5-1Z')
 
@@ -1888,7 +1887,6 @@ function zeichnen() {
         ${ich.konto.email.toLowerCase() === 'superuser@pickadoc.de' ? '<a class="import-knopf" href="#probe-eingang">Kunden</a>' : ''}
         <button type="button" class="import-knopf" data-importe title="Hochgeladene Pläne: Original und Ergebnis – und neuen Plan importieren">Importe</button>
         <button type="button" class="import-knopf" data-training title="HKPs hochladen, eigene GOZ-Analogpositionen, Labor- und Materialpreise"><span>KI-Training</span></button>
-        ${spracheDa(ich.clara) ? `<button type="button" class="import-knopf" data-clara-dialog title="Assistentin: Handy koppeln">${MIKRO}<span>${esc(assistentin)}</span></button>` : ''}
         <button type="button" class="neu-knopf mit-symbol" data-import-neu title="${pvsQuelle() ? `Patient in ${esc(pvsQuelle())} suchen: Befund ansehen, neuen Plan erstellen oder HKP übernehmen` : 'Patient suchen und neuen Plan erstellen'} – jeder Plan gehört zu einem Patienten">${LUPE}<span class="chip-lang">Patientensuche</span><span class="chip-kurz">Suche</span></button>
         </div>
         ${kontoMenu({ name: ich.konto.name || ich.konto.email, email: ich.konto.email, admin: ich.konto.admin, abo: aboText(ich), foto: `/api/profil/foto?v=${fotoStand}`, rechnungen: ich.konto.admin && ich.abo === 'planr' })}
@@ -2083,7 +2081,6 @@ function zeichnen() {
     void zuordnungOeffnen()
   })
   app.querySelector<HTMLButtonElement>('[data-training]')?.addEventListener('click', () => { if (!probeStoppt('Das KI-Training')) trainingOeffnen({ admin: !!ich.konto.admin }) })
-  app.querySelector<HTMLButtonElement>('[data-clara-dialog]')?.addEventListener('click', () => void claraZeigen())
   app.querySelector<HTMLButtonElement>('[data-rechnungen]')?.addEventListener('click', () => void rechnungenZeigen())
   app.querySelector<HTMLButtonElement>('[data-sudo-ende]')?.addEventListener('click', () => {
     void fetch('/api/probe/sudo', { method: 'DELETE' }).then(() => { location.href = '/#probe-eingang' })
@@ -2515,13 +2512,6 @@ async function einrichtungZeigen(bridgeLaden = false) {
     geaendert: () => void einstellungenLaden().then(zeichnen),
     importieren: () => app.querySelector<HTMLButtonElement>('[data-import-neu]')?.click(),
   })
-}
-
-async function claraZeigen() {
-  const { claraLaden, claraOeffnen } = await import('./clara')
-  const stand = await claraLaden()
-  if (stand?.assistantName) assistentin = stand.assistantName
-  claraOeffnen({ admin: ich.konto.admin, voll: ich.clara === 'voll', stand, geaendert: (n) => { assistentin = n; zeichnen() } })
 }
 
 async function rechnungenZeigen() {
