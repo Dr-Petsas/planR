@@ -10,7 +10,7 @@ import { einwilligungAendern, werbungAktiv, werbungStarten } from './werbung'
 
 /** Öffentliche Startseite von PlanR für Besucher ohne Anmeldung. */
 
-const DIKTAT = '„Clara, HKP für Frau Berger: 14 bis 16 Brücke, 26 Krone – Vollkeramik.“'
+const DIKTAT = '„HKP für Frau Berger: 14 bis 16 Brücke, 26 Krone – Vollkeramik.“'
 
 let laeuft = 0
 
@@ -431,7 +431,7 @@ function dokuWahlStarten(wurzel: HTMLElement) {
 export function homepage(app: HTMLElement) {
   document.body.classList.add('hp-body')
   document.documentElement.classList.add('hp-html')
-  document.title = 'PlanR – HKP erstellen per Sprach-KI'
+  document.title = 'PlanR – HKP erstellen mit KI-Chat'
   if (app.dataset.ssr === 'homepage' && app.querySelector('.hp')) {
     delete app.dataset.ssr
   } else {

@@ -5,9 +5,9 @@ import { DOKU_MONAT, PAKETE, PRO_PLAN, TESTABO_PLAENE, TESTABO_TAGE } from './pa
 
 export const CLARA_SCHRITTE = ['Befund', 'Regelversorgung', 'Festzuschuss', 'BEMA', 'GOZ', 'BEL II', 'Begründung']
 export const CLARA_ZUSTAENDE = [
-  { id: 'listening', zustand: 'Ich höre zu', unter: 'Patient und Befund sagen', hinweis: '„HKP für Frau Berger …“' },
+  { id: 'listening', zustand: 'Schreib mir', unter: 'Patient und Befund schreiben', hinweis: '„HKP für Frau Berger …“' },
   { id: 'thinking', zustand: 'Sie rechnet …', unter: 'Befund · Zuschüsse · Regler', hinweis: '' },
-  { id: 'speaking', zustand: 'Sie spricht', unter: 'Plan steht · 4.380 €', hinweis: '„Soll ich ihn ins PVS geben?“' },
+  { id: 'speaking', zustand: 'Sie antwortet', unter: 'Plan steht · 4.380 €', hinweis: '„Soll ich ihn ins PVS geben?“' },
 ]
 
 const PVS = ['Dampsoft DS-Win', 'CGM Z1.PRO', 'DENSoffice', 'ivoris', 'VISIdent', 'Linudent', 'jedes PVS mit VDDS-Schnittstelle']
@@ -35,7 +35,7 @@ export const PLANR = PAKETE.planr_clara.monat
 const symbol = (pfade: string) =>
   `<span class="hp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${pfade}</svg></span>`
 const IKONEN = {
-  mikro: symbol('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v3.5M8.5 20.5h7"/>'),
+  chat: symbol('<path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z"/><path d="M8 9.5h8M8 12.5h5"/>'),
   regler: symbol('<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle cx="8" cy="18" r="2.2"/>'),
   zahn: symbol('<path fill="currentColor" stroke="none" d="M8.2 6.2c0-2.2 1.2-3.8 2.4-3.8.8 0 1.3.8 1.6 1.5.3-.7.8-1.5 1.6-1.5 1.2 0 2.4 1.6 2.4 3.8 0 1.7-.3 3.4-.8 5-.4 1.2-1 2.3-1.8 2.3-.7 0-.9-.8-1.1-2-.2-1.3-.5-1.9-1.3-1.9s-1.1.6-1.3 1.9c-.2 1.2-.4 2-1.1 2-.8 0-1.4-1.1-1.8-2.3-.5-1.6-.8-3.3-.8-5z"/>'),
   praxis: symbol('<path d="M4 20.5V9.2L12 4l8 5.2v11.3"/><path d="M9.5 20.5v-5.2h5v5.2"/><path d="M12 8.2v3.6M10.2 10h3.6"/>'),
@@ -200,10 +200,9 @@ export const HTML = `
     <nav id="hp-menue">
       <a href="#hkp">HKP</a>
       <a href="#plaene">Alle Pläne</a>
-      <a href="#sprach-ki">Sprach-KI</a>
+      <a href="#chat">Chat</a>
       <a href="#spielwiese">Kalkulator</a>
       <a href="#pvs">Ins PVS</a>
-      <a href="#doku">Doku</a>
       <a href="#kette">Kette</a>
       <a href="#anyconnect">AnyConnect</a>
       <a href="#preise">Preise</a>
@@ -216,27 +215,27 @@ export const HTML = `
   <section class="hp-hero" id="top">
     <div class="hp-glow"></div>
     <div class="hp-hero-text">
-      <p class="hp-eyebrow">PlanR · Heil- und Kostenpläne mit Sprach-KI</p>
+      <p class="hp-eyebrow">PlanR · Heil- und Kostenpläne mit KI-Chat</p>
       <h1>Ab sofort macht <span class="hp-verlauf">HKP erstellen</span> Spaß.</h1>
-      <p class="hp-lead">Per Sprach-KI: <b>Patient nennen, Befund sagen</b> – deine KI-Assistentin Clara (Name frei wählbar) erstellt den HKP und errechnet den <b>maximalen Umsatz</b> deiner Praxis.
+      <p class="hp-lead">Im Chat: <b>Patient nennen, Befund schreiben</b> – deine KI-Assistentin Clara (Name frei wählbar) erstellt den HKP und errechnet den <b>maximalen Umsatz</b> deiner Praxis.
         Praxisindividuell und vorbereitet für Dampsoft, Z1.PRO und DENSoffice.</p>
       <p class="hp-gestern"><s>HKP outsourcen für teuer Geld</s> war gestern.</p>
       <div class="hp-ctas">
         <a class="hp-knopf hp-knopf-pink" href="#buchen-clara">Jetzt starten</a>
-        <a class="hp-knopf" href="#sprach-ki">So geht's per Sprache</a>
+        <a class="hp-knopf" href="#chat">So geht's im Chat</a>
       </div>
       <p class="hp-klein">Schon Kunde? <a href="#anmelden">Anmelden mit Benutzername und Passwort</a></p>
     </div>
     <div class="hp-handy">
       <div class="cc-stage">
-        <div class="cc-phone" aria-label="Clara erstellt einen HKP per Sprache">
+        <div class="cc-phone" aria-label="Clara erstellt einen HKP im Chat">
           <div class="cc-phone__notch" aria-hidden="true"></div>
           <div class="cc-flip">
             <div class="cc-flip__inner" data-clara="flip">
               <div class="cc-flip__face cc-flip__face--front">
                 <div class="cc-screen cc-screen--voice clara-phone__screen" data-clara="schirm" data-state="listening">
                   <div class="cp-top">
-                    <small data-clara="unter">Patient und Befund sagen</small>
+                    <small data-clara="unter">Patient und Befund schreiben</small>
                     <h4>Clara<small class="hp-frei">Name frei wählbar</small></h4>
                   </div>
                   <div class="cp-mid">
@@ -245,13 +244,13 @@ export const HTML = `
                       <div class="cp-ring r2"></div>
                       <div class="cp-orb"><div class="cp-wave" aria-hidden="true"><span></span><span></span><span></span></div></div>
                     </div>
-                    <div class="cp-state" data-clara="zustand">Ich höre zu</div>
+                    <div class="cp-state" data-clara="zustand">Schreib mir</div>
                     <div class="cp-hint" data-clara="hinweis"></div>
                     <div class="cp-agents" aria-hidden="true">
                       ${CLARA_SCHRITTE.map((s) => `<span>${s}</span>`).join('')}
                     </div>
                   </div>
-                  <div class="cp-mode" aria-hidden="true"><i class="is-on">🎙 Sprache</i><i>💬 Chat</i></div>
+                  <div class="cp-mode" aria-hidden="true"><i class="is-on">💬 Chat</i></div>
                 </div>
               </div>
               <div class="cc-flip__face cc-flip__face--back">
@@ -261,9 +260,9 @@ export const HTML = `
           </div>
           <div class="cc-flip-labels" aria-hidden="true"><span class="is-voice">Clara</span><span class="is-text">HKP</span></div>
           <div class="mas-phone-dots cc-hero-dots" data-clara="punkte" aria-label="Clara Zustand">
-            <button type="button" class="is-active" data-i="0" aria-label="Hört zu"></button>
+            <button type="button" class="is-active" data-i="0" aria-label="Wartet"></button>
             <button type="button" data-i="1" aria-label="Rechnet"></button>
-            <button type="button" data-i="2" aria-label="Spricht"></button>
+            <button type="button" data-i="2" aria-label="Antwortet"></button>
           </div>
         </div>
       </div>
@@ -340,17 +339,17 @@ export const HTML = `
     </div>
    </div>
   </section>
-  <section class="hp-buehne hp-buehne--sk" id="sprach-ki">
+  <section class="hp-buehne hp-buehne--sk" id="chat">
    <div class="hp-sektion hp-sprachki">
     <div class="hp-sektion-kopf">
-      <p class="hp-eyebrow">HKP per Sprach-KI</p>
-      <h2>Sag es deiner KI-Assistentin Clara (Name frei wählbar). Der Plan steht.</h2>
-      <p>Kein Tippen, kein Nachschlagen, kein Abrechnungsdienst. Du sprichst – sie erstellt den Heil- und Kostenplan und holt das Maximum für deine Praxis heraus.</p>
+      <p class="hp-eyebrow">HKP im Chat</p>
+      <h2>Schreib es deiner KI-Assistentin Clara (Name frei wählbar). Der Plan steht.</h2>
+      <p>Kein Formular, kein Nachschlagen, kein Abrechnungsdienst. Du schreibst – sie erstellt den Heil- und Kostenplan und holt das Maximum für deine Praxis heraus.</p>
     </div>
     <div class="hp-sk">
       <ol class="hp-schritte">
         <li><span>1</span><div><h3>Patient nennen</h3><p>„Clara, HKP für Frau Berger.“ Deine KI-Assistentin Clara (Name frei wählbar) holt die Patientin aus deinem Praxissystem – Kasse, Bonus und Vorgeschichte inklusive.</p></div></li>
-        <li><span>2</span><div><h3>Befund sagen</h3><p>„14 bis 16 Brücke, 26 Krone, Vollkeramik.“ Befund, Regelversorgung, Festzuschüsse und alle Positionen nach BEMA, GOZ und BEL II stehen in Sekunden.</p></div></li>
+        <li><span>2</span><div><h3>Befund schreiben</h3><p>„14 bis 16 Brücke, 26 Krone, Vollkeramik.“ Befund, Regelversorgung, Festzuschüsse und alle Positionen nach BEMA, GOZ und BEL II stehen in Sekunden.</p></div></li>
         <li><span>3</span><div><h3>Maximalen Umsatz errechnen lassen</h3><p>Deine KI-Assistentin Clara (Name frei wählbar) schlägt Zusatzleistungen, Faktor, Eigenlabor und Privatanteil vor – mit Begründungen und Mehrkostenvereinbarung. Du entscheidest per Regler.</p></div></li>
       </ol>
       <div class="hp-buehne-bild hp-buehne-bild--rechts" aria-hidden="true">
@@ -361,7 +360,6 @@ export const HTML = `
             <div class="cc-screen hp-chat">
               <div class="hp-chat-kopf"><span class="hp-chat-orb"></span><div><b>Clara</b><small>Name frei wählbar</small></div></div>
               <div class="hp-sprache">
-                <span class="hp-mic"><i></i><i></i><i></i><i></i><i></i></span>
                 <p data-diktat></p>
               </div>
               <div class="hp-plan" data-plan>
@@ -374,7 +372,7 @@ export const HTML = `
                 <div class="hp-plan-balken"><i data-demo-balken></i></div>
                 <p class="hp-chat-antwort">„Plan steht. Soll ich ihn ins PVS geben?“</p>
               </div>
-              <div class="cp-mode"><i class="is-on">🎙 Sprache</i><i>💬 Chat</i></div>
+              <div class="cp-mode"><i class="is-on">💬 Chat</i></div>
             </div>
           </div>
         </div>
@@ -465,44 +463,6 @@ export const HTML = `
       <li><b>Steht im PVS</b><span>Mit allen Positionen in der Patientenakte – ${PVS_RUECK.map((p) => p.name).join(', ')} und weitere.</span></li>
     </ol>
   </section>
-  <section class="hp-buehne hp-pink" id="doku">
-    <div class="hp-buehne-innen">
-      <div class="hp-buehne-text">
-        <p class="hp-eyebrow">Dokumentation per Sprache</p>
-        <h2>KI-Dokumentation per Headset.</h2>
-        <p>Deine KI-Assistentin Clara (Name frei wählbar) sucht den Patienten, gleicht ihn ab und schreibt dein Diktat als Prosa in die Akte. Direkt in Dampsoft, Z1.PRO und DENSoffice – ohne Kopieren und ohne Einfügen.</p>
-        <ol class="hp-schritte">
-          <li><span>1</span><div><h3>Akte nennen</h3><p>„Clara, ich möchte etwas dokumentieren in die Akte von Frau Berger.“ Der Name ist frei wählbar.</p></div></li>
-          <li><span>2</span><div><h3>Patient abgleichen</h3><p>Deine KI-Assistentin findet die Kartei und nennt Name und Geburtsdatum. Bei zwei Treffern fragt sie, wer gemeint ist.</p></div></li>
-          <li><span>3</span><div><h3>Diktat eintragen</h3><p>„Was soll ich eintragen?“ Du sprichst den Text. Er steht in der Karteikarte, wortgetreu.</p></div></li>
-        </ol>
-      </div>
-      <div class="hp-buehne-bild hp-buehne-bild--pink hp-buehne-bild--rechts" aria-hidden="true">
-        ${FORMEN}
-        <div class="hp-doku-paar">
-        <picture class="hp-picture"><source srcset="/bilder/doku-arzt.webp" type="image/webp"><img class="hp-doku-arzt" src="/bilder/doku-arzt.jpg" width="1280" height="720" loading="lazy" decoding="async" alt=""></picture>
-        <article class="hp-kartei">
-          <header>
-            <small>Karteikarte</small>
-            <b>Berger, Anna</b>
-            <span>geb. 14.03.1968 · gesetzlich</span>
-          </header>
-          <div class="hp-kartei-eintrag">
-            <small>Heute, 10:14 · KI-Assistentin</small>
-            <p>Kontrolle 26. Beschwerdefrei, Krone sitzt, keine Perkussion. Nächster Recall in sechs Monaten.</p>
-          </div>
-          <div class="hp-kartei-eintrag hp-kartei-alt">
-            <small>12.05.2026 · Kontrolle</small>
-            <p>PZR. Gingiva reizlos, Mundhygiene gut.</p>
-          </div>
-          <footer>
-            <span>Dampsoft</span><span>Z1.PRO</span><span>DENSoffice</span>
-          </footer>
-        </article>
-        </div>
-      </div>
-    </div>
-  </section>
   <section class="hp-sektion hp-kette hp-fluss hp-pink" id="kette">
     <div class="hp-sektion-kopf hp-ein">
       <p class="hp-eyebrow">Pickadoc-Ökosystem</p>
@@ -518,7 +478,7 @@ export const HTML = `
         <ol>
           <li>
             <h4>PlanR</h4>
-            <p>Du nennst den Patienten und sagst den Befund. PlanR schreibt den Heil- und Kostenplan: Festzuschüsse, BEMA, GOZ, BEL II und dein Eigenlabor. Praxisindividuell, während der Patient noch im Stuhl sitzt.</p>
+            <p>Du nennst den Patienten und schreibst den Befund. PlanR schreibt den Heil- und Kostenplan: Festzuschüsse, BEMA, GOZ, BEL II und dein Eigenlabor. Praxisindividuell, während der Patient noch im Stuhl sitzt.</p>
           </li>
           <li>
             <h4>Genehmigung</h4>
@@ -578,7 +538,7 @@ export const HTML = `
       <div class="hp-buehne-text">
         <p class="hp-eyebrow">AnyConnect</p>
         <h2>Eine Schnittstelle. Jedes PVS. Beide Richtungen.</h2>
-        <p>AnyConnect ist die universelle Schnittstelle von PlanR. Sie spricht jedes Praxisverwaltungssystem an und kommuniziert mit ihm in beide Richtungen. Du sprichst per Headset mit deiner KI-Assistentin Clara (Name frei wählbar). AnyConnect holt Patient, Befund und Preise aus dem PVS und schreibt den fertigen Plan zurück in die Akte – in Dampsoft, Z1.PRO, DENSoffice und jedem weiteren Programm.</p>
+        <p>AnyConnect ist die universelle Schnittstelle von PlanR. Sie spricht jedes Praxisverwaltungssystem an und kommuniziert mit ihm in beide Richtungen. Du schreibst im Chat mit deiner KI-Assistentin Clara (Name frei wählbar). AnyConnect holt Patient, Befund und Preise aus dem PVS und schreibt den fertigen Plan zurück in die Akte – in Dampsoft, Z1.PRO, DENSoffice und jedem weiteren Programm.</p>
         <p>Im Rahmen der Einrichtung wird die KI mit den Abrechnungen deiner Praxis trainiert. So tritt sie möglichst nahe an die Rechnungsstrukturen heran, die du schon kennst. <b>Analogpositionen und eigene Laborpositionen werden gescannt.</b> PlanR lernt, damit zu arbeiten, und setzt sie in den nächsten Plänen so ein, wie deine Praxis sie abrechnet.</p>
         <ul class="hp-haken">
           <li>Hin: Patient, Befund, Preise und deine eigenen Positionen</li>
@@ -591,15 +551,12 @@ export const HTML = `
         <div class="hp-any">
           <div class="hp-any-kopf">
             <svg viewBox="0 0 220 220" aria-hidden="true">
-              <path d="M48 108c0-38 28-66 62-66s62 28 62 66" fill="none" stroke="#ffd0e2" stroke-width="16" stroke-linecap="round"/>
-              <rect x="28" y="96" width="36" height="58" rx="16" fill="#fff"/>
-              <rect x="156" y="96" width="36" height="58" rx="16" fill="#fff"/>
-              <rect x="34" y="104" width="24" height="42" rx="12" fill="#071a1f"/>
-              <rect x="162" y="104" width="24" height="42" rx="12" fill="#071a1f"/>
-              <path d="M174 154c18 8 28 24 24 42" fill="none" stroke="#3fd8b5" stroke-width="8" stroke-linecap="round"/>
-              <circle cx="190" cy="198" r="10" fill="#ff7aa8"/>
+              <path d="M34 48h152a16 16 0 0 1 16 16v74a16 16 0 0 1-16 16H92l-40 32v-32H34a16 16 0 0 1-16-16V64a16 16 0 0 1 16-16z" fill="#fff"/>
+              <rect x="50" y="80" width="120" height="12" rx="6" fill="#071a1f"/>
+              <rect x="50" y="106" width="80" height="12" rx="6" fill="#3fd8b5"/>
+              <circle cx="186" cy="58" r="10" fill="#ff7aa8"/>
             </svg>
-            <span>Sprache</span>
+            <span>Chat</span>
           </div>
           <article class="hp-any-schirm s1"><b>Dampsoft DS-Win</b><small>Berger, Anna · Akte</small><i></i><i></i></article>
           <article class="hp-any-schirm s2"><b>CGM Z1.PRO</b><small>HKP 14–16 · zurück</small><i></i><i></i></article>
@@ -646,8 +603,8 @@ export const HTML = `
       <h2>Alles, wofür du bisher einen Abrechnungsdienst bezahlt hast.</h2>
     </div>
     <div class="hp-karten">
-      <article class="hp-ein"><h3>${IKONEN.mikro}<span>Diktieren statt tippen</span></h3>
-        <p>„Clara, HKP für Frau Berger: 14 bis 16 Brücke, 26 Krone.“ Der Name ist frei wählbar. Befund, Regelversorgung, Festzuschüsse und Positionen stehen in Sekunden.</p></article>
+      <article class="hp-ein"><h3>${IKONEN.chat}<span>Ein Satz im Chat</span></h3>
+        <p>„HKP für Frau Berger: 14 bis 16 Brücke, 26 Krone.“ Deine KI-Assistentin Clara (Name frei wählbar) macht daraus den Plan. Befund, Regelversorgung, Festzuschüsse und Positionen stehen in Sekunden.</p></article>
       <article class="hp-ein"><h3>${IKONEN.regler}<span>Regler für maximalen Umsatz</span></h3>
         <p>Zusatzleistungen, GOZ-Faktor, Eigenlabor und Privatanteil per Schieberegler – mit Begründungen und Mehrkostenvereinbarung.</p></article>
       <article class="hp-ein"><h3>${IKONEN.zahn}<span>Alle Pläne deiner Praxis</span></h3>
@@ -672,10 +629,6 @@ export const HTML = `
         <ul data-vs-neu>${punkte(vergleich(false).neu)}</ul>
       </div>
     </div>
-    <label class="hp-doku-wahl">
-      <input type="checkbox" data-doku-dazu>
-      <span><b>KI-Sprachdokumentation dazubuchen</b> – ${DOKU_MONAT} € im Monat, kein Preis je Eintrag. Der Monatsbeitrag wird dann ${PLANR + DOKU_MONAT} €.</span>
-    </label>
   </section>
   <section class="hp-sektion hp-fluss" id="preise">
     <div class="hp-stroeme" aria-hidden="true"><span></span><span></span><span class="mobil"></span><span class="mobil"></span></div>
@@ -691,7 +644,7 @@ export const HTML = `
         <p class="hp-preis"><b data-planr-monat>${PLANR} €</b> / Monat</p>
         <p class="hp-volumen" data-planr-hinweis hidden></p>
         <p class="hp-volumen">+ <b>${cent(PRO_PLAN)}</b> je erstelltem Plan</p>
-        <ul><li>Alle Pläne erstellen</li><li>Alle gängigen PVS</li><li>Deine KI-Assistentin Clara (Name frei wählbar) legt die Pläne per Sprache an</li></ul>
+        <ul><li>Alle Pläne erstellen</li><li>Alle gängigen PVS</li><li>Deine KI-Assistentin Clara (Name frei wählbar) legt die Pläne im Chat an</li></ul>
         <a class="hp-knopf hp-knopf-voll" href="#buchen-clara" data-planr-buchen>PlanR buchen</a>
       </article>
       <a class="hp-klammer hp-ein" href="#buchen-test">

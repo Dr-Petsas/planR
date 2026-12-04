@@ -15,7 +15,7 @@ describe('Avatar-Initialen', () => {
 describe('Abo im Konto', () => {
   it('nennt das Paket, ohne einen Betrag zu erfinden', () => {
     expect(aboText({ abo: 'mas' })).toBe('Pickadoc MAS · PlanR ist enthalten')
-    expect(aboText({ abo: 'planr', clara: 'planr' })).toBe('PlanR mit Sprach-KI')
+    expect(aboText({ abo: 'planr', clara: 'planr' })).toBe('PlanR')
     expect(aboText({ abo: 'planr', clara: 'aus' })).toBe('PlanR')
     expect(aboText({})).toBe('Kein Abo hinterlegt')
   })

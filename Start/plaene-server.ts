@@ -4276,7 +4276,7 @@ async function probeLoginAnlegen(req: IncomingMessage, res: ServerResponse) {
     body: JSON.stringify({
       email, passwort: PROBE_PASSWORT, titel: werNamen.titel, vorname: werNamen.vorname, nachname: werNamen.nachname,
       praxis: { name: b0.praxis.name, strasse: b0.praxis.strasse, plz: b0.praxis.plz, ort: b0.praxis.ort },
-      paket: b0.paket, sprachsteuerung: true, doku: true, buchung: b0.id, mandatsreferenz: '',
+      paket: b0.paket, sprachsteuerung: true, doku: false, buchung: b0.id, mandatsreferenz: '',
       testaboBis: b0.testabo?.bis ?? '',
     }),
     signal: AbortSignal.timeout(20_000),

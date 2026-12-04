@@ -52,19 +52,21 @@ describe('Buchung prüfen', () => {
     const r = buchungPruefen({ ...gueltig, pvs: { id: 'xyz' } })
     expect(r.ok).toBe(false)
   })
-  it('nimmt ein Testabo ohne IBAN an und vermerkt PlanR inklusive Sprachupgrade', () => {
+  it('nimmt ein Testabo ohne IBAN an und vermerkt PlanR ohne Sprachupgrade', () => {
     const { sepa: _sepa, ...ohneSepa } = gueltig
     const jetzt = new Date('2026-11-15T08:00:00Z')
     const r = buchungPruefen({ ...ohneSepa, testabo: true, paket: 'planr', doku: false }, jetzt)
     expect(r.ok).toBe(true)
     if (!r.ok) return
     expect(r.buchung.paket).toBe('planr_clara')
-    expect(r.buchung.doku).toBe(true)
+    // Seit 04.12.2026 ohne Sprachdokumentation: PlanR allein hat keine Sprache, also auch keine 89-€-Pauschale.
+    expect(r.buchung.doku).toBe(false)
     expect(r.buchung.sepa.iban).toBe('')
     expect(r.buchung.testabo?.status).toBe('laeuft')
     expect(r.buchung.testabo?.erstellt).toBe(0)
     expect(r.buchung.testabo?.vermerk).toContain('Höchstens 5 Pläne')
-    expect(r.buchung.testabo?.vermerk).toContain('PlanR inkl. Sprachupgrade')
+    expect(r.buchung.testabo?.vermerk).toContain('Testabo PlanR vom')
+    expect(r.buchung.testabo?.vermerk).not.toContain('Sprach')
     expect(r.buchung.testabo?.vermerk).toContain('Keine Lastschrift')
     expect(r.buchung.testabo?.bis.slice(0, 10)).toBe('2026-11-29')
     const info = infoMail(r.buchung, '')

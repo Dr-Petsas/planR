@@ -28,7 +28,7 @@ export interface Buchung {
   doku: boolean
   /** Pickadoc-Konto: sofort angelegt, schon vorhanden (Freischaltung von Hand) oder Anlage fehlgeschlagen */
   konto?: { status: 'angelegt' | 'vorhanden' | 'manuell'; clientId?: string; uid?: string }
-  /** Testabo PlanR inklusive Sprachupgrade: Zeitraum und der Vermerk im Mini-Backend */
+  /** Testabo PlanR: Zeitraum und der Vermerk im Mini-Backend */
   testabo?: TestaboVermerk
   /** probe = Zugang aus der öffentlichen Probe; Stammdaten, KZV und Praxissystem fehlen noch */
   quelle?: 'probe'
@@ -47,7 +47,7 @@ export function probeBuchung(
     id: `B-${jetzt.toISOString().slice(0, 10).replace(/-/g, '')}-${randomBytes(3).toString('hex').toUpperCase()}`,
     eingang: jetzt.toISOString(),
     paket: 'planr_clara',
-    doku: true,
+    doku: false,
     praxis: { name: text(wer.praxis, 160), rechtsform: '', strasse: text(kontakt.anschrift, 120), plz: '', ort: '', telefon: text(kontakt.telefon, 40), email: adresse, website: '', ustId: '' },
     inhaber: { anrede: '', titel: text(wer.titel, 40), vorname: text(wer.vorname, 80), nachname: text(wer.nachname, 80), email: adresse, mobil: '' },
     kzv: { nr: '', abrechnungsnr: '', zahnaerzte: 1, praxen: 1, eigenlabor: false },
@@ -84,12 +84,12 @@ export function testaboAnlegen(jetzt = new Date()): TestaboVermerk {
   return {
     von, bis, status: 'laeuft',
     erstellt: 0,
-    vermerk: `Testabo PlanR inkl. Sprachupgrade vom ${tagText(von)} bis ${tagText(bis)}. Keine Lastschrift. Höchstens ${TESTABO_PLAENE} Pläne.`,
+    vermerk: `Testabo PlanR vom ${tagText(von)} bis ${tagText(bis)}. Keine Lastschrift. Höchstens ${TESTABO_PLAENE} Pläne.`,
   }
 }
 
 const testVermerk = (t: TestaboVermerk, erstellt = t.erstellt ?? 0) =>
-  `Testabo PlanR inkl. Sprachupgrade vom ${tagText(t.von)} bis ${tagText(t.bis)}. Keine Lastschrift. ${erstellt} von ${TESTABO_PLAENE} Plänen erstellt.`
+  `Testabo PlanR vom ${tagText(t.von)} bis ${tagText(t.bis)}. Keine Lastschrift. ${erstellt} von ${TESTABO_PLAENE} Plänen erstellt.`
 
 export const testaboVoll = (b: Buchung | null | undefined) =>
   !!b?.testabo && b.testabo.status === 'laeuft' && (b.testabo.erstellt ?? 0) >= TESTABO_PLAENE
@@ -152,7 +152,7 @@ export function testaboAbschliessen(liste: Buchung[], jetzt = new Date()): { lis
       testabo: {
         ...b.testabo,
         status: 'beendet' as const,
-        vermerk: `Testabo beendet am ${tagText(b.testabo.bis)}. PlanR inkl. Sprachupgrade. Keine Lastschrift erfolgt.`,
+        vermerk: `Testabo beendet am ${tagText(b.testabo.bis)}. PlanR. Keine Lastschrift erfolgt.`,
       },
     }
   })
@@ -251,7 +251,7 @@ export function buchungPruefen(roh: unknown, jetzt = new Date()): { ok: true; bu
     passwort,
     buchung: {
       id: `B-${jetzt.toISOString().slice(0, 10).replace(/-/g, '')}-${randomBytes(3).toString('hex').toUpperCase()}`,
-      eingang: jetzt.toISOString(), paket, doku: testabo || r.doku === true, praxis, inhaber, kzv, pvs, pickadocKonto, benutzer, sepa, hinweis: text(r.hinweis, 1000),
+      eingang: jetzt.toISOString(), paket, doku: r.doku === true, praxis, inhaber, kzv, pvs, pickadocKonto, benutzer, sepa, hinweis: text(r.hinweis, 1000),
       ...(testabo ? { testabo: testaboAnlegen(jetzt) } : {}),
     },
   }
@@ -316,7 +316,7 @@ export function infoMail(b: Buchung, glaeubigerId: string): { betreff: string; t
     ...(b.testabo?.status === 'laeuft' ? [
       'TESTABO',
       `  ${b.testabo.vermerk}`,
-      '  Enthalten: PlanR mit Sprachsteuerung und die KI-Sprachdokumentation.',
+      '  Enthalten: PlanR mit Clara im Chat, ohne Sprache (Sprache gibt es mit Pickadoc MAS).',
       '  Keine Lastschrift in der Testzeit. Danach endet der Zugang.',
     ] : [
       'SEPA-LASTSCHRIFTMANDAT (erteilt online, bestätigt mit dem Namen „' + b.sepa.unterschrift + '“)',

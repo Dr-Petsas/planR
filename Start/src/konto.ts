@@ -16,7 +16,6 @@ export function initialen(name: string): string {
 
 export function aboText(ich: Pick<Ich, 'abo' | 'clara'>): string {
   if (ich.abo === 'mas') return 'Pickadoc MAS · PlanR ist enthalten'
-  if (ich.abo === 'planr' && ich.clara === 'planr') return 'PlanR mit Sprach-KI'
   if (ich.abo === 'planr') return 'PlanR'
   return 'Kein Abo hinterlegt'
 }

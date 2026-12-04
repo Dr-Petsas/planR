@@ -37,14 +37,14 @@ function haken(w: Werte, f: Record<string, string>, name: string, text: string):
 }
 
 /** Seite #buchen, #buchen-clara, #buchen-doku oder #buchen-test */
-export function buchungSeite(app: HTMLElement, dokuAn = false, test = false) {
+export function buchungSeite(app: HTMLElement, _dokuAn = false, test = false) {
   let schritt = 0
   let erreicht = 0
   let fehler: Record<string, string> = {}
   let meldung = ''
   let sendet = false
   const schritte = test ? ['Testabo', 'Praxis', 'KZV & PVS', 'Prüfen & starten'] as const : SCHRITTE
-  const w: Werte = { paket: 'planr_clara', doku: test || dokuAn, 'praxis.rechtsform': 'Einzelpraxis', 'kzv.praxen': '1', 'kzv.zahnaerzte': '1', 'pvs.server': 'server' }
+  const w: Werte = { paket: 'planr_clara', doku: false, 'praxis.rechtsform': 'Einzelpraxis', 'kzv.praxen': '1', 'kzv.zahnaerzte': '1', 'pvs.server': 'server' }
   document.title = test ? 'PlanR 14 Tage testen' : 'PlanR buchen'
   werbungStarten()
   funnelMelden('buchung_start')
@@ -71,14 +71,13 @@ export function buchungSeite(app: HTMLElement, dokuAn = false, test = false) {
     const monat = monatsbeitrag()
     switch (schritt) {
       case 0: return test ? `
-        <h2>PlanR inklusive Sprachupgrade</h2>
-        <p class="bu-text">${TESTABO_TAGE} Tage PlanR mit Sprachsteuerung und KI-Sprachdokumentation, höchstens ${TESTABO_PLAENE} Pläne. In der Testzeit keine Lastschrift. Danach, oder sobald ${TESTABO_PLAENE} Pläne angelegt sind, schließen Sie das reguläre Abo ab.</p>
-        <p class="bu-text">Enthalten sind beide Pakete: PlanR (alle Pläne, alle gängigen PVS, Clara per Sprache) und das Sprachupgrade (Diktat in die Karteikarte, kein Preis je Eintrag).</p>
+        <h2>PlanR testen</h2>
+        <p class="bu-text">${TESTABO_TAGE} Tage PlanR, höchstens ${TESTABO_PLAENE} Pläne. In der Testzeit keine Lastschrift. Danach, oder sobald ${TESTABO_PLAENE} Pläne angelegt sind, schließen Sie das reguläre Abo ab.</p>
+        <p class="bu-text">Enthalten: alle Pläne, alle gängigen PVS und Ihre KI-Assistentin Clara im Chat. Sprache gibt es mit Pickadoc MAS.</p>
         <p class="bu-klein">Kein SEPA-Mandat. Beginn und Ende stehen danach als Vermerk in der Buchung.</p>` : `
         <h2>PlanR</h2>
         <p class="bu-text">${monat} € im Monat${w.doku === true ? ` (${PAKETE.planr_clara.monat} € PlanR und ${DOKU_MONAT} € Sprachdokumentation)` : ''}, plus ${cent(PRO_PLAN)} je erstelltem Plan. Alle Pläne, alle gängigen PVS.</p>
-        ${haken(w, {}, 'doku', `<b>KI-Sprachdokumentation</b> dazubuchen: ${DOKU_MONAT} € im Monat, kein Preis je Eintrag. Das Diktat geht in die Karteikarte. Bei Pickadoc MAS ist das enthalten.`)}
-        <p class="bu-klein">Alle Preise netto zzgl. USt. Der Monatsbeitrag ist jederzeit zum Monatsende kündbar. PlanR ist ein Produkt der Pickadoc GmbH. Pickadoc-MAS-Praxen haben PlanR und die Sprachdokumentation schon inklusive.</p>`
+        <p class="bu-klein">Alle Preise netto zzgl. USt. Der Monatsbeitrag ist jederzeit zum Monatsende kündbar. PlanR ist ein Produkt der Pickadoc GmbH. Pickadoc-MAS-Praxen haben PlanR schon inklusive, dort auch mit Sprache.</p>`
       case 1: return `
         <h2>Ihre Praxis</h2>
         <div class="bu-raster">
@@ -149,7 +148,7 @@ export function buchungSeite(app: HTMLElement, dokuAn = false, test = false) {
     return `
         <h2>${test ? 'Prüfen und Testabo starten' : 'Prüfen und kostenpflichtig buchen'}</h2>
         <dl class="bu-zusammen">
-          <dt>Paket</dt><dd>${test ? `Testabo · PlanR inkl. Sprachupgrade · ${TESTABO_TAGE} Tage bis ${esc(bis)} · keine Lastschrift` : `${esc(PAKETE[paket()].name)} · ${monatsbeitrag()} € / Monat + ${cent(PRO_PLAN)} je Plan${w.doku === true ? ` · davon ${DOKU_MONAT} € Sprachdokumentation, kein Preis je Eintrag` : ''}`}</dd>
+          <dt>Paket</dt><dd>${test ? `Testabo · PlanR · ${TESTABO_TAGE} Tage bis ${esc(bis)} · keine Lastschrift` : `${esc(PAKETE[paket()].name)} · ${monatsbeitrag()} € / Monat + ${cent(PRO_PLAN)} je Plan${w.doku === true ? ` · davon ${DOKU_MONAT} € Sprachdokumentation, kein Preis je Eintrag` : ''}`}</dd>
           <dt>Praxis</dt><dd>${esc(String(w['praxis.name'] ?? ''))}, ${esc(String(w['praxis.strasse'] ?? ''))}, ${esc(String(w['praxis.plz'] ?? ''))} ${esc(String(w['praxis.ort'] ?? ''))}</dd>
           <dt>Inhaber/in</dt><dd>${esc([w['inhaber.titel'], w['inhaber.vorname'], w['inhaber.nachname']].filter(Boolean).join(' '))} · Anmeldung mit ${esc(String(w['inhaber.email'] ?? ''))}</dd>
           <dt>KZV</dt><dd>${esc(kzv ? `${kzv.kurz}` : '')} · Abrechnungsnummer ${esc(String(w['kzv.abrechnungsnr'] ?? ''))}</dd>
@@ -168,10 +167,10 @@ export function buchungSeite(app: HTMLElement, dokuAn = false, test = false) {
     return `<aside class="bu-leiste">
       <b>${test ? 'Testabo' : esc(p.name)}</b>
       <span class="bu-preis">${test ? `0 € <small>/ ${TESTABO_TAGE} Tage</small>` : `${monat} € <small>/ Monat</small>`}</span>
-      ${test ? '<span class="bu-volumen">PlanR inkl. Sprachupgrade</span>' : w.doku === true ? `<span class="bu-volumen">${p.monat} € PlanR + ${DOKU_MONAT} € Sprachdokumentation</span>` : ''}
+      ${test ? '<span class="bu-volumen">PlanR</span>' : w.doku === true ? `<span class="bu-volumen">${p.monat} € PlanR + ${DOKU_MONAT} € Sprachdokumentation</span>` : ''}
       ${test ? '' : `<span class="bu-volumen">+ ${cent(PRO_PLAN)} je Plan</span>
       <p>Bei 20 Plänen im Monat: ${cent(monat + 20 * PRO_PLAN)}</p>`}
-      <ul>${test ? '<li>PlanR und Sprachupgrade zusammen</li><li>Keine Lastschrift in der Testzeit</li><li>Danach endet der Zugang</li>' : '<li>Alle Pläne, alle gängigen PVS</li><li>Jederzeit zum Monatsende kündbar</li>'}</ul>
+      <ul>${test ? '<li>Alle Pläne, Clara im Chat</li><li>Keine Lastschrift in der Testzeit</li><li>Danach endet der Zugang</li>' : '<li>Alle Pläne, alle gängigen PVS</li><li>Jederzeit zum Monatsende kündbar</li>'}</ul>
       <p class="bu-klein">Fragen? <a href="tel:+4921130293035">0211 3029 3035</a></p>
     </aside>`
   }
@@ -189,7 +188,7 @@ export function buchungSeite(app: HTMLElement, dokuAn = false, test = false) {
         <button type="button" class="bu-pfeil" data-sprung="${schritt + 1}" aria-label="Weiter"${schritt >= schritte.length - 1 ? ' disabled' : ''}>→</button>
       </nav>
       <p class="bu-schritt-name">${schritt + 1} von ${schritte.length} · ${schritte[schritt]}</p>
-      ${schritt > 0 ? `<p class="bu-preiszeile">${test ? `${TESTABO_TAGE} Tage PlanR inkl. Sprachupgrade · keine Lastschrift` : `${monat} € plus ${cent(PRO_PLAN)} je Plan${w.doku === true ? ` · davon ${DOKU_MONAT} € Sprachdokumentation` : ''}`}</p>` : ''}`
+      ${schritt > 0 ? `<p class="bu-preiszeile">${test ? `${TESTABO_TAGE} Tage PlanR · keine Lastschrift` : `${monat} € plus ${cent(PRO_PLAN)} je Plan${w.doku === true ? ` · davon ${DOKU_MONAT} € Sprachdokumentation` : ''}`}</p>` : ''}`
   }
 
   function zeichnen() {

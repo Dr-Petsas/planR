@@ -19,7 +19,7 @@ import { kastenSatz, OK, schemaVon, UK, type Kasten, type KastenGruppe } from '.
 import { claraDa, spracheDa, dauerStufen, dauerText, geschlecht, kalenderErlaubt, motivFuerPlan, motivPasst, slotBadge, terminKurz, uhrZeiger, type TerminGrund, type TerminMotiv } from './termin'
 import { trainingOeffnen } from './training'
 import { schritteOeffnen } from './schritteSeite'
-import { DOKU_MONAT, PAKETE, PRO_PLAN } from './paket'
+import { PAKETE, PRO_PLAN } from './paket'
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 const STATUS: Record<string, string> = {
@@ -807,8 +807,8 @@ function aboKarte(): string {
           <button type="button" data-abo-zu aria-label="Schließen">✕</button>
         </div>
         <p class="abo-text">${aboWegen
-          ? `Im Probe-Zugang importieren Sie Pläne und sehen sie im Planer. Einrichtung, Zuordnung, KI-Training und Patientensuche gibt es mit dem Abo: ${PAKETE.planr_clara.monat} € PlanR plus ${DOKU_MONAT} € Sprachdokumentation im Monat, ${PRO_PLAN.toLocaleString('de-DE', { minimumFractionDigits: 2 })} € je Plan. Ihre importierten Pläne bleiben.`
-          : `${t.erstellt} von ${t.max} Plänen sind angelegt. Weitere Pläne gibt es mit dem regulären Abo: ${PAKETE.planr_clara.monat} € PlanR plus ${DOKU_MONAT} € Sprachdokumentation im Monat, ${PRO_PLAN.toLocaleString('de-DE', { minimumFractionDigits: 2 })} € je Plan. Die Praxisdaten aus dem Testabo bleiben.${bis}`}</p>
+          ? `Im Probe-Zugang importieren Sie Pläne und sehen sie im Planer. Einrichtung, Zuordnung, KI-Training und Patientensuche gibt es mit dem Abo: ${PAKETE.planr_clara.monat} € PlanR im Monat, ${PRO_PLAN.toLocaleString('de-DE', { minimumFractionDigits: 2 })} € je Plan. Ihre importierten Pläne bleiben.`
+          : `${t.erstellt} von ${t.max} Plänen sind angelegt. Weitere Pläne gibt es mit dem regulären Abo: ${PAKETE.planr_clara.monat} € PlanR im Monat, ${PRO_PLAN.toLocaleString('de-DE', { minimumFractionDigits: 2 })} € je Plan. Die Praxisdaten aus dem Testabo bleiben.${bis}`}</p>
         ${feld('sepa.inhaber', 'Kontoinhaber', 'autocomplete="cc-name"')}
         ${feld('sepa.iban', 'IBAN', 'spellcheck="false" autocomplete="off" placeholder="DE00 0000 0000 0000 0000 00"')}
         ${feld('sepa.bic', 'BIC (optional)', 'autocomplete="off"')}

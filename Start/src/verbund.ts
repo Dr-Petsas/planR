@@ -27,7 +27,7 @@ export async function verbundLaden(): Promise<void> {
 
 export function verbundBlock(): string {
   if (!stand) return ''
-  const hinweis = '<p class="pvs-info">Gekoppelte Praxen arbeiten in PlanR gemeinsam: dieselben Pläne und HKPs, eine Bridge auf dem Praxisserver und eine Sprach-App fürs Handy. Abgerechnet wird jede Praxis weiter für sich.</p>'
+  const hinweis = '<p class="pvs-info">Gekoppelte Praxen arbeiten in PlanR gemeinsam: dieselben Pläne und HKPs, eine Bridge auf dem Praxisserver und dieselbe KI-Assistentin. Abgerechnet wird jede Praxis weiter für sich.</p>'
   if (stand.gast) {
     const g = stand.gast
     return `<fieldset class="katalog"><legend>Praxen koppeln</legend>
@@ -98,7 +98,7 @@ export function verbundVerdrahten(form: HTMLElement, neuZeichnen: () => void, me
   form.querySelectorAll<HTMLButtonElement>('[data-verbund-loesen]').forEach((b) => b.addEventListener('click', () => {
     const gast = b.dataset.verbundLoesen || ''
     const name = gast ? stand?.gaeste.find((g) => g.clientId === gast)?.name || 'diese Praxis' : stand?.gast?.name || 'die andere Praxis'
-    if (!confirm(`Kopplung mit ${name} lösen? Danach arbeiten beide Praxen wieder mit eigener Ablage, eigener Bridge und eigener Sprach-App-Zuordnung.`)) return
+    if (!confirm(`Kopplung mit ${name} lösen? Danach arbeiten beide Praxen wieder mit eigener Ablage, eigener Bridge und eigener KI-Assistentin.`)) return
     void schritt(async () => {
       const d = await apiJson('/api/verbund', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(gast ? { gast } : {}) })
       if (!d.ok) return melden(d.meldung || 'Entkoppeln hat nicht geklappt.')
