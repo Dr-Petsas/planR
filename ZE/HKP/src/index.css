@@ -994,6 +994,7 @@ button.bf-zelle.b { cursor: pointer; }
   .eigenlabor-katalog { border-left: 0; }
   .es-block { border: 0; }
   .regel-leiste { background: #eaf2fd; border: 0; }
+  .titel-block { padding: 12px 22px 4px; } /* Karte mit Rundung: Titel nicht am Rand */
   .hkp-blatt { border-radius: 14px; box-shadow: 0 2px 4px rgba(20, 20, 40, .06), 0 14px 36px rgba(20, 20, 40, .14); }
   .hinweis { border-radius: 10px; }
   .dialog { padding: 22px 26px; box-shadow: 0 20px 60px rgba(0, 0, 0, .28); }
