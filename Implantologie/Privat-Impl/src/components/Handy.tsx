@@ -66,10 +66,11 @@ export function Seitenleiste({ children }: { children: ReactNode }) {
   useEffect(() => {
     const kopf = ref.current?.parentElement
     if (!kopf || typeof ResizeObserver === 'undefined') return
-    const kopfleiste = kopf.querySelector<HTMLElement>(':scope > .kopfleiste') ?? kopf
-    const setzen = () => document.documentElement.style.setProperty('--kopf-h', `${Math.round(kopfleiste.getBoundingClientRect().height)}px`)
+    // Der ganze Kopfbereich (Kopfleiste und, wo vorhanden, die Summenzeile) steht oben fest. Die Spalten darunter bekommen
+    // genau den Rest der Fensterhöhe, sonst rollt zusätzlich die ganze Seite und rechts erscheint ein zweiter Rollbalken.
+    const setzen = () => document.documentElement.style.setProperty('--kopf-h', `${Math.ceil(kopf.getBoundingClientRect().height)}px`)
     const beobachter = new ResizeObserver(setzen)
-    beobachter.observe(kopfleiste)
+    beobachter.observe(kopf)
     setzen()
     return () => beobachter.disconnect()
   }, [])

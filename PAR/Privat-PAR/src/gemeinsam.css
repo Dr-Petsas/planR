@@ -115,6 +115,9 @@ html.thema-sophie { --akzent: #2b6fd6; --akzent-dunkel: #1c4f9e; --akzent-hell: 
     position: sticky; top: var(--kopf-h, 56px); box-sizing: border-box;
     height: calc(100vh - var(--kopf-h, 56px)); max-height: none; overflow: auto; padding: 12px 0 28px; box-shadow: none;
   }
+  /* Einzelner Planer mit KI-Zeile unten (fest, 84 px Abstand am body): die Spalten enden über ihr, damit die Seite selbst nicht rollt */
+  html.planr-kizeile .kopfbereich:has(> .seitenleiste) ~ .arbeitsflaeche > .editor,
+  html.planr-kizeile .kopfbereich:has(> .seitenleiste) ~ .arbeitsflaeche > .vorschau { height: calc(100vh - var(--kopf-h, 56px) - 84px); }
   .editor .zs-reihe { grid-template-columns: var(--zs-kopf, 40px) repeat(16, minmax(22px, 1fr)); }
   .editor .zs-feld { font-size: 11px; }
   .seitenleiste.in-spalte { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
