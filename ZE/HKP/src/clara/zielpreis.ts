@@ -102,3 +102,19 @@ export function aufZielpreis(plan: HkpPlan, ziel: number, praxis: PraxisListen =
     min, max, ziel, unterMin: ziel < min - 0.005, ueberMax: ziel > max + 0.005, hinweise: b.hinweise,
   }
 }
+
+/**
+ * Abrechnungs-Tutor für Clara (Michael 05.12.2026: "der muss alle Fragen beantworten und analysieren können"):
+ * denselben Plan mit anderen Reglern rechnen (Zusatzleistungs-Stufe, Honorarfaktor, Privat-Laborstufe). Nur lesen und
+ * rechnen, ändert keine Rechenlogik: derselbe Rechner wie beim Wunsch-Eigenanteil.
+ */
+export function hkpVariante(planRoh: HkpPlan, stand: Partial<ReglerStand>, praxis: PraxisListen = {}): { plan: HkpPlan; ergebnis: Ergebnis; hinweise: string[] } {
+  const plan = planNormalisieren(planRoh)
+  const e = plan.einstellungen
+  const r = rechner(plan, praxis)
+  const x = r({
+    gozZusatzStufe: e.gozZusatzStufe ?? 0, honorarFaktor: e.honorarFaktor ?? 0, eigenKasseProzent: e.eigenKasseProzent ?? 100,
+    eigenPrivatStufe: e.eigenPrivatStufe ?? 0, eigenPrivatAufschlag: e.eigenPrivatAufschlag ?? 0, ...stand,
+  })
+  return { plan: fuellstandWie(planRoh, x.plan), ergebnis: x.ergebnis, hinweise: x.hinweise }
+}

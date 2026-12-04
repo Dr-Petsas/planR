@@ -127,3 +127,12 @@ export function privatZeEntwurf(auftragText: string, befund: Befund, optionen: P
   const hinweise = r.hinweise.filter((h) => AUS_DEM_AUFTRAG.test(h) && !NUR_KASSE.test(h))
   return { status: 'ok', plan, kalkulation, zusammenfassung: zusammenfassen(plan, kalkulation), hinweise: [...hinweise, ...kalkulation.hinweise] }
 }
+
+// ── Abrechnungs-Tutor für Clara (Michael 05.12.2026: "der muss alle Fragen beantworten und analysieren können").
+// Nur lesen und rechnen, ändert keine Rechenlogik: derselbe Rechner und dieselben Stufen wie die Regler im Planer.
+export { GOZ_STUFEN as ZE_GOZ_STUFEN, LABOR_STUFEN as ZE_LABOR_STUFEN } from '../engine/zusatz'
+
+/** Denselben Plan mit anderen Reglern rechnen: GOZ-Zusatzstufe, Faktor, Laborstufe. */
+export function zeVariante(plan: Plan, regler: Partial<Plan['regler']>, einstellungen: Partial<Einstellungen> = {}): Kalkulation {
+  return kalkulieren({ ...plan, regler: { ...plan.regler, ...regler } }, { ...STANDARD_EINSTELLUNGEN, ...einstellungen })
+}
