@@ -118,10 +118,55 @@ public static class DensPfad
         return null;
     }
 
+    /// <summary>
+    /// DENSoffice-Profil-ini aller Windows-Benutzer, zuletzt geschriebene zuerst. DENSoffice schreibt beim
+    /// Anmelden in diese Datei, auch den gewählten Mandanten (AKTUELL).
+    /// </summary>
+    public static List<string> ProfilInis()
+    {
+        var liste = new List<string>();
+        var up = Environment.GetEnvironmentVariable("USERPROFILE");
+        if (!string.IsNullOrWhiteSpace(up)) liste.Add(Path.Combine(up, ProfilRel));
+        try
+        {
+            var benutzer = Path.Combine((Environment.GetEnvironmentVariable("SystemDrive") ?? "C:") + "\\", "Users");
+            liste.AddRange(Directory.EnumerateDirectories(benutzer).Select(p => Path.Combine(p, ProfilRel)));
+        }
+        catch { }
+        var zeit = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in liste)
+        {
+            try { if (!zeit.ContainsKey(p) && File.Exists(p)) zeit[p] = File.GetLastWriteTimeUtc(p); }
+            catch { }
+        }
+        return zeit.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).ToList();
+    }
+
+    /// <summary>
+    /// Die ini, mit der zuletzt jemand an diesem Rechner in DENSoffice angemeldet war, sofern ihr Mandant
+    /// hier wirklich erreichbar ist (Datenbank, Module, sysdat.ini). Sonst null; dann gilt wie bisher die ini
+    /// aus agent.json. Praxis Ackermann (04.12.2026): Der zweite Mandant User_Ti stand nur in der Profil-ini,
+    /// die Bridge las die ini aus der Installation und blieb auf der ersten Datenbank.
+    /// </summary>
+    public static string? AngemeldeteIni(IEnumerable<string>? profile = null)
+    {
+        foreach (var p in profile ?? ProfilInis())
+        {
+            try
+            {
+                if (File.Exists(Aufloesen(p).Sysdat)) return p;
+            }
+            catch { }
+        }
+        return null;
+    }
+
     public static string? Ini(string? konfigDensIni = null)
     {
         var fest = Environment.GetEnvironmentVariable("DENS_OFFICE_INI");
         if (!string.IsNullOrEmpty(fest)) return fest;
+        var angemeldet = AngemeldeteIni();
+        if (angemeldet is not null) return angemeldet;
         foreach (var p in Kandidaten(konfigDensIni))
         {
             try { if (File.Exists(p)) return p; }
@@ -163,25 +208,38 @@ public static class DensPfad
         var iniPfad = Ini(konfigDensIni) ?? @"C:\Dens\DensOffice\Module\Ini\DENSoffice.ini";
         try
         {
-            var cfg = IniLesen(iniPfad);
-            var basis = cfg["DENS-OFFICE"];
-            var mandanten = cfg["MANDANTEN"];
-            var tenantRoh = Environment.GetEnvironmentVariable("DENS_TENANT") ?? mandanten["AKTUELL"];
-            var tenant = int.Parse(tenantRoh).ToString();
-            var bank = mandanten["DBPATH" + tenant];
-            var module = Environment.GetEnvironmentVariable("DENS_MODULE_DIR") ?? basis["MODULPATH"];
-            var central = Environment.GetEnvironmentVariable("DENS_SYSDAT_INI") ?? Path.Combine(basis["ZENTRALPATH"], "DB", "sysdat.ini");
-            var sichtbar = AufFesterPlatte(bank, module, Laufwerke());
-            if (sichtbar is null)
-                throw new InvalidOperationException("Mandantendatenbank oder lokale DENS-Module fehlen");
-            if (sichtbar.Value.Bank.StartsWith(@"\\", StringComparison.Ordinal))
-                throw new InvalidOperationException("DENS verlangt einen identisch zugeordneten Laufwerkspfad statt UNC");
-            return new DensInstallConfig(sichtbar.Value.Bank, sichtbar.Value.Module, central, iniPfad, tenant);
+            return Aufloesen(iniPfad);
         }
         catch (Exception exc)
         {
             throw new DensReadError("DENS-Installationskonfiguration ungültig: " + exc.Message);
         }
+    }
+
+    /// <summary>Mandant, Datenbank, Module und sysdat.ini aus genau dieser ini; wirft, wenn etwas fehlt.</summary>
+    public static DensInstallConfig Aufloesen(string iniPfad)
+    {
+        var cfg = IniLesen(iniPfad);
+        var basis = cfg["DENS-OFFICE"];
+        var mandanten = cfg["MANDANTEN"];
+        var tenantRoh = Environment.GetEnvironmentVariable("DENS_TENANT") ?? mandanten["AKTUELL"];
+        var tenant = int.Parse(tenantRoh).ToString();
+        var bank = mandanten["DBPATH" + tenant];
+        var module = Environment.GetEnvironmentVariable("DENS_MODULE_DIR") ?? basis["MODULPATH"];
+        var central = Environment.GetEnvironmentVariable("DENS_SYSDAT_INI") ?? Path.Combine(basis["ZENTRALPATH"], "DB", "sysdat.ini");
+        var sichtbar = AufFesterPlatte(bank, module, Laufwerke());
+        if (sichtbar is null)
+            throw new InvalidOperationException("Mandantendatenbank oder lokale DENS-Module fehlen");
+        if (sichtbar.Value.Bank.StartsWith(@"\\", StringComparison.Ordinal))
+            throw new InvalidOperationException("DENS verlangt einen identisch zugeordneten Laufwerkspfad statt UNC");
+        return new DensInstallConfig(sichtbar.Value.Bank, sichtbar.Value.Module, central, iniPfad, tenant);
+    }
+
+    /// <summary>Name des Mandanten (NAMEn) zur Nummer, für das Protokoll; leer, wenn unbekannt.</summary>
+    public static string MandantName(DensInstallConfig cfg)
+    {
+        try { return IniLesen(cfg.Profile)["MANDANTEN"].TryGetValue("NAME" + cfg.Tenant, out var n) ? n : ""; }
+        catch { return ""; }
     }
 
     public static DensLockManagerConfig LockManagerConfig(string? konfigDensIni = null)

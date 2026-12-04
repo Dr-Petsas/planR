@@ -12,9 +12,15 @@ namespace PlanR.Bridge.Dens;
 /// </summary>
 public sealed class DensConnector : IConnector
 {
-    readonly string patientFile;
-    readonly string bank;
+    string patientFile;
+    string bank;
     readonly string? konfigDensIni;
+    // Ohne festen Patientenpfad folgt der Connector dem Mandanten, mit dem DENSoffice zuletzt angemeldet war.
+    readonly bool folgen;
+    readonly object mandantSperre = new();
+
+    /// <summary>Meldungen für das Protokoll der Bridge (Mandantenwechsel).</summary>
+    public Action<string>? Meldung { get; set; }
 
     public DensConnector(string? patientFile = null, string? konfigDensIni = null)
     {
@@ -29,6 +35,25 @@ public sealed class DensConnector : IConnector
             var cfg = DensPfad.InstallationConfig(konfigDensIni);
             bank = cfg.Bank;
             this.patientFile = Path.Combine(bank, "PATIENT.DAT");
+            folgen = true;
+        }
+    }
+
+    /// <summary>Wechselt die Datenbank, wenn in DENSoffice inzwischen ein anderer Mandant gewählt ist.</summary>
+    public void MandantNachfuehren()
+    {
+        if (!folgen) return;
+        DensInstallConfig cfg;
+        try { cfg = DensPfad.InstallationConfig(konfigDensIni); }
+        catch (DensReadError) { return; }   // den Fehler meldet der eigentliche Aufruf
+        lock (mandantSperre)
+        {
+            if (string.Equals(Path.GetFullPath(cfg.Bank).TrimEnd('\\'), Path.GetFullPath(bank).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return;
+            var vorher = bank;
+            bank = cfg.Bank;
+            patientFile = Path.Combine(bank, "PATIENT.DAT");
+            var name = DensPfad.MandantName(cfg);
+            Meldung?.Invoke($"DENSoffice-Mandant gewechselt: {(name.Length > 0 ? name + ", " : "")}Nr. {cfg.Tenant}, Datenbank {bank} (vorher {vorher}, ini {cfg.Profile})");
         }
     }
 
@@ -626,6 +651,7 @@ public sealed class DensConnector : IConnector
         var pfad = qIdx < 0 ? pfadMitQuery : pfadMitQuery[..qIdx];
         var query = qIdx < 0 ? "" : pfadMitQuery[(qIdx + 1)..];
         var m = methode.ToUpperInvariant();
+        MandantNachfuehren();
         if (m == "GET") return Get(pfad, query);
         if (m == "POST") return Post(pfad, body);
         return Fehler(404, "Route nicht gefunden.");
@@ -647,6 +673,18 @@ public sealed class DensConnector : IConnector
                 }
             }
             return (200, new Dictionary<string, object?> { ["stand"] = string.Join('|', teile) });
+        }
+        if (pfad == "/ablage")
+        {
+            // Nur Metadaten: wo DENS Bilder (bilddb, Images) und Dokumente ablegt – keine Inhalte, keine Patientendaten
+            try
+            {
+                var cfg = DensPfad.InstallationConfig(konfigDensIni);
+                var iniOrdner = Path.GetDirectoryName(cfg.Profile) ?? "";
+                var bankOben = Path.GetDirectoryName(cfg.Bank.TrimEnd('\\', '/')) ?? cfg.Bank;
+                return (200, Ablage.Uebersicht(new[] { cfg.Bank, bankOben, cfg.Module, iniOrdner }));
+            }
+            catch (DensReadError exc) { return Fehler(503, exc.Message); }
         }
         if (pfad == "/health")
         {
@@ -691,6 +729,19 @@ public sealed class DensConnector : IConnector
                 { return Fehler(400, string.IsNullOrEmpty(exc.Message) ? "Suchgrenze ist ungültig." : exc.Message); }
             }
             var parts = pfad.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+            // Karteikarte nur lesen (ReplyR): Notizen mit Text bzw. abgerechnete Positionen, im Format der DS-Win-Bridge
+            if (parts.Length == 3 && parts[0] == "patients" && IstZiffern(parts[1]) && parts[2] is "notizen" or "leistungen")
+            {
+                if (queryString.Length > 0) return Fehler(400, "Keine Query-Parameter erlaubt.");
+                if (PatientById(parts[1]) is null) return Fehler(404, "Patient nicht gefunden.");
+                var k = (Dictionary<string, object?>)Native("kartei-lesen", new Dictionary<string, object?> { ["id"] = parts[1] })!;
+                if (parts[2] == "notizen") return (200, new Dictionary<string, object?> { ["entries"] = k["notizen"] });
+                var leistungen = ((List<object?>)k["positionen"]!).OfType<Dictionary<string, object?>>().Select(p => (object?)new Dictionary<string, object?>
+                {
+                    ["date"] = p["date"], ["kind"] = "", ["nr"] = p["nr"], ["text"] = "", ["zahn"] = p["zahn"], ["anzahl"] = p["anzahl"],
+                }).Take(60).ToList();
+                return (200, new Dictionary<string, object?> { ["entries"] = leistungen });
+            }
             if (parts.Length == 5 && parts[0] == "patients" && IstZiffern(parts[1]) && parts[2] == "hkps" && IstZiffern(parts[3]) && parts[4] == "planr")
             {
                 var patient = PatientById(parts[1]);

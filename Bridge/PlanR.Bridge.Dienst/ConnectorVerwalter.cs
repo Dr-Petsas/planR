@@ -175,9 +175,16 @@ public sealed class ConnectorVerwalter : IConnector, IUmschaltbar, IDisposable
                 case "dens":
                 {
                     var ini = string.IsNullOrWhiteSpace(cfg.DensIni) ? null : cfg.DensIni;
-                    var dens = new DensConnector(konfigDensIni: ini);
+                    var dens = new DensConnector(konfigDensIni: ini) { Meldung = log.Info };
                     connector = dens;
                     log.Info($"DENSoffice bereit: {dens.BankPfad}");
+                    try
+                    {
+                        var dc = DensPfad.InstallationConfig(ini);
+                        var name = DensPfad.MandantName(dc);
+                        log.Info($"DENSoffice-Mandant: {(name.Length > 0 ? name + ", " : "")}Nr. {dc.Tenant}, ini {dc.Profile}");
+                    }
+                    catch (DensReadError) { }
                     break;
                 }
                 case "cgm-z1pro":

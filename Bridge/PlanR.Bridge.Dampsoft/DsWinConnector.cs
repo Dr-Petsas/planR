@@ -8,7 +8,8 @@ namespace PlanR.Bridge.Dampsoft;
 /// <summary>1:1-Port von connector_service.py als direkter In-Prozess-Connector.</summary>
 public sealed class DsWinConnector : IConnector
 {
-    static readonly Regex PatientRouteRe = new(@"^/patients/([0-9]{1,5})/(befunde/01|leistungen|hkps|hkps/([0-9]{1,6})/planr)$", RegexOptions.Compiled);
+    static readonly Regex DokumentRouteRe = new(@"^/patients/([0-9]{1,5})/dokumente(?:/([0-9]{1,9}))?$", RegexOptions.Compiled);
+    static readonly Regex PatientRouteRe = new(@"^/patients/([0-9]{1,5})/(befunde/01|leistungen|notizen|hkps|hkps/([0-9]{1,6})/planr)$", RegexOptions.Compiled);
     static readonly Regex PatNrPrefixRe = new(@"^/patients/([0-9]{1,5})(/|$)", RegexOptions.Compiled);
     static readonly Regex HkpImportRe = new(@"^/patients/([0-9]{1,5})/hkps/import$", RegexOptions.Compiled);
     static readonly Regex PlanImportRe = new(@"^/patients/([0-9]{1,5})/plaene/import$", RegexOptions.Compiled);
@@ -127,6 +128,56 @@ public sealed class DsWinConnector : IConnector
     static (int Status, Dictionary<string, object?> Daten) Ok(int status, Dictionary<string, object?> daten) =>
         (status, daten);
 
+    /// <summary>
+    /// Registry-Einträge von Dampsoft/DS-View (HKLM, auch 32-Bit-Zweig), nur Werte, deren Name nach Ablage klingt
+    /// (Pfad, Bild, View, Archiv …), ohne Kennwörter. Zeigt, wo DS-View seine Bilder ablegt.
+    /// </summary>
+    static List<Dictionary<string, object?>> RegistryAblage()
+    {
+        var aus = new List<Dictionary<string, object?>>();
+        var name = new Regex(@"BILD|IMAGE|IMG|ARCHIV|DOKU|VIEW|ROE|XRAY|PFAD|PATH|DIR|DATA|DATEN|ROOT|SERVER", RegexOptions.IgnoreCase);
+        var geheim = new Regex(@"PASS|PWD|KENNWORT|TOKEN|KEY|LIZENZ|LICEN|USER|LOGIN", RegexOptions.IgnoreCase);
+        void Lesen(Microsoft.Win32.RegistryKey k, string pfad, int tiefe)
+        {
+            if (aus.Count > 300 || tiefe > 4) return;
+            foreach (var v in k.GetValueNames())
+            {
+                if (!name.IsMatch(v) || geheim.IsMatch(v)) continue;
+                var wert = k.GetValue(v);
+                if (wert is not string s) continue;
+                aus.Add(new Dictionary<string, object?>(StringComparer.Ordinal) { ["schluessel"] = pfad, ["name"] = v, ["wert"] = s.Length > 200 ? s[..200] : s });
+            }
+            foreach (var u in k.GetSubKeyNames().Take(60))
+            {
+                try { using var uk = k.OpenSubKey(u); if (uk is not null) Lesen(uk, pfad + "\\" + u, tiefe + 1); }
+                catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+            }
+        }
+        foreach (var basis in new[] { @"SOFTWARE\Dampsoft", @"SOFTWARE\WOW6432Node\Dampsoft", @"SOFTWARE\DSView", @"SOFTWARE\WOW6432Node\DSView", @"SOFTWARE\DS-View", @"SOFTWARE\WOW6432Node\DS-View" })
+        {
+            try { using var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(basis); if (k is not null) Lesen(k, @"HKLM\" + basis, 0); }
+            catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+        }
+        return aus;
+    }
+
+    /// <summary>Spaltennamen einer DBF-Datei aus dem Kopf (nur die ersten 8 KB, keine Datensätze).</summary>
+    static IEnumerable<string>? DbfSpalten(string pfad)
+    {
+        if (!pfad.EndsWith(".dbf", StringComparison.OrdinalIgnoreCase)) return null;
+        try
+        {
+            using var f = new FileStream(pfad, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var kopf = new byte[8192];
+            var n = f.Read(kopf, 0, kopf.Length);
+            var namen = new List<string>();
+            for (var o = 32; o + 32 <= n && kopf[o] != 0x0D; o += 32)
+                namen.Add(System.Text.Encoding.ASCII.GetString(kopf, o, 11).Split('\0')[0].Trim());
+            return namen;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     Dictionary<string, object?> Patient(string number, HashSet<int>? z)
     {
         var (zeile, mehrdeutig) = DbfTabelle.NachNummer(_patientDbf, _encoding, number);
@@ -235,6 +286,20 @@ public sealed class DsWinConnector : IConnector
             });
         }
 
+        if (pathPart == "/ablage")
+        {
+            // Nur Metadaten (Ordner, Tabellen-/Spaltennamen, Ablage-Einträge aus Ini-Dateien), um Bilder/Dokumente zu finden
+            if (queryPart.Length > 0) return Fehler(400, "Keine Query-Parameter erlaubt.");
+            var oben = Path.GetDirectoryName(_root.TrimEnd('\\', '/')) ?? _root;
+            var pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+            var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            var pd = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+            var wurzeln = new[] { _daten, _root, oben, @"C:\DSVIEW", @"D:\DSVIEW", Path.Combine(pf86, "Dampsoft"), Path.Combine(pf, "Dampsoft"), Path.Combine(pd, "Dampsoft") };
+            var u = Ablage.Uebersicht(wurzeln, DbfSpalten);
+            u["registry"] = RegistryAblage();
+            return Ok(200, u);
+        }
+
         if (pathPart == "/praxen")
         {
             try
@@ -246,6 +311,24 @@ public sealed class DsWinConnector : IConnector
             }
             catch (Exception ex) when (ex is IOException or InvalidOperationException or DbfError)
             { return Fehler(503, "Praxisdaten momentan nicht lesbar."); }
+        }
+
+        var dm = DokumentRouteRe.Match(pathPart);
+        if (dm.Success)
+        {
+            // Patientendokumente (QMDOC), nur lesen: Liste oder eine Datei des eigenen Patienten
+            if (queryPart.Length > 0) return Fehler(400, "Keine Query-Parameter erlaubt.");
+            try
+            {
+                var row = Patient(dm.Groups[1].Value, z);
+                var patNr = Convert.ToString(row["patientNumber"])!;
+                if (!dm.Groups[2].Success) return Ok(200, DsWinDokumente.Liste(_root, patNr, _encoding));
+                var datei = DsWinDokumente.Datei(_root, patNr, dm.Groups[2].Value, _encoding);
+                return datei is not null ? Ok(200, datei) : Fehler(404, "Dokument nicht gefunden oder Dateityp nicht erlaubt.");
+            }
+            catch (PraxisFehler err) { return Fehler(404, err.Message); }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or DbfError or UnauthorizedAccessException or FormatException)
+            { return Fehler(503, "Dokumente momentan nicht lesbar."); }
         }
 
         var pm = PatientRouteRe.Match(pathPart);
@@ -263,6 +346,8 @@ public sealed class DsWinConnector : IConnector
                     return Ok(200, DsWinBefund.ReadFindings(_daten, patNr, praxis, _encoding));
                 if (sub == "leistungen")
                     return Ok(200, DsWinLeistungen.Lesen(_daten, patNr, praxis, _encoding));
+                if (sub == "notizen")
+                    return Ok(200, DsWinNotizen.Lesen(_daten, patNr, _encoding));
                 if (sub == "hkps")
                     return Ok(200, new Dictionary<string, object?>(StringComparer.Ordinal) { ["items"] = DsWinHkp.ListPlans(_daten, patNr, praxis, _encoding) });
                 var hkpNum = int.Parse(pm.Groups[3].Value, CultureInfo.InvariantCulture);

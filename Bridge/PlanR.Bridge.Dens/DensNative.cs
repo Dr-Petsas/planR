@@ -208,6 +208,7 @@ public sealed class DensNative
                 "service-catalog-add" => ServiceCatalogAdd(data),
                 "privat-hkp" => PrivatHkp(data),
                 "documentation" => Dokumentation(data),
+                "kartei-lesen" => KarteiLesen(data),
                 "leistung" => Leistung(data),
                 "lab-catalog" => LabCatalog(),
                 "lab-catalog-add" => LabCatalogAdd(data),
@@ -1954,6 +1955,75 @@ public sealed class DensNative
             if (tx) d_trabortA(task);
             d_freeallA(task);
         }
+    }
+
+    /// <summary>
+    /// Karteikarte eines Patienten nur lesen (für ReplyR): Notizen mit Text und abgerechnete Positionen.
+    /// Jeder Eintrag ist ein Satz 10008 mit der Patienten-id am Anfang (wie beim Schreiben in Leistung/Dokumentation);
+    /// der Notiztext hängt in 200-Byte-Seiten am Set 20006 des Eintrags.
+    /// </summary>
+    object KarteiLesen(Dictionary<string, object?> data)
+    {
+        var id = uint.Parse(Convert.ToString(data["id"])!);
+        var grenze = data.TryGetValue("max", out var m) && m is not null ? Math.Clamp(Convert.ToInt32(m), 1, 500) : 300;
+        var notizen = new List<object?>();
+        var positionen = new List<object?>();
+        try
+        {
+            Check(d_reclockA(10008, "r", task, 0), "Behandlung lesen sperren");
+            Check(d_reclockA(10009, "r", task, 0), "Anmerkung lesen sperren");
+            var treffer = new List<(uint Adresse, byte[] Satz)>();
+            var rc = d_recfrstA(10008, task, 0);
+            while (rc == 0)
+            {
+                var satz = Read(RecordSize(8));
+                if (BitConverter.ToUInt32(satz, 0) == id)
+                {
+                    Check(d_crgetA(out var adresse, task, 0), "Eintragsadresse");
+                    treffer.Add((adresse, satz));
+                }
+                rc = d_recnextA(task, 0);
+            }
+            if (rc != 2) Check(rc, "Karteikarte lesen");
+            var enc = DensPfad.Cp1252;
+            foreach (var (adresse, satz) in treffer.OrderByDescending(t => SatzDatum(t.Satz)).Take(grenze))
+            {
+                var art = Text(satz, 54, 8);
+                var datum = SatzDatum(satz);
+                if (art == "Notiz")
+                {
+                    var a = adresse;
+                    Check(d_crsetA(ref a, task, 0), "Eintrag wählen");
+                    Check(d_setorA(20006, task, 0), "Anmerkung-Eigentümer");
+                    var text = new StringBuilder();
+                    var r2 = d_findfmA(20006, task, 0);
+                    while (r2 == 0 && text.Length < 8000) { text.Append(enc.GetString(Read(200)).Split('\0')[0]); r2 = d_findnmA(20006, task, 0); }
+                    if (r2 is not (0 or 1 or 2)) Check(r2, "Notiztext lesen");
+                    var kopf = Text(satz, 70, 66);
+                    notizen.Add(new Dictionary<string, object?>
+                    {
+                        ["date"] = datum, ["time"] = $"{satz[10]:00}:{satz[9]:00}", ["text"] = text.Length > 0 ? text.ToString() : kopf,
+                    });
+                }
+                else if (IstPosition(art))
+                {
+                    positionen.Add(new Dictionary<string, object?>
+                    {
+                        // Nur Felder, die auch beim Schreiben (Leistung) belegt werden: Datum, Ziffer, Zahn, Anzahl
+                        ["date"] = datum, ["nr"] = art, ["zahn"] = Feld(satz, 12, 42).Trim(), ["anzahl"] = (int)BitConverter.ToInt16(satz, 204),
+                    });
+                }
+            }
+            return new Dictionary<string, object?> { ["notizen"] = notizen, ["positionen"] = positionen };
+        }
+        finally { d_freeallA(task); }
+    }
+
+    /// <summary>Datum eines Karteieintrags (Tag, Monat, Jahr als ushort ab Byte 4) als JJJJ-MM-TT.</summary>
+    static string SatzDatum(byte[] satz)
+    {
+        int tag = satz[4], monat = satz[5], jahr = BitConverter.ToUInt16(satz, 6);
+        return jahr is > 1900 and < 2200 && monat is >= 1 and <= 12 && tag is >= 1 and <= 31 ? $"{jahr:0000}-{monat:00}-{tag:00}" : "";
     }
 
     object Dokumentation(Dictionary<string, object?> data)
