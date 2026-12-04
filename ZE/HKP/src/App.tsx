@@ -287,7 +287,18 @@ export default function App() {
     geloescht('Regelversorgung eingetragen', () => setPlan(() => alt))
   }
 
+  // „HKP berechnen“ bleibt nach dem Rechnen aus, bis sich am Plan etwas ändert: gemerkt wird der Stand direkt nach der Regelengine.
+  const [gerechnet, setGerechnet] = useState<HkpPlan | null>(null)
+  const nachRechnen = useRef(false)
+  useEffect(() => {
+    if (!nachRechnen.current) return
+    nachRechnen.current = false
+    setGerechnet(plan)
+  }, [plan])
+
   function regelengine(aenderung: Partial<HkpPlan> = {}) {
+    nachRechnen.current = true
+    setGerechnet(plan)
     const q = { ...plan, ...aenderung, zaehne: planungAmtlich({ ...plan.zaehne, ...aenderung.zaehne }) }
     const stufe = q.einstellungen.eigenPrivatStufe ?? 0
     const privat = stufe > 0 ? privatStufeAnwenden(q, stufe) : undefined
@@ -413,7 +424,7 @@ export default function App() {
         </button>
       )}
       {hkpAnsicht && reglerOffen && (
-        <PreisRegler plan={plan} setPlan={setPlan} ergebnis={ergebnis} listen={listen} setEinstellung={setEinstellung} onMeldungen={setEngineHinweise} onBerechnen={berechnenKlick} onNeuRechnen={regelengine} />
+        <PreisRegler plan={plan} setPlan={setPlan} ergebnis={ergebnis} listen={listen} setEinstellung={setEinstellung} onMeldungen={setEngineHinweise} onBerechnen={berechnenKlick} berechnet={gerechnet === plan} onNeuRechnen={regelengine} />
       )}
 
       <div className="hauptspalte" ref={hauptRef}>

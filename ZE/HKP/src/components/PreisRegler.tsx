@@ -15,6 +15,8 @@ interface Props {
   setEinstellung: <K extends keyof Einstellungen>(k: K, v: Einstellungen[K]) => void
   onMeldungen: (m: string[]) => void
   onBerechnen?: () => void
+  /** Plan ist seit dem letzten „HKP berechnen“ unverändert: Knopf aus, bis sich etwas ändert */
+  berechnet?: boolean
   /** Plan neu durch die Regelengine (Positionen je Zahn, Listen nach Labor) */
   onNeuRechnen?: (plan: HkpPlan) => void
   /** Handy: nur Regler und Summen (kein Berechnen, kein Labor-XML) */
@@ -30,7 +32,7 @@ const ausPvs = (x: HkpPlan['positionen'][number]) => !!x.auto && /^(dens|dswin)-
 const hatBlatt = (p: HkpPlan) => p.positionen.some((x) => x.id.startsWith('blatt-'))
 const privatSetzen = (p: HkpPlan, stufe: number) => (hatBlatt(p) ? privatStufeAufBlatt(p, stufe) : privatStufeAnwenden(p, stufe))
 
-export function PreisRegler({ plan, setPlan, ergebnis, listen, setEinstellung, onMeldungen, onBerechnen, onNeuRechnen, mobil = false }: Props) {
+export function PreisRegler({ plan, setPlan, ergebnis, listen, setEinstellung, onMeldungen, onBerechnen, berechnet = false, onNeuRechnen, mobil = false }: Props) {
   const e = plan.einstellungen
   const mitPraxisBel = Object.keys(listen.belPraxis ?? {}).length > 0
   const hatBefund = Object.values(plan.zaehne).some((z) => z.B.trim()) || plan.reparaturen.length > 0
@@ -130,10 +132,10 @@ export function PreisRegler({ plan, setPlan, ergebnis, listen, setEinstellung, o
   return (
     <div className={`kostenleiste bildschirm${mobil ? ' kl-mobil' : ''}`}>
       {!mobil && (
-        <button className="primaer kl-berechnen" onClick={onBerechnen} disabled={!hatBefund}
-          title="Ermittelt aus Zeile B (und ggf. TP) Regelversorgung, Festzuschuss-Befunde, BEMA-/GOZ-Positionen und Laborkosten">
-          ▶ HKP berechnen
-          <small>{hatBefund ? 'Regelversorgung, Festzuschüsse, Positionen, Labor' : 'zuerst Befund in Zeile B eintragen'}</small>
+        <button className="primaer kl-berechnen" onClick={onBerechnen} disabled={!hatBefund || berechnet}
+          title={berechnet ? 'Der Plan ist berechnet. Nach einer Änderung lässt er sich neu berechnen.' : 'Ermittelt aus Zeile B (und ggf. TP) Regelversorgung, Festzuschuss-Befunde, BEMA-/GOZ-Positionen und Laborkosten'}>
+          {berechnet ? '✓ HKP berechnet' : '▶ HKP berechnen'}
+          <small>{!hatBefund ? 'zuerst Befund in Zeile B eintragen' : berechnet ? 'wieder aktiv nach einer Änderung' : 'Regelversorgung, Festzuschüsse, Positionen, Labor'}</small>
         </button>
       )}
       {/* ---- Zahnarzt ---- */}
