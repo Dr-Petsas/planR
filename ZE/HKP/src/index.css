@@ -266,6 +266,8 @@ html.planr-eingebettet .kopfleiste { display: none !important; }
 .es-status.ok { color: #1a7f37; }
 .es-info { margin: 0; padding: 0 16px 12px; font-size: 11.5px; line-height: 1.45; color: var(--grau); }
 .es-kern { display: grid; grid-template-columns: minmax(320px, 2fr) repeat(3, minmax(140px, 1fr)); gap: 12px; padding: 14px 16px; }
+/* Praxis-Stammdaten in der Einstellungskarte: Felder mit demselben Abstand zum Rand wie die Kacheln darunter */
+.es-block > .sd-raster { padding: 14px 16px; }
 .es-kachel {
   display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 14px 12px;
   background: #fff; border: 1px solid #ecd0de; border-top: 3px solid var(--pink-dunkel); border-radius: 6px; font-size: 13px; color: var(--text);
