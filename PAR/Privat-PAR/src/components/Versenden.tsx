@@ -15,6 +15,13 @@ let versandWunsch: string | null = (() => {
   return q.get('versand') === '1' ? (q.get('plan') ?? '').trim() : null
 })()
 
+/** `?pdf=1` aus der PlanR-Übersicht: PDF bauen, sobald der Plan offen ist, und als Datei ans PlanR-Fenster geben */
+let pdfWunsch: string | null = (() => {
+  if (typeof location === 'undefined') return null
+  const q = new URLSearchParams(location.search)
+  return q.get('pdf') === '1' ? (q.get('plan') ?? '').trim() : null
+})()
+
 async function vermerk(nummer: string, modul: string, an: string) {
   await fetch(versandAdresse('/vermerk'), {
     method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
@@ -55,6 +62,17 @@ export function VersandKnopf({ anschreiben, vorher, seiten }: {
   const datei = pdfDateiname(anschreiben.nummer, anschreiben.patient)
 
   const blaetterHolen = () => seiten ? seiten() : [...document.querySelectorAll<HTMLElement>('.vorschau .kv-blatt')]
+
+  /** Aus der Übersicht (verstecktes Fenster in PlanR): PDF bauen und an PlanR geben, PlanR lädt es herunter */
+  const pdfFuerUebersicht = async () => {
+    try {
+      vorher?.()
+      const { blob } = await pdfAusVorschau(blaetterHolen())
+      window.parent.postMessage({ type: 'planr-pdf-datei', nummer: anschreiben.nummer, name: datei, blob }, '*')
+    } catch (e) {
+      window.parent.postMessage({ type: 'planr-pdf-datei', nummer: anschreiben.nummer, fehler: e instanceof Error ? e.message : String(e) }, '*')
+    }
+  }
 
   /** Kostenvoranschlag als PDF-Datei speichern, ohne E-Mail */
   const pdfSpeichern = async () => {
@@ -123,6 +141,19 @@ export function VersandKnopf({ anschreiben, vorher, seiten }: {
     u.searchParams.delete('versand')
     history.replaceState(history.state, '', u.toString())
     void sendenAktuell.current()
+  }, [anschreiben.nummer])
+
+  const uebersichtAktuell = useRef(pdfFuerUebersicht)
+  uebersichtAktuell.current = pdfFuerUebersicht
+  useEffect(() => {
+    if (pdfWunsch === null || (pdfWunsch && anschreiben.nummer !== pdfWunsch)) return
+    // Preise und Einstellungen treffen nach dem Öffnen ein: kurz warten, damit das PDF den fertigen Stand zeigt
+    const t = window.setTimeout(() => {
+      pdfWunsch = null
+      if (window.parent !== window) void uebersichtAktuell.current()
+      else void pdfAktuell.current()
+    }, 1500)
+    return () => window.clearTimeout(t)
   }, [anschreiben.nummer])
 
   const zu = () => { if (!arbeit) fenster.current?.close() }

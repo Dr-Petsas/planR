@@ -201,6 +201,8 @@ main { min-width: 0; }
 .sp-aktionen { display: flex; justify-content: flex-end; align-items: center; gap: 8px; min-width: max-content; }
 .sp-aktionen > * { flex: 0 0 auto; }
 .sp-aktionen .tonne { margin-left: 6px; }
+.aktion.zeile-pdf { font: inherit; font-size: 11px; font-weight: 750; letter-spacing: .04em; }
+.aktion.zeile-pdf.laeuft { opacity: .45; cursor: progress; }
 .aktion {
   position: relative; z-index: 1; display: grid; place-items: center; width: 34px; height: 34px;
   border: 0; border-radius: 8px; background: transparent; color: var(--grau); cursor: pointer; padding: 0;

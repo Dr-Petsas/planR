@@ -443,6 +443,9 @@ function zeile(p: PlanKarte, i: number, imFall = false): string {
   const versand = url && MIT_VERSAND.has(p.modul)
     ? `<a class="aktion versand${p.versendet ? ' versendet' : ''}" href="${esc(versandUrl(url))}" title="${esc(p.versendet ? `${p.versendet} – erneut senden` : 'Kostenvoranschlag per E-Mail an den Patienten')}" aria-label="Per E-Mail versenden: ${name}">${p.versendet ? BRIEF_GESENDET : BRIEF}</a>`
     : ''
+  const pdf = url && MIT_VERSAND.has(p.modul)
+    ? `<button type="button" class="aktion zeile-pdf" data-pdf-zeile="${i}" title="Kostenvoranschlag als PDF speichern" aria-label="Als PDF speichern: ${name}">PDF</button>`
+    : ''
   const import_ = ersetzbar(p)
     ? `<button type="button" class="aktion" data-import="${i}" title="Plan aus JSON-Datei ersetzen" aria-label="Importieren: ${name}">${IMPORT}</button>`
     : `<span class="aktion aus" title="Wartet nicht mehr auf Freigabe – nur in PlanR änderbar">${IMPORT}</span>`
@@ -460,7 +463,7 @@ function zeile(p: PlanKarte, i: number, imFall = false): string {
     ${statusZelle(p)}
     <span class="sp-betrag">${p.betrag ? esc(euro(p.betrag)) : ''}</span>
     <span class="sp-termin">${dswin ? '' : terminZelle(p)}</span>
-    <span class="sp-aktionen">${dswin ? befundKnopf(p, i) : `${schritte}${befundKnopf(p, i)}${versand}${export_}${import_}${tonne}`}</span>
+    <span class="sp-aktionen">${dswin ? befundKnopf(p, i) : `${schritte}${befundKnopf(p, i)}${pdf}${versand}${export_}${import_}${tonne}`}</span>
   </div>`
 }
 
@@ -634,6 +637,53 @@ async function exportieren(p: PlanKarte) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   melden(`Plan von ${p.patient || p.nummer} exportiert.`)
+}
+
+/**
+ * PDF aus der Übersicht, ohne den Plan zu öffnen: Der Planer läuft unsichtbar mit `?pdf=1`, baut den
+ * Kostenvoranschlag als PDF (components/Versenden.tsx) und gibt die Datei zurück; hier wird sie heruntergeladen.
+ */
+async function pdfAusUebersicht(p: PlanKarte, knopf: HTMLButtonElement) {
+  const url = planUrl(p)
+  if (!url || knopf.disabled) return
+  const u = new URL(url, location.href)
+  u.searchParams.set('pdf', '1')
+  knopf.disabled = true
+  knopf.classList.add('laeuft')
+  melden(`PDF für ${p.patient || p.nummer} wird erstellt …`)
+  const rahmen = document.createElement('iframe')
+  rahmen.setAttribute('aria-hidden', 'true')
+  rahmen.tabIndex = -1
+  Object.assign(rahmen.style, { position: 'fixed', left: '-20000px', top: '0', width: '1400px', height: '1000px', border: '0' })
+  try {
+    const ergebnis = await new Promise<{ name?: string; blob?: Blob; fehler?: string }>((fertig) => {
+      const frist = window.setTimeout(() => { removeEventListener('message', an); fertig({ fehler: 'Das PDF hat zu lange gedauert.' }) }, 60_000)
+      function an(ev: MessageEvent) {
+        if (ev.source !== rahmen.contentWindow) return
+        const d = ev.data as { type?: string; name?: string; blob?: Blob; fehler?: string } | null
+        if (d?.type !== 'planr-pdf-datei') return
+        window.clearTimeout(frist)
+        removeEventListener('message', an)
+        fertig(d)
+      }
+      addEventListener('message', an)
+      rahmen.src = u.toString()
+      document.body.append(rahmen)
+    })
+    if (!ergebnis.blob) return melden(ergebnis.fehler || 'Das PDF ließ sich nicht erstellen.')
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(ergebnis.blob)
+    a.download = ergebnis.name || 'Kostenvoranschlag.pdf'
+    document.body.append(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(a.href), 30_000)
+    melden(`PDF gespeichert: ${a.download}`, undefined, true)
+  } finally {
+    rahmen.remove()
+    knopf.disabled = false
+    knopf.classList.remove('laeuft')
+  }
 }
 
 /** Ziel des laufenden Imports: eine Zeile (ersetzen) oder null (neuer Plan) */
@@ -1966,6 +2016,10 @@ function zeichnen() {
     planBezeichnung = plaene.find((p) => p.modul === naechster.modul && p.nummer === naechster.nummer)?.bezeichnung || ''
     urlSetzen('push')
     zeichnen()
+  }))
+  app.querySelectorAll<HTMLButtonElement>('[data-pdf-zeile]').forEach((b) => b.addEventListener('click', () => {
+    const p = sichtbar[Number(b.dataset.pdfZeile)]
+    if (p) void pdfAusUebersicht(p, b)
   }))
   app.querySelectorAll<HTMLButtonElement>('[data-loeschen]').forEach((b) => b.addEventListener('click', () => {
     const p = sichtbar[Number(b.dataset.loeschen)]
