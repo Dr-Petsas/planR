@@ -2832,6 +2832,9 @@ async function internPvs(req: IncomingMessage, res: ServerResponse, url: string,
   if (url === '/api/intern/pvs/patienten') return internPatienten(req, w, q, res)
   if (url === '/api/intern/pvs/befund') return internBefund(req, w, q, res)
   if (url === '/api/intern/pvs/leistungen') return internLeistungen(req, w, q, res)
+  if (url === '/api/intern/pvs/kartei') return internKartei(req, w, q, res)
+  if (url === '/api/intern/pvs/ablage') return internAblage(req, w, res)
+  if (url === '/api/intern/pvs/dokumente' || url === '/api/intern/pvs/dokument') return internDokumente(req, w, q, res, url.endsWith('/dokument'))
   if (url === '/api/intern/pvs/hkp-zaehlung') return internHkpZaehlung(req, w, q, res)
   if (url === '/api/intern/pvs/doku') return internDoku(req, w, res)
   if (url.startsWith('/api/intern/befund/')) return internBefundAendern(req, w, url, res)
@@ -2985,6 +2988,78 @@ async function internLeistungen(req: IncomingMessage, w: Wer, q: URLSearchParams
       zahn: String(e.zahn ?? '').slice(0, 2), anzahl: Number(e.anzahl) || 0,
     }))
     return json(res, 200, { ok: true, pvs: c.name, leistungen })
+  } catch (e) {
+    return json(res, 503, { ok: false, pvs: c.name, meldung: stumm(c, e) })
+  }
+}
+
+/**
+ * GET /api/intern/pvs/kartei?clientId=&patient=<PVS-Nummer> – Karteikarte nur lesen (für ReplyR):
+ * Notizen mit Text und abgerechnete Leistungen aus DS-Win oder DENS über die Bridge der Praxis.
+ * Ältere Bridges kennen die Pfade noch nicht (403/404) – dann bleibt der jeweilige Teil leer mit Hinweis.
+ */
+async function internKartei(req: IncomingMessage, w: Wer, q: URLSearchParams, res: ServerResponse) {
+  if (req.method !== 'GET') return json(res, 405, { ok: false })
+  const c = await pvsConnector(req, w, 'suche')
+  if (!c.rufen) return wegFehler(res, c)
+  const id = q.get('patient') ?? ''
+  if (!/^\d{1,9}$/.test(id)) return json(res, 400, { ok: false, meldung: 'Patientennummer fehlt.' })
+  try {
+    const hinweise: string[] = []
+    const teil = async (pfad: string) => {
+      const r = await c.rufen!<{ entries?: Record<string, unknown>[] }>(`/patients/${id}/${pfad}`, { ms: 60_000 })
+      if (r.ok) return r.daten.entries ?? []
+      if (r.status === 403 || r.status === 404) hinweise.push(`Die PlanR-Bridge an ${c.name} kennt „${pfad}“ noch nicht (Update nötig).`)
+      else hinweise.push(`${c.name}: ${String(r.daten.error ?? `HTTP ${r.status}`)}`)
+      return []
+    }
+    const [notizen, leistungen] = [await teil('notizen'), await teil('leistungen')]
+    return json(res, 200, {
+      ok: true, pvs: c.name, hinweise,
+      notizen: notizen.slice(0, 300).map((e) => ({ date: String(e.date ?? ''), time: String(e.time ?? ''), text: String(e.text ?? '').slice(0, 4000) })),
+      leistungen: leistungen.slice(0, 300).map((e) => ({ date: String(e.date ?? ''), nr: String(e.nr ?? '').slice(0, 12), text: String(e.text ?? '').slice(0, 120), zahn: String(e.zahn ?? '').slice(0, 41), anzahl: Number(e.anzahl) || 0 })),
+    })
+  } catch (e) {
+    return json(res, 503, { ok: false, pvs: c.name, meldung: stumm(c, e) })
+  }
+}
+
+/**
+ * GET /api/intern/pvs/ablage: Wo das Praxisprogramm Bilder und Dokumente ablegt (für ReplyR-Anlagen).
+ * Die Bridge liefert nur Metadaten (Ordner mit Dateianzahl je Endung, Tabellen- und Spaltennamen, Ablage-Einträge aus
+ * Ini-Dateien ohne Kennwörter), keine Inhalte und keine Patientendaten. Nur mit dem MAS-Schlüssel.
+ */
+async function internAblage(req: IncomingMessage, w: Wer, res: ServerResponse) {
+  if (req.method !== 'GET') return json(res, 405, { ok: false })
+  const c = await pvsConnector(req, w, 'suche')
+  if (!c.rufen) return wegFehler(res, c)
+  try {
+    const r = await c.rufen<Record<string, unknown>>('/ablage', { ms: 60_000 })
+    const alt = r.status === 403 || r.status === 404
+    if (!r.ok) return json(res, alt ? 501 : 502, { ok: false, pvs: c.name, meldung: alt ? `Die PlanR-Bridge an ${c.name} kennt „ablage“ noch nicht (Update nötig).` : String(r.daten.error ?? `HTTP ${r.status}`) })
+    return json(res, 200, { ok: true, pvs: c.name, ablage: r.daten })
+  } catch (e) {
+    return json(res, 503, { ok: false, pvs: c.name, meldung: stumm(c, e) })
+  }
+}
+
+/**
+ * GET /api/intern/pvs/dokumente?patient=: Dokumente des Patienten aus dem PVS (Datum, Titel, Typ) für ReplyR-Anlagen.
+ * GET /api/intern/pvs/dokument?patient=&nr=: eine Datei (nur PDF/Bild, höchstens 15 MB) als Base64. Nur lesen, MAS-Schlüssel.
+ */
+async function internDokumente(req: IncomingMessage, w: Wer, q: URLSearchParams, res: ServerResponse, eine: boolean) {
+  if (req.method !== 'GET') return json(res, 405, { ok: false })
+  const id = q.get('patient') ?? ''
+  const nr = q.get('nr') ?? ''
+  if (!/^\d{1,9}$/.test(id) || (eine && !/^\d{1,9}$/.test(nr))) return json(res, 400, { ok: false, meldung: 'Patient bzw. Dokument fehlt.' })
+  const c = await pvsConnector(req, w, 'suche')
+  if (!c.rufen) return wegFehler(res, c)
+  try {
+    const r = await c.rufen<Record<string, unknown>>(`/patients/${id}/dokumente${eine ? `/${nr}` : ''}`, { ms: 60_000 })
+    const alt = r.status === 403 || (r.status === 404 && !eine)
+    if (!r.ok) return json(res, alt ? 501 : r.status === 404 ? 404 : 502, { ok: false, pvs: c.name, meldung: alt ? `Die PlanR-Bridge an ${c.name} kennt „dokumente“ noch nicht (Update nötig).` : String(r.daten.error ?? `HTTP ${r.status}`) })
+    if (eine) return json(res, 200, { ok: true, pvs: c.name, dokument: r.daten })
+    return json(res, 200, { ok: true, pvs: c.name, items: Array.isArray(r.daten.items) ? r.daten.items : [] })
   } catch (e) {
     return json(res, 503, { ok: false, pvs: c.name, meldung: stumm(c, e) })
   }
@@ -4421,7 +4496,10 @@ export function plaeneMiddleware(req: IncomingMessage, res: ServerResponse, next
   if (url === '/probe-eingang') return void probeEingangSeite(req, res).catch(fehler500(res))
   if (url.startsWith('/probe-eingang/')) return void probeEingangSeite(req, res, url.slice('/probe-eingang/'.length)).catch(fehler500(res))
   if (url === '/api/intern/pvs/patienten' || url === '/api/intern/pvs/patient' || url === '/api/intern/pvs/befund' || url === '/api/intern/pvs/leistungen' || url === '/api/intern/praxiskatalog'
-    || url === '/api/intern/pvs/hkp-zaehlung' || url === '/api/intern/pvs/doku' || url === '/api/intern/befund/aenderung' || url === '/api/intern/befund/verwerfen' || url === '/api/intern/befund/vorgang') {
+    || url === '/api/intern/pvs/hkp-zaehlung' || url === '/api/intern/pvs/doku'
+    // Für ReplyR (nur lesen): Pläne aus dem PVS, Karteikarte, Ablageorte für Bilder/Dokumente
+    || url === '/api/intern/pvs/hkps' || url === '/api/intern/pvs/kartei' || url === '/api/intern/pvs/ablage'
+    || url === '/api/intern/pvs/dokumente' || url === '/api/intern/pvs/dokument' || url === '/api/intern/befund/aenderung' || url === '/api/intern/befund/verwerfen' || url === '/api/intern/befund/vorgang') {
     return void internPvs(req, res, url, query).catch(fehler500(res))
   }
   if (url === '/api/intern/plaene' || url === '/api/intern/plan' || url === '/api/intern/plan/loeschen' || url === '/api/intern/plan/zurueck') {
