@@ -257,7 +257,7 @@ export function EigenlaborKatalog({ katalog, onChange, bebText, lesen, art = 'ei
                 const gleich = /^\d{1,4}$/.test(e.nr.trim()) ? bebText(e.nr) : undefined
                 return (
                   <tr key={i}>
-                    <td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
                       <input className={`el-nr ${!e.nr.trim() || doppelt.has(e.nr.trim()) ? 'el-fehler' : ''}`} value={e.nr} title={doppelt.has(e.nr.trim()) ? 'Nummer doppelt vergeben' : undefined} onChange={(ev) => aendern(i, { nr: ev.target.value.trim() })} />
                       {e.quelle === 'pvs' && <span className="el-klein" title="Aus dem Praxisprogramm übernommen; der nächste Abgleich ersetzt Text und Preis."> {pvs?.pvs ?? 'PVS'}</span>}
                     </td>
