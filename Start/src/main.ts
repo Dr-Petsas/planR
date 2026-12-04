@@ -268,6 +268,8 @@ const EXPORT = PFEIL('M12 4v11M7 10l5 5 5-5M5 20h14')
 const IMPORT = PFEIL('M12 15V4M7 9l5-5 5 5M5 20h14')
 const BRIEF = PFEIL('M3 6h18v12H3zM3 7l9 6 9-6')
 const BRIEF_GESENDET = PFEIL('M13 18H3V6h18v6M3 7l9 6 9-6M15 18l2.5 2.5L22 16')
+/** Kostenvoranschlag als PDF-Datei speichern (der Planer im Rahmen baut und lädt die Datei) */
+const PDF_KNOPF = `<button type="button" class="aktion versand plan-pdf" data-pdf title="Kostenvoranschlag als PDF speichern" aria-label="Kostenvoranschlag als PDF speichern">PDF</button>`
 /** Planer mit „Versenden“ (Kostenvoranschlag per E-Mail) */
 const MIT_VERSAND = new Set(['privat-kb', 'privat-kv', 'privat-impl', 'privat-kons', 'privat-par', 'privat-kfo', 'hkp'])
 const versandUrl = (url: string) => {
@@ -1806,10 +1808,11 @@ function planChrome(): boolean {
   const versendet = offen?.versendet || ''
   let mail = document.querySelector<HTMLButtonElement>('[data-versand]')
   if (planVersand && !mail) {
-    nav.insertAdjacentHTML('afterend', `<button type="button" class="aktion versand plan-mail${versendet ? ' versendet' : ''}" data-versand title="${esc(versendet || 'Per E-Mail versenden')}" aria-label="Per E-Mail versenden">${versendet ? BRIEF_GESENDET : BRIEF}</button>`)
+    nav.insertAdjacentHTML('afterend', `${PDF_KNOPF}<button type="button" class="aktion versand plan-mail${versendet ? ' versendet' : ''}" data-versand title="${esc(versendet || 'Per E-Mail versenden')}" aria-label="Per E-Mail versenden">${versendet ? BRIEF_GESENDET : BRIEF}</button>`)
     mail = document.querySelector<HTMLButtonElement>('[data-versand]')
     mail?.addEventListener('click', () => rahmen.contentWindow?.postMessage({ type: 'planr-versand' }, '*'))
-  } else if (!planVersand && mail) mail.remove()
+    document.querySelector<HTMLButtonElement>('[data-pdf]')?.addEventListener('click', () => rahmen.contentWindow?.postMessage({ type: 'planr-pdf' }, '*'))
+  } else if (!planVersand && mail) { mail.remove(); document.querySelector('[data-pdf]')?.remove() }
   else if (mail) {
     mail.classList.toggle('versendet', !!versendet)
     mail.title = versendet || 'Per E-Mail versenden'
@@ -1879,7 +1882,7 @@ function zeichnen() {
         : `<span class="logo">${logo()}</span><div><h1>PlanR</h1><p>Alle gespeicherten Pläne</p></div>`}
       </div>
       <div class="kopf-rechts">
-        ${planBlick ? `<nav class="plan-punkte">${punkte}</nav>${planVersand ? `<button type="button" class="aktion versand plan-mail${versendet ? ' versendet' : ''}" data-versand title="${esc(versendet || 'Per E-Mail versenden')}" aria-label="Per E-Mail versenden">${versendet ? BRIEF_GESENDET : BRIEF}</button>` : ''}` : ''}
+        ${planBlick ? `<nav class="plan-punkte">${punkte}</nav>${planVersand ? `${PDF_KNOPF}<button type="button" class="aktion versand plan-mail${versendet ? ' versendet' : ''}" data-versand title="${esc(versendet || 'Per E-Mail versenden')}" aria-label="Per E-Mail versenden">${versendet ? BRIEF_GESENDET : BRIEF}</button>` : ''}` : ''}
         <div class="kopf-aktionen">
         ${agent?.lokal ? `<span class="ort-marke${agent.verbunden ? '' : ' aus'}" title="Auf diesem PC läuft eine eigene PlanR-Bridge. Dieser Browser und ${esc(assistentin)} arbeiten mit dem Praxisprogramm dieses PCs.">Dieser PC · ${esc(pvsVon(einstellungen.pvs)?.name || 'Praxisprogramm')}${agent.verbunden ? '' : ' – nicht verbunden'}</span>` : ''}
         ${ich.konto.admin ? `<button type="button" class="import-knopf${agent?.verbunden ? '' : ' hervor'}" data-einrichtung title="Praxissystem verbinden: Bridge, Preise &amp; Positionen">${agent?.verbunden || ich.testabo?.probe ? '' : '<i class="punkt"></i>'}<span>Einrichtung</span></button>` : ''}
@@ -2002,6 +2005,9 @@ function zeichnen() {
   }))
   app.querySelector<HTMLButtonElement>('[data-versand]')?.addEventListener('click', () => {
     document.querySelector<HTMLIFrameElement>('.plan-rahmen')?.contentWindow?.postMessage({ type: 'planr-versand' }, '*')
+  })
+  app.querySelector<HTMLButtonElement>('[data-pdf]')?.addEventListener('click', () => {
+    document.querySelector<HTMLIFrameElement>('.plan-rahmen')?.contentWindow?.postMessage({ type: 'planr-pdf' }, '*')
   })
   const planFenster = () => document.querySelector<HTMLIFrameElement>('.plan-rahmen')?.contentWindow
   app.querySelector<HTMLButtonElement>('[data-plan-speichern]')?.addEventListener('click', () => {

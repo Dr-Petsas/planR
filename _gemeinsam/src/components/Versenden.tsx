@@ -54,21 +54,40 @@ export function VersandKnopf({ anschreiben, vorher, seiten }: {
   const [meldung, setMeldung] = useState('')
   const datei = pdfDateiname(anschreiben.nummer, anschreiben.patient)
 
+  const blaetterHolen = () => seiten ? seiten() : [...document.querySelectorAll<HTMLElement>('.vorschau .kv-blatt')]
+
+  /** Kostenvoranschlag als PDF-Datei speichern, ohne E-Mail */
+  const pdfSpeichern = async () => {
+    setMeldung('')
+    setArbeit('PDF wird erstellt …')
+    fenster.current?.showModal()
+    try {
+      vorher?.()
+      const { blob } = await pdfAusVorschau(blaetterHolen())
+      herunterladen(blob, datei)
+      fenster.current?.close()
+      setArbeit('')
+    } catch (e) {
+      setMeldung(e instanceof Error ? e.message : String(e))
+      setArbeit('')
+    }
+  }
+
   const senden = async () => {
     setMeldung('')
     setArbeit('Kostenvoranschlag wird in die E-Mail gelegt …')
     fenster.current?.showModal()
     try {
       vorher?.()
-      const blaetter = seiten ? seiten() : [...document.querySelectorAll<HTMLElement>('.vorschau .kv-blatt')]
-      const [{ base64 }, an] = await Promise.all([pdfAusVorschau(blaetter), empfaenger(anschreiben.patient)])
+      const blaetter = blaetterHolen()
+      const [{ blob, base64 }, an] = await Promise.all([pdfAusVorschau(blaetter), empfaenger(anschreiben.patient)])
       const brief = mailEntwurf(anschreiben)
       setArbeit('E-Mail wird geöffnet …')
       const eml = emlEntwurf({ an, betreff: brief.betreff, text: brief.text, pdfBase64: base64, dateiname: datei })
       const offen = await mailfensterOeffnen(eml)
       if (!offen) {
-        herunterladen(new Blob([eml], { type: 'message/rfc822' }), datei.replace(/\.pdf$/, '.eml'))
-        setMeldung('Das Mailfenster auf diesem PC ist nicht erreichbar. Der Entwurf mit Anhang wurde heruntergeladen – bitte die Datei öffnen.')
+        herunterladen(blob, datei)
+        setMeldung(`Das Mailprogramm auf diesem PC ist nicht erreichbar. Der Kostenvoranschlag wurde als PDF gespeichert (${datei}). Bitte an eine E-Mail anhängen.`)
         setArbeit('')
         return
       }
@@ -84,10 +103,17 @@ export function VersandKnopf({ anschreiben, vorher, seiten }: {
 
   const sendenAktuell = useRef(senden)
   sendenAktuell.current = senden
+  const pdfAktuell = useRef(pdfSpeichern)
+  pdfAktuell.current = pdfSpeichern
   useEffect(() => {
     const zu = () => { void sendenAktuell.current() }
+    const pdf = () => { void pdfAktuell.current() }
     window.addEventListener('planr-versand', zu)
-    return () => window.removeEventListener('planr-versand', zu)
+    window.addEventListener('planr-pdf', pdf)
+    return () => {
+      window.removeEventListener('planr-versand', zu)
+      window.removeEventListener('planr-pdf', pdf)
+    }
   }, [])
 
   useEffect(() => {
@@ -102,10 +128,11 @@ export function VersandKnopf({ anschreiben, vorher, seiten }: {
   const zu = () => { if (!arbeit) fenster.current?.close() }
   return (
     <>
+      <button className="sekundaer" style={window.parent !== window ? { display: 'none' } : undefined} title="Kostenvoranschlag als PDF-Datei speichern" onClick={() => void pdfSpeichern()}>PDF</button>
       <button className="sekundaer" style={window.parent !== window ? { display: 'none' } : undefined} title="Neue E-Mail mit dem Kostenvoranschlag als Anhang" onClick={() => void senden()}>Versenden</button>
       <dialog ref={fenster} style={FENSTER} onClick={(e) => e.target === fenster.current && zu()}>
         <div style={KOPF}>
-          <b>Kostenvoranschlag per E-Mail</b>
+          <b>Kostenvoranschlag</b>
           <button className="sekundaer klein-btn" onClick={zu} disabled={!!arbeit}>Schließen</button>
         </div>
         <div style={{ padding: 16, fontSize: 14 }}>

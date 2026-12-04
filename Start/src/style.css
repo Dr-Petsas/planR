@@ -751,6 +751,8 @@ body.planr-app.plan-offen .marke { gap: 8px; flex: 0 1 auto; }
 body.planr-app.plan-offen .kopf-rechts { flex: 1 1 auto; min-width: 0; gap: 8px; }
 body.planr-app.plan-offen .plan-punkte { flex: 1 1 auto; }
 body.planr-app.plan-offen .kopf-rechts > .plan-mail { margin-left: auto; flex: 0 0 auto; }
+body.planr-app.plan-offen .kopf-rechts > .plan-pdf { margin-left: auto; flex: 0 0 auto; }
+body.planr-app.plan-offen .kopf-rechts > .plan-pdf + .plan-mail { margin-left: 0; }
 body.planr-app.plan-offen .kopf-rechts > .konto { margin-left: auto; flex: 0 0 auto; }
 body.planr-app.plan-offen .kopf-rechts > .plan-mail + .konto { margin-left: 0; }
 /* Übersicht: dieselbe Zeile wie der offene Plan, Avatar rechts in der Reihe. */
@@ -810,6 +812,7 @@ body.planr-app.plan-offen .kopf h1 { font-size: 15px; line-height: 22px; white-s
 }
 .plan-punkt.aktiv { color: var(--text); font-weight: 650; border-bottom-color: #c5ced1; }
 .plan-mail { width: 40px; height: 40px; }
+.plan-pdf { width: 40px; height: 40px; font: inherit; font-size: 11px; font-weight: 750; letter-spacing: .04em; }
 .plan-speichern {
   flex: 0 0 auto; border: 0; border-radius: 999px; padding: 8px 16px;
   background: var(--akzent); color: #fff; font: inherit; font-weight: 750; cursor: pointer;
@@ -880,7 +883,7 @@ body.planr-app.plan-offen #clara-spalte.zieht { cursor: grabbing; user-select: n
   body.planr-app:not(.plan-offen) .kopf h1 { font-size: 18px; }
   body.planr-app .marke { order: 1; flex: 1 1 auto; gap: 8px; min-width: 0; }
   body.planr-app .konto { order: 3; }
-  body.planr-app .plan-mail { order: 2; }
+  body.planr-app .plan-mail, body.planr-app .plan-pdf { order: 2; }
   body.planr-app .logo { width: 28px; height: 28px; }
   body.planr-app .kopf h1 { font-size: 18px; }
   body.planr-app .kopf p { display: none; }

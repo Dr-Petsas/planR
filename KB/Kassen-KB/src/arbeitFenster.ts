@@ -100,8 +100,8 @@ function empfangen(ev: MessageEvent) {
     window.dispatchEvent(new Event(d.type))
     return
   }
-  if (d.type === 'planr-versand') {
-    window.dispatchEvent(new Event('planr-versand'))
+  if (d.type === 'planr-versand' || d.type === 'planr-pdf') {
+    window.dispatchEvent(new Event(d.type))
     return
   }
   if (d.type !== ARBEIT || typeof d.id !== 'string') return
