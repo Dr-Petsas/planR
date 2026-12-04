@@ -1,5 +1,5 @@
 import type { Plan, Region, RegionOptionen } from '../types'
-import { REGION_NAME } from '../types'
+import { REGION_NAME, SINUS_MOEGLICH } from '../types'
 
 interface Props {
   /** Regionen, in denen etwas geplant ist, plus die Oberkiefer-Seitenzahnbereiche für den Sinuslift */
@@ -37,8 +37,16 @@ export function RegionenBoxen({ regionen, wert, implantat, onChange }: Props) {
             <legend>{REGION_NAME[r]}</legend>
             <div className="region-grid">
               <label className="chk"><input type="checkbox" checked={!!o.augmentation} onChange={(e) => setzen(r, { augmentation: e.target.checked })} /> Augmentation (GBR)</label>
-              <label className="chk" title={implantat?.[r] || o.sinusIntern ? undefined : 'Interner Sinuslift nur zusammen mit einem Implantat in dieser Region'}><input type="checkbox" checked={!!o.sinusIntern} disabled={!implantat?.[r] && !o.sinusIntern} onChange={(e) => setzen(r, e.target.checked ? { sinusIntern: true, sinusExtern: false, augmentation: o.boneSplitting ? o.augmentation : true, material: o.material || 'xenogen' } : { sinusIntern: false })} /> Sinuslift intern</label>
-              <label className="chk"><input type="checkbox" checked={!!o.sinusExtern} onChange={(e) => setzen(r, e.target.checked ? { sinusExtern: true, sinusIntern: false, augmentation: o.boneSplitting ? o.augmentation : true, material: o.material || 'xenogen', membran: o.membran && o.membran !== 'keine' ? o.membran : 'resorbierbar' } : { sinusExtern: false })} /> Sinuslift extern</label>
+              {SINUS_MOEGLICH(r) && <>
+                <label className="chk" title={implantat?.[r] || o.sinusIntern ? undefined : 'Interner Sinuslift nur zusammen mit einem Implantat in dieser Region'}><input type="checkbox" checked={!!o.sinusIntern} disabled={!implantat?.[r] && !o.sinusIntern} onChange={(e) => setzen(r, e.target.checked ? { sinusIntern: true, sinusExtern: false, augmentation: o.boneSplitting ? o.augmentation : true, material: o.material || 'xenogen' } : { sinusIntern: false })} /> Sinuslift intern</label>
+                <label className="chk"><input type="checkbox" checked={!!o.sinusExtern} onChange={(e) => setzen(r, e.target.checked ? { sinusExtern: true, sinusIntern: false, augmentation: o.boneSplitting ? o.augmentation : true, material: o.material || 'xenogen', membran: o.membran && o.membran !== 'keine' ? o.membran : 'resorbierbar' } : { sinusExtern: false })} /> Sinuslift extern</label>
+              </>}
+              {!SINUS_MOEGLICH(r) && (o.sinusIntern || o.sinusExtern) && (
+                <span className="chk" title="Im Unterkiefer gibt es keine Kieferhöhle. Der Haken stammt aus einem älteren Plan und wird nicht berechnet.">
+                  Sinuslift im Unterkiefer wird nicht berechnet.{' '}
+                  <button type="button" onClick={() => setzen(r, { sinusIntern: false, sinusExtern: false })}>Haken entfernen</button>
+                </span>
+              )}
               <label className="chk"><input type="checkbox" checked={!!o.blockEntnahme} onChange={(e) => setzen(r, { blockEntnahme: e.target.checked })} /> Blockentnahme</label>
               <label className="chk"><input type="checkbox" checked={!!o.ringEntnahme} onChange={(e) => setzen(r, { ringEntnahme: e.target.checked })} /> Ringentnahme</label>
               <label className="chk"><input type="checkbox" checked={!!o.kollektor} onChange={(e) => setzen(r, { kollektor: e.target.checked })} /> Knochenkollektor</label>

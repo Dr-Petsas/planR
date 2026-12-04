@@ -1,6 +1,6 @@
 /** Der Implantatplan für die KI-Zeile und das Prüfmodul: lesen, Schalter setzen, Positionen ändern. */
 import type { Einstellungen, GlobalOptionen, ImplantatDetail, Plan, Region, RegionOptionen } from './types'
-import { REGION_NAME } from './types'
+import { REGION_NAME, SINUS_MOEGLICH } from './types'
 import { kalkulieren, type Kalkulation } from './engine/berechnung'
 import { geplanteRegionen, implantatZaehne, SITZUNG_NAME } from './engine/planung'
 import { IMPLANTATKOERPER } from './data/implantatkoerper'
@@ -51,7 +51,7 @@ function schalter(plan: Plan): KiSchalter[] {
   const s: KiSchalter[] = []
   for (const r of geplanteRegionen(plan)) {
     const o = plan.regionen[r] ?? {}
-    for (const [feld, text] of REGION_JA) s.push({ name: `region.${r}.${feld}`, text: `${REGION_NAME[r]}: ${text}`, wert: !!o[feld] })
+    for (const [feld, text] of REGION_JA) if (SINUS_MOEGLICH(r) || (feld !== 'sinusIntern' && feld !== 'sinusExtern')) s.push({ name: `region.${r}.${feld}`, text: `${REGION_NAME[r]}: ${text}`, wert: !!o[feld] })
     for (const [feld, text, werte, leer] of REGION_WAHL) s.push({ name: `region.${r}.${feld}`, text: `${REGION_NAME[r]}: ${text}`, wert: String(o[feld] ?? leer), werte })
   }
   for (const [feld, text, werte] of GLOBAL_WAHL) s.push({ name: `global.${feld}`, text, wert: String(plan.global[feld]), werte })

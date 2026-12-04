@@ -1,5 +1,5 @@
 import type { Einstellungen, Plan, Position, Region, RegionOptionen } from '../types'
-import { REGIONEN } from '../types'
+import { REGIONEN, REGION_NAME, SINUS_MOEGLICH } from '../types'
 import { implantatkoerper } from '../data/implantatkoerper'
 import { materialFuerKlasse, type MaterialRolle } from '../data/material'
 import {
@@ -120,7 +120,11 @@ export function planen(plan: Plan, _einst: Einstellungen): PlanungsErgebnis {
 
   // ── Regionen: Augmentation, Sinuslift, Entnahme, Membran, Weichgewebe ────
   for (const r of geplanteRegionen(plan)) {
-    const o: RegionOptionen = plan.regionen[r] ?? {}
+    const roh: RegionOptionen = plan.regionen[r] ?? {}
+    // Im Unterkiefer gibt es keine Kieferhöhle: ein alter Sinuslift-Haken (z. B. aus einem gespeicherten Plan) wird nicht berechnet.
+    const sinusFalsch = !SINUS_MOEGLICH(r) && !!(roh.sinusIntern || roh.sinusExtern)
+    if (sinusFalsch) hinweise.push(`${REGION_NAME[r]}: Sinuslift gibt es nur im Oberkiefer, nicht angesetzt. Bitte den Haken im Plan entfernen.`)
+    const o: RegionOptionen = sinusFalsch ? { ...roh, sinusIntern: false, sinusExtern: false } : roh
     const simultan = Object.keys(plan.zaehne).some((z) => regionVon(z) === r && IMPLANTAT_KUERZEL.has(tpVon(plan, z)))
     const opSitz = simultan ? S_IMPLANTATION : S_AUFBAU
 

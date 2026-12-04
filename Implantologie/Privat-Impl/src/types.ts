@@ -24,6 +24,9 @@ export const REGION_NAME: Record<Region, string> = {
   'UK-R': 'Unterkiefer rechts',
 }
 
+/** Sinuslift (intern und extern) gibt es nur im Oberkiefer; im Unterkiefer liegt keine Kieferhöhle. */
+export const SINUS_MOEGLICH = (r: Region) => r.startsWith('OK')
+
 export interface Zahn {
   /** Befund (Status), Kleinbuchstaben: f (fehlt), x (nicht erhaltungswürdig), k … */
   B: string

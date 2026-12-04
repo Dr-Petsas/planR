@@ -179,6 +179,22 @@ describe('Sinuslift und Augmentation', () => {
     expect(k.honorarGoz.filter((z) => z.nr === '9110')).toHaveLength(2)
     expect(k.honorarGoz.find((z) => z.nr === '9100')!.gebuehrenanteil).toBeCloseTo(0.5, 5)
   })
+
+  it('im Unterkiefer gibt es keinen Sinuslift: alte Haken laufen nicht in die Kosten', () => {
+    const p = plan({
+      zaehne: { '46': { B: 'f', TP: 'I' }, '36': { B: 'f', TP: 'I' } },
+      regionen: { 'UK-R': { sinusExtern: true }, 'UK-L': { sinusIntern: true, augmentation: false } },
+    })
+    const k = kalkulieren(p, E)
+    const nrs = k.honorarGoz.map((z) => z.nr)
+    expect(nrs).not.toContain('9110')
+    expect(nrs).not.toContain('9120')
+    expect(nrs).not.toContain('9100')
+    expect(nrs).not.toContain('3100')
+    expect(goaeNrs(p)).not.toContain('1479')
+    expect(k.hinweise.join(' ')).toMatch(/Unterkiefer rechts: Sinuslift.*nicht angesetzt/)
+    expect(k.hinweise.join(' ')).toMatch(/Unterkiefer links: Sinuslift.*nicht angesetzt/)
+  })
 })
 
 describe('Knochenblock', () => {
