@@ -22,6 +22,18 @@ let pdfWunsch: string | null = (() => {
   return q.get('pdf') === '1' ? (q.get('plan') ?? '').trim() : null
 })()
 
+/**
+ * Versand über Nadine (Pickadoc MAS): nach dem Speichern legt der Planer das PDF des offenen Plans bei PlanR ab,
+ * damit Clara es am Telefon mitschicken kann (Michael 04.12.2026). Nur in MAS-Praxen; einmal je Sitzung gefragt.
+ */
+/** Ereignis der Ablage (ablage.ts ABLAGE_GEMELDET); als Text, weil nicht jeder Planer mit Versand die Ablage teilt */
+const ABLAGE_GEMELDET = 'planr-ablage-gemeldet'
+let nadineWeg: Promise<boolean> | null = null
+const nadinePraxis = () => (nadineWeg ??= fetch(versandAdresse(), { credentials: 'include', cache: 'no-store' })
+  .then(async (r) => r.ok && ((await r.json()) as { weg?: string }).weg === 'nadine')
+  .catch(() => false))
+const PDF_RUHE_MS = 6000
+
 async function vermerk(nummer: string, modul: string, an: string) {
   await fetch(versandAdresse('/vermerk'), {
     method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
@@ -155,6 +167,33 @@ export function VersandKnopf({ anschreiben, vorher, seiten }: {
     }, 1500)
     return () => window.clearTimeout(t)
   }, [anschreiben.nummer])
+
+  // Nach dem Speichern (Ablage bei PlanR gemeldet) und einer Ruhepause: PDF für Clara ablegen. Ohne Vorschau,
+  // im versteckten Fenster der Übersicht oder bei unbekanntem Plan (404) wird nichts gebaut.
+  const pdfAblegenAktuell = useRef(async () => {})
+  pdfAblegenAktuell.current = async () => {
+    if (!anschreiben.nummer || document.visibilityState !== 'visible' || window.parent !== window) return
+    if (!(await nadinePraxis())) return
+    const blaetter = blaetterHolen()
+    if (!blaetter.length) return
+    try {
+      const { base64 } = await pdfAusVorschau(blaetter)
+      await fetch(versandAdresse('/pdf'), {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nummer: anschreiben.nummer, dateiname: datei, base64 }),
+      })
+    } catch { /* Clara meldet dann, dass das PDF fehlt */ }
+  }
+  useEffect(() => {
+    let t = 0
+    const gespeichert = (ev: Event) => {
+      if (!(ev as CustomEvent<{ ok?: boolean }>).detail?.ok) return
+      window.clearTimeout(t)
+      t = window.setTimeout(() => { void pdfAblegenAktuell.current() }, PDF_RUHE_MS)
+    }
+    window.addEventListener(ABLAGE_GEMELDET, gespeichert)
+    return () => { window.clearTimeout(t); window.removeEventListener(ABLAGE_GEMELDET, gespeichert) }
+  }, [])
 
   const zu = () => { if (!arbeit) fenster.current?.close() }
   return (

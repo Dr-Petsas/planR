@@ -67,6 +67,17 @@ const SCHREIB_MS = 270_000
 const ORDNER = process.env.PLANR_DATEN?.trim() || 'F:/PlanR/Start/data'
 /** Ablage eines Mandanten: Pläne, Papierkorb, Inhalte, Eingang, Behandler – jede Praxis für sich */
 const ABLAGE = (mandant: string, name: 'plaene' | 'geloescht' | 'inhalte' | 'eingang' | 'behandler' | 'befunde' | 'versendet' | 'termine' | 'einstellungen' | 'einst-stand') => `${ORDNER}/mandanten/${mandant}/${name}.json`
+/**
+ * PDF je Plan, wie der Planer es beim Versenden baut (Michael 04.12.2026: Clara schickt jeden Plan über Nadine).
+ * Der Planer legt es nach dem Speichern ab; Stand = Änderungszeit des Inhalts beim Ablegen.
+ */
+const PDF_ORDNER = (mandant: string) => `${ORDNER}/mandanten/${mandant}/pdf`
+const PDF_DATEI = (mandant: string, modul: string, nummer: string) => `${PDF_ORDNER(mandant)}/${modul}__${nummer.replace(/[^A-Za-z0-9-]/g, '_')}.pdf`
+type PdfVermerk = { stand: string; dateiname: string; am: string; groesse: number }
+const pdfVermerkeLesen = async (m: string) => {
+  const roh = await jsonLesen<unknown>(`${PDF_ORDNER(m)}/vermerke.json`, {})
+  return (roh && typeof roh === 'object' && !Array.isArray(roh) ? roh : {}) as Record<string, PdfVermerk>
+}
 /** Pickadoc-Praxis → Mandant, Benutzer → DS-Win-Praxen (anmeldung.ts) */
 const ZUGAENGE = `${ORDNER}/zugaenge.json`
 const SITZUNGEN = `${ORDNER}/sitzungen.json`
@@ -2501,6 +2512,31 @@ async function versandEndpunkt(req: IncomingMessage, res: ServerResponse, url: s
     })
   }
   if (!nadine) return json(res, 409, { ok: false, meldung: 'Versand über Nadine gibt es nur mit Pickadoc MAS.' })
+  if (url === '/api/versand/pdf') {
+    // Der Planer legt nach dem Speichern das PDF des offenen Plans ab; Clara holt es über /api/intern/plan/pdf.
+    const b = JSON.parse(await lesenBody(req, 20_000_000) || '{}') as Record<string, unknown>
+    const nummer = String(b.nummer ?? '').slice(0, 80)
+    const base64 = String(b.base64 ?? '')
+    if (!nummer || !/^[A-Za-z0-9+/=]{100,15000000}$/.test(base64) || !Buffer.from(base64.slice(0, 8), 'base64').toString('latin1').startsWith('%PDF')) {
+      return json(res, 400, { ok: false })
+    }
+    return exklusiv(async () => {
+      const k = (await dateiLesen(w.mandant)).find((x) => MIT_VERSAND.has(x.modul) && x.nummer === nummer && sichtbar(w, x))
+      if (!k) return json(res, 404, { ok: false })
+      const stand = (await inhalteLesen(w.mandant))[schluessel(k.modul, k.nummer)]?.geaendert ?? k.geaendert
+      const datei = PDF_DATEI(w.mandant, k.modul, k.nummer)
+      const inhalt = Buffer.from(base64, 'base64')
+      await mkdir(PDF_ORDNER(w.mandant), { recursive: true })
+      await writeFile(`${datei}.tmp`, inhalt)
+      await rename(`${datei}.tmp`, datei)
+      const dateiname = String(b.dateiname ?? '').replace(/[^\w .()-]/g, '_').slice(0, 120) || `${k.nummer}.pdf`
+      await jsonSchreiben(`${PDF_ORDNER(w.mandant)}/vermerke.json`, {
+        ...await pdfVermerkeLesen(w.mandant),
+        [schluessel(k.modul, k.nummer)]: { stand, dateiname: dateiname.endsWith('.pdf') ? dateiname : `${dateiname}.pdf`, am: new Date().toISOString(), groesse: inhalt.length },
+      })
+      json(res, 200, { ok: true, stand })
+    })
+  }
   const weiter = (r: Awaited<ReturnType<typeof masPlanr>>) => json(res, r.status, r.daten)
   if (url === '/api/versand/kontakt') {
     const b = JSON.parse(await lesenBody(req, 2000) || '{}') as Record<string, unknown>
@@ -2866,6 +2902,21 @@ async function internPlaene(req: IncomingMessage, res: ServerResponse, url: stri
         inhalt: !!inhalte[schluessel(k.modul, k.nummer)],
       })),
     })
+  }
+  if (req.method === 'GET' && url === '/api/intern/plan/pdf') {
+    // PDF eines Plans für Clara/Nadine. aktuell=false: der Plan wurde nach dem PDF noch geändert.
+    const modul = q.get('modul') ?? ''
+    const nummer = q.get('nummer') ?? ''
+    const karte = (await dateiLesen(m)).find((k) => k.modul === modul && k.nummer === nummer && k.status !== 'verworfen')
+    if (!karte) return json(res, 404, { ok: false, meldung: 'Plan nicht gefunden.' })
+    const v = (await pdfVermerkeLesen(m))[schluessel(modul, nummer)]
+    if (!v) return json(res, 409, { ok: false, meldung: 'Von diesem Plan liegt noch kein PDF vor. Bitte den Plan einmal in PlanR öffnen.' })
+    const stand = (await inhalteLesen(m))[schluessel(modul, nummer)]?.geaendert ?? karte.geaendert
+    const aktuell = v.stand === stand
+    if (q.get('nur') === 'stand' || !aktuell) return json(res, 200, { ok: true, dateiname: v.dateiname, stand: v.stand, aktuell })
+    const inhalt = await readFile(PDF_DATEI(m, modul, nummer)).catch(() => null)
+    if (!inhalt) return json(res, 409, { ok: false, meldung: 'Das PDF dieses Plans fehlt. Bitte den Plan einmal in PlanR öffnen.' })
+    return json(res, 200, { ok: true, dateiname: v.dateiname, stand: v.stand, aktuell, base64: inhalt.toString('base64') })
   }
   if (req.method === 'GET' && url === '/api/intern/plan') {
     const modul = q.get('modul') ?? ''
@@ -4502,7 +4553,7 @@ export function plaeneMiddleware(req: IncomingMessage, res: ServerResponse, next
     || url === '/api/intern/pvs/dokumente' || url === '/api/intern/pvs/dokument' || url === '/api/intern/befund/aenderung' || url === '/api/intern/befund/verwerfen' || url === '/api/intern/befund/vorgang') {
     return void internPvs(req, res, url, query).catch(fehler500(res))
   }
-  if (url === '/api/intern/plaene' || url === '/api/intern/plan' || url === '/api/intern/plan/loeschen' || url === '/api/intern/plan/zurueck') {
+  if (url === '/api/intern/plaene' || url === '/api/intern/plan' || url === '/api/intern/plan/pdf' || url === '/api/intern/plan/loeschen' || url === '/api/intern/plan/zurueck') {
     return void internPlaene(req, res, url, query).catch(fehler500(res))
   }
   if (url === '/api/intern/kunden') return void internKunden(req, res).catch(fehler500(res))
@@ -4550,7 +4601,7 @@ function angemeldetWeiter(req: IncomingMessage, res: ServerResponse, url: string
   if (url === '/api/einrichtung-ki') return void einrichtungKi(req, res).catch(fehler500(res))
   if (url === '/api/plan/pruefen') return void planPruefen(req, res).catch(fehler500(res))
   if (url === '/api/clara' || url === '/api/clara/kopplung') return void claraEndpunkt(req, res, url, w).catch(fehler500(res))
-  if (url === '/api/versand' || url === '/api/versand/kontakt' || url === '/api/versand/senden' || url === '/api/versand/vermerk') return void versandEndpunkt(req, res, url, w).catch(fehler500(res))
+  if (url === '/api/versand' || url === '/api/versand/kontakt' || url === '/api/versand/senden' || url === '/api/versand/vermerk' || url === '/api/versand/pdf') return void versandEndpunkt(req, res, url, w).catch(fehler500(res))
   if (url === '/api/termine' || url === '/api/termine/slots' || url === '/api/termine/buchen') return void termineEndpunkt(req, res, url, query, w).catch(fehler500(res))
   if (url === '/api/verbund' || url === '/api/verbund/code' || url === '/api/verbund/beitreten') return void verbundEndpunkt(req, res, url, w).catch(fehler500(res))
   if (url === '/api/rechnungen' || /^\/api\/rechnungen\/PR-\d{4}-\d{4}$/.test(url)) return void rechnungenEndpunkt(req, res, url, w).catch(fehler500(res))
