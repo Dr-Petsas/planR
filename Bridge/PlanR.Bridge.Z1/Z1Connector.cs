@@ -207,6 +207,13 @@ public sealed class Z1Connector(string mdb, bool schreiben) : IConnector
                     ? (200, Z1Kartei.Leistungen(kartei, daten.Leistungstexte()))
                     : (200, Z1Kartei.Notizen(kartei, daten.Freitexte(m.Groups[1].Value)));
             }
+            if ((m = Regex.Match(pfad, @"\A/patients/(\d{1,9})/dokumente\z")).Success)
+            {
+                // Nur die Liste der Archiveinträge; die Dateien liegen im CGM PRAXISARCHIV (noch nicht angebunden)
+                if (query.Length > 0) return Fehler(400, "Keine Query-Parameter erlaubt.");
+                var archiv = daten.Archiv(m.Groups[1].Value);
+                return archiv is null ? Fehler(404, "Patient nicht gefunden.") : (200, Z1Kartei.Archiv(archiv));
+            }
             if ((m = Regex.Match(pfad, @"\A/patients/(\d{1,9})/clinical\z")).Success)
                 return (200, new Zeile { ["hkps"] = daten.Plaene(m.Groups[1].Value) });
             if ((m = Regex.Match(pfad, @"\A/patients/(\d{1,9})/hkps/(\d{1,5})/planr\z")).Success)

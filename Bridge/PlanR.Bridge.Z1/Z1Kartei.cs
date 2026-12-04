@@ -131,4 +131,24 @@ public static class Z1Kartei
         if (Datum(genehmigt).Length > 0) return "genehmigt";
         return "geplant";
     }
+
+    /// <summary>
+    /// Archivliste im Format der DS-Win-Dokumente ({"items":[…]}). Holen lassen sich die Dateien noch nicht (holbar=false),
+    /// weil sie im CGM PRAXISARCHIV liegen; die Liste zeigt ReplyR, dass es z. B. Röntgenbilder gibt.
+    /// </summary>
+    public static Zeile Archiv(IEnumerable<Zeile> archiv) => new()
+    {
+        ["items"] = archiv
+            .Select(z => new Zeile
+            {
+                ["nr"] = Py.S(z, "lfd").Trim(), ["date"] = Datum(Py.S(z, "datum")),
+                ["titel"] = Py.S(z, "titel").Trim() is { Length: > 0 } t ? t : "Archiveintrag",
+                ["typ"] = Py.S(z, "typ").Trim().ToLowerInvariant(), ["art"] = "archiv", ["holbar"] = false,
+            })
+            .Where(e => ((string)e["nr"]!).Length > 0)
+            .OrderByDescending(e => (string)e["date"]!, StringComparer.Ordinal)
+            .Take(200)
+            .Cast<object?>()
+            .ToList(),
+    };
 }

@@ -50,6 +50,14 @@ if (Argument(args, "--z1-datei") is { } z1Datei)
     return 0;
 }
 
+// Aufbau der Z1-Datenbank (Tabellen und Spalten, keine Inhalte), Muster als regulärer Ausdruck auf den Tabellennamen.
+if (Argument(args, "--z1-aufbau") is { } aufbauMuster)
+{
+    Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+    foreach (var z in new Z1Daten(Z1Daten.Pfad()).Aufbau(aufbauMuster)) Console.WriteLine(z);
+    return 0;
+}
+
 // Abzug einzelner Z1-Tabellen (kommagetrennt), um zwei Datenbankkopien nach einem Schreibvergleich gegenüberzustellen.
 if (Argument(args, "--z1-abzug") is { } tabellen)
 {

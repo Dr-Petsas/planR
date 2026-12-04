@@ -93,4 +93,20 @@ public sealed class Z1KarteiTests
     [InlineData("", "", "", "", "geplant")]
     public void Planstand_aus_den_daten(string status, string genehmigt, string ende, string abgerechnet, string stand) =>
         Assert.Equal(stand, Z1Kartei.PlanStand(status, genehmigt, ende, abgerechnet));
+
+    [Fact]
+    public void Archiv_nur_liste_neueste_zuerst_nicht_holbar()
+    {
+        var archiv = new List<Zeile>
+        {
+            new() { ["lfd"] = "   1", ["datum"] = "20240105", ["titel"] = "OPG  ", ["typ"] = "JPG" },
+            new() { ["lfd"] = "2", ["datum"] = "20250301", ["titel"] = "", ["typ"] = "" },
+            new() { ["lfd"] = "", ["datum"] = "20250302", ["titel"] = "ohne Nummer", ["typ"] = "" },
+        };
+        var e = (List<object?>)Z1Kartei.Archiv(archiv)["items"]!;
+        Assert.Equal(2, e.Count);
+        var a = (Zeile)e[0]!; var b = (Zeile)e[1]!;
+        Assert.Equal(("2", "2025-03-01", "Archiveintrag", false), ((string)a["nr"]!, (string)a["date"]!, (string)a["titel"]!, (bool)a["holbar"]!));
+        Assert.Equal(("1", "OPG", "jpg", "archiv"), ((string)b["nr"]!, (string)b["titel"]!, (string)b["typ"]!, (string)b["art"]!));
+    }
 }

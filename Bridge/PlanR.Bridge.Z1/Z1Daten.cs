@@ -84,6 +84,22 @@ public sealed class Z1Daten(string mdb)
         return rows;
     });
 
+    /// <summary>Tabellen und Spalten der Z1-Datenbank (nur Namen und Typen, keine Inhalte) – zum Nachsehen des Aufbaus.</summary>
+    public List<string> Aufbau(string muster) => Lesen(conn =>
+    {
+        var re = new Regex(muster, RegexOptions.IgnoreCase);
+        var aus = new List<string>();
+        var spalten = conn.GetSchema("Columns");
+        foreach (System.Data.DataRow z in spalten.Rows)
+        {
+            var t = Convert.ToString(z["TABLE_NAME"]) ?? "";
+            if (t.StartsWith("MSys", StringComparison.Ordinal) || !re.IsMatch(t)) continue;
+            aus.Add($"{t}	{z["COLUMN_NAME"]}	{z["DATA_TYPE"]}	{z["CHARACTER_MAXIMUM_LENGTH"]}	{z["ORDINAL_POSITION"]}");
+        }
+        aus.Sort(StringComparer.Ordinal);
+        return aus;
+    });
+
     /// <summary>Gebührenliste (Tabelle GO).</summary>
     public List<Zeile> Katalog() => Lesen(conn =>
         Zeilen(conn, "SELECT LSTNR, ANALOGNR, GOART, KURZTEXT, GEBPKT, LAB1PREIS FROM [GO]", ["nr", "analog", "art", "text", "punkte", "lab"]));
@@ -216,6 +232,21 @@ public sealed class Z1Daten(string mdb)
         return Zeilen(conn,
             "SELECT DATUM, LFDSESSIONENTRY, BEHTEXTART, BEHTEXT, LSTNR, GOART, ANZAHL, ZAEHNE FROM [BEH] WHERE PATNR=?",
             ["datum", "lfd", "textart", "text", "nr", "goart", "anzahl", "zaehne"], pat);
+    });
+
+    /// <summary>
+    /// Archiveinträge eines Patienten (Tabelle ARCHIV, nur lesen): Verweise auf Dokumente und Bilder im CGM PRAXISARCHIV.
+    /// Die Dateien selbst liegen im PraxisArchiv (eigenes Produkt mit SQL-Server), nicht in der Z1-Datenbank.
+    /// Spalten aus dem Aufbau der Z1-Datenbank; in der Demo ist die Tabelle leer, an einer Praxis ungetestet.
+    /// </summary>
+    public List<Zeile>? Archiv(string patnr) => Lesen(conn =>
+    {
+        if (!long.TryParse((patnr ?? "").Trim(), out var p) || p < 0) return null;
+        var pat = p.ToString().PadLeft(10);
+        if (Zeilen(conn, "SELECT PATNR FROM [PAT] WHERE PATNR=?", ["patnr"], pat).Count == 0) return null;
+        return Zeilen(conn,
+            "SELECT LFDARCHIV, OBJEKTART, OBJEKTDATUM, OBJEKTBESCHREIBUNG, EXTERNOBJEKTART FROM [ARCHIV] WHERE PATNR=?",
+            ["lfd", "art", "datum", "titel", "typ"], pat);
     });
 
     /// <summary>Volle Karteitexte (FREITEXT, Art "d") eines Patienten: LFDNR1 → Text in Zeilenfolge.</summary>
