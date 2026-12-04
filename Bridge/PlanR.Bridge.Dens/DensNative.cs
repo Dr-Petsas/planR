@@ -192,7 +192,7 @@ public sealed class DensNative
                 Check(d_lockcommA(comm, task), "Lock-Manager");
                 if (lm == 6) Check(d_lockmgrA(address, task), "TCP-Lockmanageradresse");
             }
-            Check(d_openA("DENSOF", mode, task), "Datenbank öffnen");
+            Check(d_openA(op == "bilder" ? "BILDDB" : "DENSOF", mode, task), "Datenbank öffnen");
             opened = true;
             return op switch
             {
@@ -209,6 +209,7 @@ public sealed class DensNative
                 "privat-hkp" => PrivatHkp(data),
                 "documentation" => Dokumentation(data),
                 "kartei-lesen" => KarteiLesen(data),
+                "bilder" => Bilder(data),
                 "leistung" => Leistung(data),
                 "lab-catalog" => LabCatalog(),
                 "lab-catalog-add" => LabCatalogAdd(data),
@@ -2015,6 +2016,29 @@ public sealed class DensNative
                 }
             }
             return new Dictionary<string, object?> { ["notizen"] = notizen, ["positionen"] = positionen };
+        }
+        finally { d_freeallA(task); }
+    }
+
+    /// <summary>
+    /// Bilder eines Patienten aus der Bilddatenbank BILDDB (nur lesen): Sätze BILD_RDM (Typ 1) mit seiner Nummer und die
+    /// Bezeichnungen aus TEXTBUF_FIRST (Typ 2). Auswertung in DensBilder.
+    /// </summary>
+    object Bilder(Dictionary<string, object?> data)
+    {
+        var id = uint.Parse(Convert.ToString(data["id"])!);
+        try
+        {
+            Check(d_reclockA(10001, "r", task, 0), "Bilder lesen sperren");
+            Check(d_reclockA(10002, "r", task, 0), "Bildtexte lesen sperren");
+            var bilder = RawRows(1).Where(r => r.Length >= 50 && BitConverter.ToUInt32(r, 4) == id).ToList();
+            var ids = bilder.Select(r => BitConverter.ToUInt32(r, 44)).Where(x => x > 0).ToHashSet();
+            var texte = ids.Count == 0 ? [] : RawRows(2).Where(r => r.Length >= 6 && ids.Contains(BitConverter.ToUInt32(r, 0))).ToList();
+            return new Dictionary<string, object?>
+            {
+                ["bilder"] = bilder.Select(r => (object?)Convert.ToBase64String(r)).ToList(),
+                ["texte"] = texte.Select(r => (object?)Convert.ToBase64String(r)).ToList(),
+            };
         }
         finally { d_freeallA(task); }
     }

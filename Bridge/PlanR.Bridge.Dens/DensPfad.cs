@@ -235,6 +235,20 @@ public static class DensPfad
         return new DensInstallConfig(sichtbar.Value.Bank, sichtbar.Value.Module, central, iniPfad, tenant);
     }
 
+    /// <summary>Bild- und Dokumentordner des Mandanten (IMAGEPATHn, DOKUMENTPATHn); sonst Bank\Images und Bank\Dok.</summary>
+    public static (string Bilder, string Dokumente) Ablageordner(DensInstallConfig cfg)
+    {
+        string? bilder = null, dok = null;
+        try
+        {
+            var m = IniLesen(cfg.Profile)["MANDANTEN"];
+            if (m.TryGetValue("IMAGEPATH" + cfg.Tenant, out var b) && b.Length > 0) bilder = b;
+            if (m.TryGetValue("DOKUMENTPATH" + cfg.Tenant, out var d) && d.Length > 0) dok = d;
+        }
+        catch { }
+        return (bilder ?? Path.Combine(cfg.Bank, "Images"), dok ?? Path.Combine(cfg.Bank, "Dok"));
+    }
+
     /// <summary>Name des Mandanten (NAMEn) zur Nummer, für das Protokoll; leer, wenn unbekannt.</summary>
     public static string MandantName(DensInstallConfig cfg)
     {

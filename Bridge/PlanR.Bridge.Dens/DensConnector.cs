@@ -742,6 +742,30 @@ public sealed class DensConnector : IConnector
                 }).Take(60).ToList();
                 return (200, new Dictionary<string, object?> { ["entries"] = leistungen });
             }
+            // Bilder (BILDDB, Röntgen/Fotos) und Dateien aus dem Dokumentordner, nur lesen: Liste oder eine Datei
+            if (parts.Length is 3 or 4 && parts[0] == "patients" && IstZiffern(parts[1]) && parts[2] == "dokumente" && (parts.Length == 3 || IstZiffern(parts[3])))
+            {
+                if (queryString.Length > 0) return Fehler(400, "Keine Query-Parameter erlaubt.");
+                if (PatientById(parts[1]) is null) return Fehler(404, "Patient nicht gefunden.");
+                var cfg = DensPfad.InstallationConfig(konfigDensIni);
+                var (bildOrdner, dokOrdner) = DensPfad.Ablageordner(cfg);
+                List<DensBilder.Bild> bilder = [];
+                var texte = new Dictionary<uint, string>();
+                try
+                {
+                    var roh = (Dictionary<string, object?>)Native("bilder", new Dictionary<string, object?> { ["id"] = parts[1] })!;
+                    bilder = ((List<object?>)roh["bilder"]!).Select(x => DensBilder.BildLesen(Convert.FromBase64String((string)x!))).OfType<DensBilder.Bild>().ToList();
+                    texte = DensBilder.TexteLesen(((List<object?>)roh["texte"]!).Select(x => Convert.FromBase64String((string)x!)));
+                }
+                catch (DensReadError) { /* ohne Bilddatenbank bleiben die Dokumente */ }
+                if (parts.Length == 3) return (200, DensBilder.Liste(bilder, texte, dokOrdner, parts[1]));
+                try
+                {
+                    var datei = DensBilder.Datei(bilder, texte, bildOrdner, dokOrdner, parts[1], parts[3]);
+                    return datei is not null ? (200, datei) : Fehler(404, "Dokument nicht gefunden.");
+                }
+                catch (InvalidOperationException exc) { return Fehler(422, exc.Message); }
+            }
             if (parts.Length == 5 && parts[0] == "patients" && IstZiffern(parts[1]) && parts[2] == "hkps" && IstZiffern(parts[3]) && parts[4] == "planr")
             {
                 var patient = PatientById(parts[1]);
