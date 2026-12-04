@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 using PlanR.Bridge;
 using Xunit;
@@ -82,6 +82,37 @@ public class AgentTests
         var lesend = JsonDocument.Parse("""{"method":"GET","pfad":"/patients/0/hkps"}""").RootElement;
         Assert.Equal(503, Ausfuehren.Auftrag(lesend, connector, cfg).Status);
         Assert.Single(connector.Aufrufe);
+    }
+
+    /// <summary>
+    /// Praxis Ackermann (04.12.2026): Hing eine Abfrage länger als der HTTP-Timeout (Server-Neustart, Netzhänger), wertete
+    /// die Schleife die TaskCanceledException als „Dienst wird beendet“ und hörte für immer auf. Der Dienst lief weiter,
+    /// war aber taub, bis ihn jemand von Hand neu startete. Nur ein echtes Halt darf die Schleife beenden.
+    /// </summary>
+    [Fact]
+    public async Task Zeitueberschreitung_beendet_die_Schleife_nicht()
+    {
+        var cfg = Schreiben(Verzeichnis(), new { planr = "http://127.0.0.1:9", mandant = "praxis", schluessel = Schluessel });
+        using var halt = new CancellationTokenSource();
+        var handler = new ZeitHandler(halt);
+        using var kunde = new PlanRKunde(cfg, "dampsoft", handler);
+        var lauf = Schleife.Arbeit(kunde, new MerkConnector(), cfg, () => "bereit", halt.Token, fehlerPauseMs: 1);
+        Assert.Same(lauf, await Task.WhenAny(lauf, Task.Delay(10_000)));
+        await lauf;
+        Assert.Equal(3, handler.Aufrufe);
+    }
+
+    /// <summary>Erst zweimal Zeitüberschreitung wie bei HttpClient.Timeout, dann „nichts zu tun“ und Halt.</summary>
+    sealed class ZeitHandler(CancellationTokenSource halt) : HttpMessageHandler
+    {
+        public int Aufrufe;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            Aufrufe++;
+            if (Aufrufe < 3) throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 60 seconds elapsing.", new TimeoutException());
+            halt.Cancel();
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+        }
     }
 
     [Fact]

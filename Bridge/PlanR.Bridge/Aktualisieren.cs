@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -250,10 +250,11 @@ public static class Aktualisieren
                 neustartAusloesen();
                 return;
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (halt.IsCancellationRequested)
             {
                 break;
             }
+            // Zeitüberschreitung beim Abruf ist kein Halt: beim nächsten Takt neu versuchen (wie in Schleife.Arbeit).
             catch (UpdateFehler exc)
             {
                 log.Warn($"Update abgebrochen: {exc.Message}");

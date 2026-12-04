@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -164,10 +164,12 @@ public static class Schleife
                 await EinZug(kunde, connector, cfg, zustand(), halt, laufend, log);
                 pauseMs = fehlerPauseMs ?? 2000;
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (halt.IsCancellationRequested)
             {
                 break;
             }
+            // Ohne Halt ist ein Abbruch eine Zeitüberschreitung (HttpClient.Timeout, Server-Neustart, Netzhänger):
+            // dann wie jeder andere Fehler neu verbinden, sonst bleibt der Dienst taub, bis ihn jemand neu startet.
             catch (PlanRAbgelehnt exc)
             {
                 log?.Invoke(exc.Message);
