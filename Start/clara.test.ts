@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NAME_MUSTER, claraTexte, nameSchreibweise } from './src/clara'
-import { claraDa, kalenderErlaubt } from './src/termin'
+import { claraDa, kalenderErlaubt, spracheDa } from './src/termin'
 
 // Eine Clara je Praxis: PlanR zeigt die Assistentin nach der Stufe der Praxis, nicht nach Person oder Einstieg.
 describe('Assistentin nach Stufe der Praxis', () => {
@@ -8,6 +8,11 @@ describe('Assistentin nach Stufe der Praxis', () => {
     expect(claraDa('voll')).toBe(true)
     expect(claraDa('planr')).toBe(true)
     for (const s of ['aus', '', undefined, 'gesperrt']) expect(claraDa(s), String(s)).toBe(false)
+  })
+  it('Sprache und Handy-Koppeln nur mit Pickadoc MAS, PlanR allein behält den Chat', () => {
+    expect(spracheDa('voll')).toBe(true)
+    for (const s of ['planr', 'aus', '', undefined]) expect(spracheDa(s), String(s)).toBe(false)
+    expect(claraDa('planr')).toBe(true)
   })
   it('Kalender nur mit voller Clara: PlanR allein mit Sprach-KI bleibt ohne Termine', () => {
     expect(kalenderErlaubt('planr', 'planr')).toBe(false)

@@ -35,6 +35,11 @@ export function claraDa(clara?: string): boolean {
   return clara === 'voll' || clara === 'planr'
 }
 
+/** Sprache (Handy als Mikrofon koppeln) gibt es nur mit Pickadoc MAS. PlanR allein behält den Chat, aber ohne Sprache. */
+export function spracheDa(clara?: string): boolean {
+  return clara === 'voll'
+}
+
 export function grundVon(name: string): TerminGrund | '' {
   const n = name.toLocaleLowerCase('de')
   if (n.includes('besprech')) return 'besprechung'

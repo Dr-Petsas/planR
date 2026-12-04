@@ -399,7 +399,7 @@ function spielwieseStarten(wurzel: HTMLElement) {
 function dokuWahlStarten(wurzel: HTMLElement) {
   const box = wurzel.querySelector<HTMLInputElement>('[data-doku-dazu]')
   const knopf = wurzel.querySelector<HTMLButtonElement>('[data-doku-knopf]')
-  if (!box || !knopf) return
+  if (!box) return
   const setzen = (an: boolean) => {
     box.checked = an
     const v = vergleich(an)
@@ -417,13 +417,15 @@ function dokuWahlStarten(wurzel: HTMLElement) {
       hinweis.textContent = an ? `${PLANR} € PlanR und ${DOKU_MONAT} € Sprachdokumentation` : ''
     }
     for (const a of wurzel.querySelectorAll<HTMLAnchorElement>('[data-planr-buchen]')) a.hash = an ? '#buchen-doku' : '#buchen-clara'
-    knopf.textContent = an ? 'Dazugebucht' : 'Als Upgrade dazubuchen'
-    knopf.classList.toggle('hp-knopf-voll', an)
-    knopf.setAttribute('aria-pressed', String(an))
+    if (knopf) {
+      knopf.textContent = an ? 'Dazugebucht' : 'Als Upgrade dazubuchen'
+      knopf.classList.toggle('hp-knopf-voll', an)
+      knopf.setAttribute('aria-pressed', String(an))
+    }
     wurzel.querySelector<HTMLInputElement>('[data-regler="plaene"]')?.dispatchEvent(new Event('input'))
   }
   box.addEventListener('change', () => setzen(box.checked))
-  knopf.addEventListener('click', () => setzen(!box.checked))
+  knopf?.addEventListener('click', () => setzen(!box.checked))
 }
 
 export function homepage(app: HTMLElement) {

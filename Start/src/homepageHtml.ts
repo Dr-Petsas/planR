@@ -704,11 +704,11 @@ export const HTML = `
       </a>
       <article class="hp-tier hp-ein">
         <span class="hp-band-tag hp-band-mint">Upgrade</span>
-        <h3>KI-Sprachdokumentation</h3>
-        <p class="hp-preis"><b>89 €</b> / Monat</p>
-        <p class="hp-volumen"><b>Kein</b> Preis je Eintrag</p>
-        <ul><li>Diktat per Headset in die Karteikarte</li><li>Direkt in Dampsoft, Z1.PRO und DENSoffice</li><li>Zusätzlich zu PlanR</li><li>Bei Pickadoc MAS schon enthalten</li></ul>
-        <button class="hp-knopf" type="button" data-doku-knopf aria-pressed="false">Als Upgrade dazubuchen</button>
+        <h3>MAS-Upgrade</h3>
+        <p class="hp-preis"><b>Mit Sprache</b></p>
+        <p class="hp-volumen">PlanR wird Teil von <b>Pickadoc MAS</b></p>
+        <ul><li>Deine KI-Assistentin Clara (Name frei wählbar) legt die Pläne per Sprache an</li><li>Dokumentation per Sprache ist enthalten</li><li>PlanR direkt in Sophie, ohne zweite Anmeldung</li><li>Unbegrenzt Pläne, ohne Preis je Plan</li></ul>
+        <a class="hp-knopf" href="https://pickadoc.ai" target="_blank" rel="noopener">Auf pickadoc.ai ansehen</a>
       </article>
       <article class="hp-tier hp-tier-mas hp-ein">
         <h3>Pickadoc MAS</h3>
