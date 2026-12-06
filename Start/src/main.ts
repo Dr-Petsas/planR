@@ -38,6 +38,11 @@ const zeit = (iso: string) => new Date(iso).toLocaleString('de-DE', { day: '2-di
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
 const WOCHEN = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 
+/** In Sophie (Pickadoc) eingebettet: keine eigene Patientenspalte, den Patienten wählt Sophie links. */
+function ohneSpalte(): boolean { return document.documentElement.classList.contains('thema-sophie') }
+/** Das Clara-Gespräch schwebt unten links (offener Plan oder Einbettung ohne Spalte). */
+function chatSchwebt(): boolean { return document.body.classList.contains('plan-offen') || document.body.classList.contains('ohne-spalte') }
+
 let plaene: PlanKarte[] = []
 let name = ''
 let tag = ''
@@ -1406,7 +1411,7 @@ function agentZiehen(spalte: HTMLElement) {
   spalte.dataset.zieh = '1'
   let zug: { dx: number; dy: number } | null = null
   spalte.addEventListener('mousedown', (ev) => {
-    if (!document.body.classList.contains('plan-offen') || !spalte.classList.contains('clara-auf') || ev.button !== 0) return
+    if (!chatSchwebt() || !spalte.classList.contains('clara-auf') || ev.button !== 0) return
     const ziel = ev.target as HTMLElement
     if (ziel.closest('button, a, input, textarea, .blase, .kasten')) return
     const r = spalte.getBoundingClientRect()
@@ -1466,7 +1471,7 @@ function claraZeile(): HTMLFormElement {
 function claraBuendig() {
   const spalte = document.getElementById('clara-spalte')
   const zeile = document.getElementById('clara-zeile')
-  if (!spalte || !zeile || !document.body.classList.contains('plan-offen') || spalte.classList.contains('agent-weg')) return
+  if (!spalte || !zeile || !chatSchwebt() || spalte.classList.contains('agent-weg')) return
   const r = zeile.getBoundingClientRect()
   if (r.height < 10 || r.width < 10) return
   if (claraMobil()) {
@@ -1538,7 +1543,7 @@ function claraOverlay() {
   window.addEventListener('resize', () => {
     if (!claraMobil()) document.body.classList.remove('clara-lesen')
     const spalte = document.getElementById('clara-spalte')
-    if (!spalte || document.body.classList.contains('plan-offen')) return
+    if (!spalte || chatSchwebt()) return
     if (claraMobil()) document.body.append(spalte)
     else document.querySelector('.filter')?.append(spalte)
   })
@@ -1587,8 +1592,9 @@ function claraLeiste() {
   document.body.classList.remove('hp-body')
   document.body.classList.add('planr-app')
   document.body.classList.toggle('plan-offen', !!planBlick)
+  document.body.classList.toggle('ohne-spalte', !planBlick && ohneSpalte())
   const spalte = claraSpalte()
-  if (planBlick || claraMobil()) document.body.append(spalte)
+  if (planBlick || ohneSpalte() || claraMobil()) document.body.append(spalte)
   else document.querySelector('.filter')?.append(spalte)
   if (planBlick && sessionStorage.getItem('planr-agent-weg') === '1') spalte.classList.add('agent-weg')
   else spalte.classList.remove('agent-weg')
@@ -1894,6 +1900,7 @@ function zeichnen() {
   planFrischen = false
   if (!frisch && planChrome()) return
   document.body.classList.toggle('plan-offen', !!planBlick)
+  document.body.classList.toggle('ohne-spalte', !planBlick && ohneSpalte())
   const gespraech = document.getElementById('clara-spalte')
   if (gespraech) document.body.append(gespraech)
   const leiste = document.getElementById('clara-zeile') as HTMLFormElement | null
@@ -2538,7 +2545,7 @@ function vorgaengeLive() {
   })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return
-    if (document.body.classList.contains('plan-offen')) requestAnimationFrame(claraBuendig)
+    if (chatSchwebt()) requestAnimationFrame(claraBuendig)
     if (!terminBlick) void laden().catch(() => {})
   })
 }
@@ -2651,7 +2658,7 @@ document.addEventListener('click', () => {
   menu.hidden = true
   document.querySelector('[data-konto]')?.setAttribute('aria-expanded', 'false')
 })
-window.addEventListener('resize', () => { if (document.body.classList.contains('plan-offen')) claraBuendig() })
+window.addEventListener('resize', () => { if (chatSchwebt()) claraBuendig() })
 window.addEventListener('message', (ev) => {
   const d = ev.data as { type?: string } | null
   if (!d) return
