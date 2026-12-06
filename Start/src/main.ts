@@ -2584,6 +2584,7 @@ const istSsrStart = app.dataset.ssr === 'homepage'
 if (!istSsrStart) app.innerHTML = '<p class="leer">Pläne werden geladen …</p>'
 /** Ohne Anmeldung: Startseite für Besucher, #anmelden zeigt die Anmeldung */
 function ohneAnmeldung() {
+  document.documentElement.classList.remove('app-start')
   document.body.classList.remove('planr-app')
   const form = document.getElementById('clara-zeile')
   if (form) {
