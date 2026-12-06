@@ -59,6 +59,10 @@
         }
       }
     </script>
+    <!-- Eingebettet (Pickadoc/Sophie) oder mit #pickadoc: die vorgerenderte Startseite nicht zeigen,
+         sonst blitzt sie beim Öffnen kurz auf (Michael 06.12.). ohneAnmeldung() nimmt die Klasse wieder weg. -->
+    <script>if (window.top !== window || location.hash === '#pickadoc' || /[?&]thema=/.test(location.search)) document.documentElement.classList.add('app-start')</script>
+    <style>html.app-start #app[data-ssr] { visibility: hidden; }</style>
   </head>
   <body>
     <div id="app"></div>
