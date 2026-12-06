@@ -1,0 +1,8 @@
+﻿node_modules/
+app/daten/
+app/index/
+app/cache/
+app/berichte/
+.vite/
+*.env
+

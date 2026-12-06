@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#081426">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20612%20612%22%3E%3Crect%20width%3D%22612%22%20height%3D%22612%22%20rx%3D%2236%22%20fill%3D%22%2316396e%22/%3E%3Crect%20x%3D%2251%22%20y%3D%22146%22%20width%3D%22513%22%20height%3D%22423%22%20rx%3D%2228%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%22202%22%20y%3D%22239%22%20width%3D%2290%22%20height%3D%22256%22%20rx%3D%2211%22%20fill%3D%22%2316396e%22/%3E%3Crect%20x%3D%22320%22%20y%3D%22239%22%20width%3D%2290%22%20height%3D%22122%22%20rx%3D%228%22%20fill%3D%22%2316396e%22/%3E%3Crect%20x%3D%22202%22%20y%3D%22239%22%20width%3D%2290%22%20height%3D%2253%22%20rx%3D%2211%22%20fill%3D%22%23ff7aa8%22/%3E%3C/svg%3E">
+<title>ReplyR – Antworten auf Kürzungen und Gutachten</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="ReplyR von Pickadoc: Antworten auf Kürzungen und Gutachten für Zahnarztpraxen. Im Aufbau.">
+<style>
+/* VOICE Produktseite im exakten PlanR-Look (planr.pickadoc.de), Geschwister-Modul
+   IDEA  der Arbeitsplatz von ReplyR: Original links, Antwort rechts, Verbinder dazwischen
+   PICTURE nachgebaute Produktansicht mit Einwänden, Verbindern, Chatzeile und Einfügen
+   COLOUR PlanR-Aufbau; eigene Töne Nachtblau/Himmel/Apricot; Pink bleibt
+   TYPE  wie PlanR: system-ui, 800 für Titel
+   LAYOUT wie PlanR: Hero 1.1/0.9, Laufband, Sektionen max 1200px, Bühne mit Pillen */
+:root{color-scheme:dark}
+.hp{
+  --hp-tief:#081426;--hp-flaeche:#0e1f38;--hp-karte:#14294a;--hp-linie:rgba(255,255,255,.09);
+  --hp-text:#eaf1fa;--hp-grau:#a3b5cc;--hp-weich:#c6d4e6;
+  --hp-mint:#6cc0ff;--hp-mint-hell:#a6dcff;--hp-tuerkis:#4a78e0;--hp-gold:#ffb56e;
+  --hp-pink:#ff7aa8;--hp-pink-tief:#e0407b;
+  --hp-nav:rgba(7,18,36,.94);--logo:#16396e;
+  --p-tief:#173a7a;--p-mitte:#3f73d9;--p-hell:#7cc4ff;--p-glanz:rgba(140,200,255,.32);
+  --hp-mint-rgb:108,192,255;
+}
+html,body{margin:0;background:#081426}
+body{overflow-x:clip}
+.hp{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--hp-text);background:var(--hp-tief);line-height:1.55;overflow-x:clip;min-height:100vh;transition:background .3s}
+.hp *,.hp *::before,.hp *::after{box-sizing:border-box;min-width:0}
+.hp a{color:inherit}
+.hp h1,.hp h2,.hp h3{line-height:1.12;margin:0;letter-spacing:-.02em}
+
+/* Navigation wie PlanR */
+.hp-nav{position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px max(16px,4vw,env(safe-area-inset-right,0px)) 14px max(16px,4vw,env(safe-area-inset-left,0px));background:var(--hp-nav);backdrop-filter:blur(14px) saturate(1.2);border-bottom:1px solid var(--hp-linie);box-shadow:0 10px 30px -18px rgba(0,0,0,.7)}
+.hp-marke{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;text-decoration:none;flex:none}
+.hp-marke small{font-weight:500;color:var(--hp-grau);font-size:13px}
+.hp-logo{display:block;width:36px;height:36px;flex:none}
+.pr-logo{display:block;width:100%;height:100%}
+.pr-wort{font-weight:850;font-size:21px;letter-spacing:-.03em;color:var(--hp-text)}
+.pr-wort b{background:linear-gradient(135deg,var(--hp-mint),var(--hp-gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hp-nav nav{display:flex;align-items:center;gap:clamp(10px,2vw,26px);font-size:15px;flex-wrap:wrap;justify-content:flex-end}
+.hp-nav nav a{position:relative;padding:6px 0;text-decoration:none;color:var(--hp-text);font-weight:600}
+.hp-nav nav a:not(.hp-nav-cta)::after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:1px;background:var(--hp-pink);transform:scaleX(0);transition:transform .2s}
+.hp-nav nav a:hover::after{transform:scaleX(1)}
+.hp-nav nav .hp-nav-cta{color:#fff;padding:8px 18px;border-radius:999px;font-weight:700;background:linear-gradient(135deg,var(--hp-pink-tief),var(--hp-pink));box-shadow:0 8px 22px -10px rgba(224,64,123,.8)}
+@media(max-width:1020px){.hp-nav nav a:not(.hp-nav-cta){display:none}.hp-marke small{display:none}}
+
+/* Knöpfe */
+.hp-knopf{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;border-radius:999px;font-weight:650;font-size:15px;text-decoration:none;border:1px solid rgba(255,255,255,.22);color:var(--hp-text);background:rgba(255,255,255,.03);transition:transform .15s,background .15s;cursor:pointer;font-family:inherit}
+.hp-knopf:hover{transform:translateY(-1px);background:rgba(255,255,255,.08)}
+.hp-knopf-pink{border:0;color:#fff;background:linear-gradient(135deg,var(--hp-pink-tief),var(--hp-pink));box-shadow:0 10px 30px -10px rgba(224,64,123,.75)}
+.hp-knopf-voll{border:0;color:#06142a;background:linear-gradient(135deg,var(--hp-mint),var(--hp-mint-hell));box-shadow:0 10px 30px -10px rgba(var(--hp-mint-rgb),.7)}
+
+/* Hero */
+.hp-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(28px,5vw,72px);align-items:center;padding:clamp(56px,8vw,110px) max(16px,6vw) clamp(48px,6vw,90px);max-width:1320px;margin:0 auto}
+.hp-glow{position:absolute;inset:-20% -10% auto;height:120%;z-index:-1;pointer-events:none;background:radial-gradient(40% 50% at 18% 30%,rgba(var(--hp-mint-rgb),.2),transparent 70%),radial-gradient(35% 45% at 85% 20%,color-mix(in srgb,var(--hp-tuerkis) 30%,transparent),transparent 70%),radial-gradient(28% 36% at 72% 62%,rgba(255,122,168,.16),transparent 70%),radial-gradient(30% 40% at 60% 90%,color-mix(in srgb,var(--hp-gold) 12%,transparent),transparent 70%);animation:hp-atmen 12s ease-in-out infinite alternate}
+@keyframes hp-atmen{to{transform:translate3d(0,3%,0) scale(1.06)}}
+.hp-eyebrow{margin:0 0 14px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--hp-pink);font-weight:650}
+.hp-hero h1{font-size:clamp(40px,6vw,76px);font-weight:800}
+.hp-verlauf{background:linear-gradient(100deg,var(--hp-mint),var(--hp-pink) 60%,var(--hp-gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hp-lead{font-size:clamp(17px,1.6vw,20px);color:var(--hp-weich);max-width:40em;margin:22px 0 14px}
+.hp-gestern{font-size:18px;font-weight:650;margin:0 0 30px}
+.hp-gestern s{color:var(--hp-weich);text-decoration-color:rgba(255,122,107,.7);text-decoration-thickness:1.5px}
+.hp-ctas{display:flex;flex-wrap:wrap;gap:12px}
+.hp-klein{margin-top:18px;font-size:14px;color:var(--hp-grau)}
+@media(max-width:900px){.hp-hero{grid-template-columns:1fr}}
+
+/* Hero-Bild: zwei Blätter mit Verbinder */
+.hh{position:relative;min-height:440px}
+.hh-blatt{position:absolute;width:62%;padding:18px 18px 22px;border-radius:14px;background:#fbfaf7;color:#2b2f36;font-size:12.5px;line-height:1.5;box-shadow:0 40px 80px -30px rgba(0,0,0,.7)}
+.hh-alt{left:0;top:4%;transform:rotate(-4deg);background:#f1efe9;filter:saturate(.7)}
+.hh-neu{right:0;top:44%;transform:rotate(3deg)}
+.hh-blatt small{display:block;font-size:11px;font-weight:700;color:#6b7280;letter-spacing:.04em}
+.hh-blatt b{display:block;margin:4px 0 8px;font-size:14px}
+.hh-blatt p{margin:0 0 8px}
+.hh-z{display:block;height:7px;border-radius:4px;background:#dcd8cf;margin:7px 0}
+.hh-neu .hh-z{background:#e4e8ef}
+.hh-mark{background:rgba(255,122,168,.32);box-shadow:0 0 0 2px rgba(255,122,168,.32);border-radius:3px}
+.hh-ant{border-left:3px solid var(--hp-mint);padding-left:8px;background:color-mix(in srgb,var(--hp-mint) 12%,transparent);border-radius:0 6px 6px 0}
+.hh svg{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;overflow:visible}
+.hh-pille{position:absolute;z-index:3;left:4%;bottom:0;padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.96);color:#1f2a30;font-size:13px;font-weight:650;box-shadow:0 30px 70px -20px rgba(0,0,0,.6);animation:hp-schweben 6s ease-in-out infinite}
+.hh-pille em{font-style:normal;color:#b8235a}
+@keyframes hp-schweben{50%{translate:0 -10px}}
+
+/* Laufband */
+.hp-band{display:flex;align-items:center;gap:20px;padding:18px max(16px,4vw);border-block:1px solid var(--hp-linie);background:rgba(255,255,255,.02)}
+.hp-band-label{flex:none;font-weight:750;font-size:14px;color:#fff;background:linear-gradient(135deg,var(--hp-pink-tief),var(--hp-pink));padding:7px 14px;border-radius:999px;white-space:nowrap}
+.hp-band-fenster{overflow:hidden;flex:1;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.hp-band-spur{display:flex;gap:48px;width:max-content;animation:hp-laufen 36s linear infinite}
+.hp-band-spur span{font-size:19px;font-weight:650;color:var(--hp-weich);white-space:nowrap}
+@keyframes hp-laufen{to{transform:translateX(-50%)}}
+
+/* Sektionen */
+.hp-sektion{position:relative;isolation:isolate;max-width:1200px;margin:0 auto;padding:clamp(64px,9vw,110px) max(16px,4vw);scroll-margin-top:60px}
+.hp-sektion-kopf{max-width:760px;margin-bottom:40px}
+.hp-sektion-kopf h2{font-size:clamp(30px,4vw,48px);font-weight:800}
+.hp-sektion-kopf h2 em{font-style:normal;background:linear-gradient(100deg,var(--hp-pink),#ffb3cc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hp-sektion-kopf p:not(.hp-eyebrow){color:var(--hp-grau);font-size:18px;margin:14px 0 0}
+.hp-fussnote{margin:22px 0 0;font-size:13px;color:var(--hp-grau);max-width:900px}
+.hp-pille-bg::before{content:"";position:absolute;z-index:-1;pointer-events:none;border-radius:999px;right:-18%;top:-4%;width:760px;height:170px;transform:rotate(-32deg);background:linear-gradient(90deg,rgba(224,64,123,0),rgba(224,64,123,.18) 60%,rgba(255,122,168,.28))}
+.hp-pille-bg::after{content:"";position:absolute;z-index:-1;pointer-events:none;left:-10%;bottom:6%;width:440px;height:440px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,122,168,.12),transparent)}
+
+/* Karten, Schritte, Haken (PlanR) */
+.hp-karten{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.hp-karten article{padding:26px;border-radius:20px;background:var(--hp-flaeche);border:1px solid var(--hp-linie);transition:transform .2s,border-color .2s,box-shadow .2s}
+.hp-karten article:hover{transform:translateY(-3px);border-color:rgba(255,122,168,.45);box-shadow:0 20px 50px -30px rgba(224,64,123,.6)}
+.hp-karten h3{font-size:20px;margin-bottom:8px;display:flex;align-items:center;gap:12px}
+.hp-karten p{margin:0;color:var(--hp-weich)}
+.hp-karten small{display:block;margin-bottom:8px;color:var(--hp-pink);font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
+.hp-karte-ehrlich{background:linear-gradient(170deg,color-mix(in srgb,var(--hp-gold) 14%,var(--hp-flaeche)),var(--hp-flaeche))!important;border-color:color-mix(in srgb,var(--hp-gold) 45%,transparent)!important}
+.hp-karte-ehrlich small{color:var(--hp-gold)!important}
+.hp-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:10px;color:var(--hp-pink);background:rgba(255,122,168,.14)}
+.hp-icon svg{width:20px;height:20px;display:block}
+.hp-schritte{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.hp-schritte li{display:flex;gap:18px;align-items:flex-start;padding:22px;border-radius:20px;background:var(--hp-flaeche);border:1px solid var(--hp-linie)}
+.hp-schritte li>span{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--hp-mint),var(--hp-tuerkis));color:#06142a;font-weight:800;font-size:18px}
+.hp-schritte h3{font-size:20px;margin-bottom:6px}
+.hp-schritte p{margin:0;color:var(--hp-weich)}
+.hp-haken{margin:0 0 28px;padding:0;list-style:none;display:grid;gap:10px}
+.hp-haken li{position:relative;padding-left:30px;color:var(--hp-weich)}
+.hp-haken li::before{content:"✓";position:absolute;left:0;color:var(--hp-pink);font-weight:800}
+
+/* Zwei Briefe (Vergleich wie PlanR .hp-vs) */
+.hp-vs{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.hp-vs>div{padding:30px;border-radius:22px}
+.hp-vs h3{font-size:24px;margin-bottom:6px}
+.hp-vs .unter{margin:0 0 16px;color:var(--hp-grau);font-size:15px}
+.hp-vs ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.hp-vs li{padding-left:30px;position:relative;color:var(--hp-weich)}
+.hp-vs li::before{content:"✓";position:absolute;left:0;font-weight:800}
+.hp-vs-a{background:rgba(var(--hp-mint-rgb),.07);border:1px solid rgba(var(--hp-mint-rgb),.3)}
+.hp-vs-a li::before{color:var(--hp-mint)}
+.hp-vs-b{background:rgba(255,122,168,.07);border:1px solid rgba(255,122,168,.3)}
+.hp-vs-b li::before{color:var(--hp-pink)}
+.hp-recht{margin-top:18px;display:flex;gap:16px;align-items:flex-start;padding:20px 22px;border-radius:18px;background:var(--hp-flaeche);border:1px solid var(--hp-linie);color:var(--hp-weich);font-size:15px}
+.hp-recht b{color:var(--hp-text)}
+@media(max-width:760px){.hp-vs{grid-template-columns:1fr}}
+
+/* Wissensdatenbank (Connect-Box) */
+.hp-connect-box{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(24px,4vw,56px);align-items:center;padding:clamp(28px,4vw,52px);border-radius:28px;background:radial-gradient(120% 140% at 100% 0%,rgba(var(--hp-mint-rgb),.16),transparent 55%),linear-gradient(160deg,var(--hp-karte),var(--hp-flaeche));border:1px solid rgba(var(--hp-mint-rgb),.25)}
+.hp-connect-box h2{font-size:clamp(30px,4vw,46px);font-weight:800;margin-bottom:14px}
+.hp-connect-box>div>p:not(.hp-eyebrow){color:var(--hp-weich);font-size:17px;margin:0 0 22px}
+.hp-connect-box .hp-eyebrow{color:var(--hp-mint)}
+.hp-db{display:grid;gap:10px}
+.hp-db div{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--hp-linie);font-weight:600;font-size:15px}
+.hp-db div i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--hp-mint);box-shadow:0 0 12px var(--hp-mint)}
+.hp-db div span{color:var(--hp-grau);font-weight:500;font-size:13px;margin-left:auto;text-align:right}
+.hp-db-zahl{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.hp-db-zahl b{font-size:clamp(40px,5vw,60px);font-weight:800;color:var(--hp-gold);letter-spacing:-.03em;line-height:1}
+.hp-db-zahl span{color:var(--hp-grau)}
+@media(max-width:900px){.hp-connect-box{grid-template-columns:1fr}}
+
+/* Zahlen mit Quelle */
+.hp-zahlen{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.hp-zahlen div{padding:22px;border-radius:20px;background:var(--hp-flaeche);border:1px solid var(--hp-linie)}
+.hp-zahlen b{display:block;font-size:clamp(38px,4.6vw,54px);font-weight:800;letter-spacing:-.03em;line-height:1;color:var(--hp-gold);white-space:nowrap}
+.hp-zahlen span{display:block;margin-top:10px;color:var(--hp-weich)}
+
+/* Preise (Platzhalter) */
+.hp-tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.hp-tier{position:relative;display:flex;flex-direction:column;gap:10px;padding:24px 22px;border-radius:20px;background:var(--hp-flaeche);border:1px solid var(--hp-linie)}
+.hp-tier-top{background:linear-gradient(170deg,var(--hp-karte),var(--hp-flaeche));border-color:rgba(255,122,168,.45);box-shadow:0 30px 80px -40px rgba(224,64,123,.55)}
+.hp-band-tag{position:absolute;top:-12px;right:24px;background:linear-gradient(135deg,var(--hp-pink-tief),var(--hp-pink));color:#fff;font-size:12px;font-weight:800;padding:5px 12px;border-radius:999px}
+.hp-tier h3{font-size:19px}
+.hp-preis{margin:0;color:var(--hp-grau);font-size:14px}
+.hp-preis b{font-size:26px;color:var(--hp-text);letter-spacing:-.02em;padding:2px 10px;border-radius:10px;border:1px dashed rgba(255,255,255,.35)}
+.hp-tier ul{margin:0;padding:0;list-style:none;display:grid;gap:7px;flex:1;color:var(--hp-weich);font-size:14px}
+.hp-tier li{padding-left:22px;position:relative}
+.hp-tier li::before{content:"✓";position:absolute;left:0;color:var(--hp-mint);font-weight:800}
+
+/* Kontakt & Fuß */
+.hp-kontakt{text-align:center}
+.hp-kontakt .hp-sektion-kopf{margin-inline:auto}
+.hp-kontakt-wege{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.hp-fuss{display:flex;flex-wrap:wrap;justify-content:space-between;gap:18px;padding:30px max(16px,4vw) calc(30px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--hp-linie);color:var(--hp-grau);font-size:14px}
+.hp-fuss>p{flex:1 0 100%;margin:0}
+.hp-fuss address{font-style:normal;line-height:1.7}
+.hp-fuss nav{display:flex;flex-wrap:wrap;gap:20px}
+.hp-fuss a{text-decoration:none}
+
+/* Bühne mit Pillen hinter der Produktansicht (PlanR .hp-formen) */
+.hp-buehne{position:relative;isolation:isolate;overflow:clip;padding:clamp(64px,8vw,100px) 0 clamp(64px,8vw,110px);scroll-margin-top:60px}
+.hp-buehne-innen{position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:0 max(16px,4vw)}
+.hp-formen{position:absolute;left:50%;top:58%;width:1600px;height:1600px;margin:-800px 0 0 -800px;pointer-events:none;z-index:0;transform:rotate(-50deg)}
+.hp-formen i{position:absolute;display:block;border-radius:999px}
+.hp-formen .f1{left:0;width:1150px;top:630px;height:340px;background:linear-gradient(90deg,var(--p-tief) 0%,var(--p-mitte) 55%,var(--p-hell) 100%);box-shadow:0 60px 140px -40px color-mix(in srgb,var(--p-hell) 55%,transparent),inset 0 3px 0 rgba(255,255,255,.2);opacity:.75}
+.hp-formen .f2{left:520px;width:820px;top:455px;height:200px;background:linear-gradient(90deg,transparent,var(--p-glanz))}
+.hp-formen .f3{left:840px;width:600px;top:880px;height:220px;background:linear-gradient(90deg,rgba(255,255,255,.16),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.14)}
+.hp-formen .f4{left:260px;width:470px;top:1010px;height:150px;background:linear-gradient(90deg,rgba(224,64,123,.1),rgba(255,122,168,.32))}
+.hp-formen .f5{left:980px;width:520px;top:330px;height:110px;background:linear-gradient(90deg,rgba(255,255,255,.12),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08)}
+
+/* ---------- Produktansicht ReplyR ---------- */
+.rp{position:relative;border-radius:18px;background:#e9edf3;color:#1f2733;box-shadow:0 60px 120px -30px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.08);overflow:hidden;font-size:14px}
+.rp-leiste{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#f6f7f9;border-bottom:1px solid #d9dee6}
+.rp-punkte{display:flex;gap:6px;flex:none}
+.rp-punkte i{width:11px;height:11px;border-radius:50%;background:#ff5f57}.rp-punkte i:nth-child(2){background:#febc2e}.rp-punkte i:nth-child(3){background:#28c840}
+.rp-url{flex:1;padding:6px 12px;border-radius:8px;background:#fff;border:1px solid #dde2ea;color:#5b6575;font-size:13px;font-family:ui-monospace,Menlo,monospace;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rp-kopf{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 16px;background:#fff;border-bottom:1px solid #dfe4eb}
+.rp-kopf .rp-name{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;color:var(--logo)}
+.rp-kopf .rp-name span{width:24px;height:24px}
+.rp-fall{color:#5b6575;font-size:13px}
+.rp-werkzeug{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+.rp-w{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;border:1px solid #d5dbe4;background:#fff;font-size:12.5px;font-weight:650;color:#384252;cursor:pointer;font-family:inherit}
+.rp-w.an{border-color:#e0407b;color:#b8235a;background:#fff2f6}
+.rp-ansicht{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:clamp(36px,6vw,90px);padding:22px 22px 96px}
+.rp-spalte{display:flex;flex-direction:column;gap:10px}
+.rp-spalte>header{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:#5b6575}
+.rp-tabs{display:flex;gap:4px;padding:3px;border-radius:999px;background:#dde3ec;text-transform:none;letter-spacing:0}
+.rp-tabs button{border:0;border-radius:999px;padding:5px 11px;font:650 12.5px/1.2 system-ui,sans-serif;color:#4a5566;background:transparent;cursor:pointer}
+.rp-tabs button.an{background:#fff;color:#1f2733;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.rp-papier{position:relative;padding:22px 24px 26px;border-radius:6px;background:#fff;box-shadow:0 2px 0 #d7dce4,0 18px 40px -24px rgba(20,30,50,.45);line-height:1.55;font-size:13.5px}
+.rp-scan{background:#f4f2ec;font-family:"Courier New",Courier,monospace;font-size:12.8px;color:#2a2a2a;transform:rotate(-.4deg);background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.012) 0 2px,transparent 2px 4px)}
+.rp-scan .kopf{display:flex;justify-content:space-between;gap:10px;margin-bottom:12px;font-size:11.5px;color:#555}
+.rp-scan .kopf b{font-size:13px;color:#222}
+.rp-papier p{margin:0 0 9px}
+.rp-m{position:relative;cursor:pointer;border-radius:3px;padding:1px 2px;background:rgba(255,122,168,.28);box-shadow:0 0 0 1.5px rgba(224,64,123,.35);transition:background .2s,box-shadow .2s}
+.rp-m.eigen{background:rgba(var(--hp-mint-rgb),.18);box-shadow:none;outline:2px dashed var(--hp-tuerkis);outline-offset:1px}
+.rp-m.aktiv{background:rgba(255,122,168,.5);box-shadow:0 0 0 2.5px #e0407b}
+.rp-m.eigen.aktiv{background:rgba(var(--hp-mint-rgb),.38)}
+.rp-nr{display:inline-grid;place-items:center;width:18px;height:18px;margin-right:4px;border-radius:50%;background:#e0407b;color:#fff;font:800 11px/1 system-ui,sans-serif;vertical-align:1px}
+.rp-m.eigen .rp-nr{background:var(--hp-tuerkis)}
+.rp-brief{font-family:Georgia,"Times New Roman",serif;color:#1f2430}
+.rp-brief .absender{font-family:system-ui,sans-serif;font-size:11.5px;color:#6b7280;margin-bottom:12px}
+.rp-brief h4{margin:0 0 10px;font:700 14px/1.35 system-ui,sans-serif}
+.rp-a{position:relative;border-left:3px solid transparent;padding:4px 8px 4px 10px;margin:0 0 9px -13px;border-radius:0 6px 6px 0;transition:background .2s,border-color .2s}
+.rp-a[data-zu]{border-left-color:color-mix(in srgb,var(--hp-tuerkis) 65%,#fff)}
+.rp-a.aktiv{background:color-mix(in srgb,var(--hp-mint) 18%,#fff);border-left-color:var(--hp-tuerkis)}
+.rp-a .rp-nr{background:var(--hp-tuerkis)}
+.rp-a.neu{animation:rp-neu 2.4s ease-out}
+@keyframes rp-neu{0%,40%{background:rgba(255,200,97,.55)}100%{background:transparent}}
+.rp-ins{background:rgba(255,200,97,.35);border-radius:3px}
+.rp-empf{display:grid;gap:6px;margin-top:4px}
+.rp-chip{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:#fff;border:1px solid #dfe4eb;font-size:12.5px;cursor:pointer}
+.rp-chip b{flex:none;padding:2px 8px;border-radius:999px;font-size:11.5px;color:#fff;background:var(--hp-tuerkis)}
+.rp-chip.patient b{background:#c78400}
+.rp-chip.aktiv{border-color:var(--hp-tuerkis);box-shadow:0 0 0 2px color-mix(in srgb,var(--hp-tuerkis) 30%,transparent)}
+.rp-chip span{color:#4a5566}
+.rp-frei{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #e5e8ee;font-family:system-ui,sans-serif;font-size:12px;color:#6b7280}
+.rp-frei em{font-style:normal;padding:3px 9px;border-radius:999px;background:#fff4e0;color:#8a5a00;font-weight:700}
+.rp-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
+.rp-svg path{fill:none;stroke-width:2.2;stroke-linecap:round;transition:opacity .2s,stroke-width .2s}
+.rp-svg circle{transition:opacity .2s}
+/* Chatzeile unten mittig mit Antwort-Overlay */
+.rp-chat{position:absolute;left:50%;bottom:18px;z-index:20;width:min(620px,calc(100% - 32px));transform:translateX(-50%)}
+.rp-zeile{display:flex;align-items:center;gap:8px;padding:7px 7px 7px 16px;border-radius:999px;background:#0e1b30;border:1px solid rgba(255,255,255,.14);box-shadow:0 20px 50px -14px rgba(10,20,40,.7)}
+.rp-zeile input{flex:1;border:0;outline:0;background:transparent;color:#eaf1fa;font:16px system-ui,sans-serif;padding:6px 0}
+.rp-zeile input::placeholder{color:#9fb0c6}
+.rp-zeile button{flex:none;border:0;border-radius:999px;padding:9px 16px;font:700 14px system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,var(--hp-pink-tief),var(--hp-pink));cursor:pointer}
+.rp-overlay{position:absolute;left:0;right:0;bottom:calc(100% + 10px);z-index:30;max-height:330px;overflow:auto;padding:16px 18px;border-radius:18px;background:#fff;color:#1f2733;border:1px solid #d5dbe4;box-shadow:0 30px 80px -20px rgba(10,20,40,.55);font-size:14px;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .18s,transform .18s,visibility .18s}
+.rp-overlay.offen{opacity:1;visibility:visible;transform:none}
+.rp-overlay .frage{margin:0 0 10px;padding:8px 12px;border-radius:12px;background:#eef2f8;color:#384252;font-size:13px}
+.rp-overlay .quelle{display:inline-flex;gap:6px;align-items:center;margin:2px 0 8px;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--hp-mint) 18%,#fff);color:#1f2733;font-size:11.5px;font-weight:700}
+.rp-overlay blockquote{margin:0 0 10px;padding:8px 12px;border-left:3px solid var(--hp-tuerkis);background:#f7f9fc;font-family:Georgia,serif;user-select:text}
+.rp-overlay .tipp{margin:0;color:#5b6575;font-size:12.5px}
+.rp-overlay .tipp b{color:#b8235a}
+.rp-menue{position:fixed;z-index:60;min-width:220px;padding:6px;border-radius:12px;background:#fff;color:#1f2733;border:1px solid #d5dbe4;box-shadow:0 20px 50px -12px rgba(10,20,40,.5);font-size:14px}
+.rp-menue button{display:flex;width:100%;align-items:center;gap:8px;padding:9px 12px;border:0;border-radius:8px;background:none;text-align:left;font:600 14px system-ui,sans-serif;color:#1f2733;cursor:pointer}
+.rp-menue button:hover{background:#fff2f6;color:#b8235a}
+.rp-menue small{display:block;padding:4px 12px 6px;color:#8a94a6;font-size:12px}
+.rp-toast{position:absolute;right:16px;top:64px;z-index:25;padding:9px 14px;border-radius:12px;background:#0e1b30;color:#eaf1fa;font-size:13px;font-weight:600;box-shadow:0 14px 34px -10px rgba(0,0,0,.6);opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .25s;pointer-events:none}
+.rp-toast.an{opacity:1;transform:none}
+.rp-toast b{color:var(--hp-gold)}
+.rp-senden{position:relative}
+.rp-senden-liste{position:absolute;right:0;top:calc(100% + 6px);z-index:26;min-width:260px;padding:6px;border-radius:12px;background:#fff;border:1px solid #d5dbe4;box-shadow:0 20px 50px -12px rgba(10,20,40,.45)}
+.rp-senden-liste div{padding:9px 12px;border-radius:8px;font-size:13px;color:#384252}
+.rp-senden-liste div b{display:block;color:#1f2733;font-size:13.5px}
+.rp-senden-liste div em{font-style:normal;font-size:11px;font-weight:700;color:#8a5a00;background:#fff4e0;padding:1px 7px;border-radius:999px;margin-left:6px}
+.rp-hinweis{margin:14px 0 0;text-align:center;font-size:13px;color:var(--hp-grau)}
+.rp-legende{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 22px;margin-top:18px;font-size:14px;color:var(--hp-weich)}
+.rp-legende span{display:inline-flex;align-items:center;gap:8px}
+.rp-legende i{display:inline-block;width:22px;height:12px;border-radius:3px}
+@media(max-width:820px){
+  .rp-ansicht{grid-template-columns:1fr;gap:22px;padding:16px 12px 92px}
+  .rp-svg{display:none}
+  .rp-werkzeug{margin-left:0}
+  .rp-scan{transform:none}
+}
+
+@media(prefers-reduced-motion:reduce){.hp *{animation:none!important;transition:none!important}}
+
+/* Anmeldung (Vorschau): zentrale Pickadoc-Anmeldung als Overlay */
+.an{position:fixed;inset:0;z-index:200;background:rgba(4,10,22,.72);backdrop-filter:blur(6px);display:none;overflow-y:auto;overscroll-behavior:contain}
+.an.offen{display:block}
+.an-blatt{position:relative;max-width:1120px;margin:clamp(0px,3vw,36px) auto;background:var(--hp-tief);border:1px solid var(--hp-linie);border-radius:clamp(0px,2vw,22px);box-shadow:0 40px 120px -30px rgba(0,0,0,.9);overflow:hidden}
+.an-kopf{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px clamp(16px,3vw,28px);background:var(--hp-nav);backdrop-filter:blur(14px);border-bottom:1px solid var(--hp-linie)}
+.an-kopf .hp-marke span.pr-wort{font-size:19px}
+.an-vorschau{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#1a1206;background:var(--hp-gold);padding:5px 10px;border-radius:999px;white-space:nowrap}
+.an-zu{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.04);color:var(--hp-text);font-size:22px;line-height:1;cursor:pointer;flex:none}
+.an-zu:hover{background:rgba(255,255,255,.1)}
+.an-inhalt{padding:clamp(22px,4vw,44px) clamp(16px,3vw,40px) 140px}
+.an-hinweis{margin:0 0 26px;padding:12px 16px;border-radius:14px;background:rgba(255,181,110,.1);border:1px solid rgba(255,181,110,.35);color:var(--hp-weich);font-size:14px}
+.an-hinweis b{color:var(--hp-gold)}
+.an-oben{display:grid;grid-template-columns:1fr minmax(280px,380px);gap:clamp(20px,4vw,48px);align-items:start;margin-bottom:clamp(30px,5vw,54px)}
+.an-oben h2{font-size:clamp(28px,4vw,44px);margin-bottom:12px}
+.an-oben h2 span{background:linear-gradient(135deg,var(--hp-mint),var(--hp-gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.an-oben p{color:var(--hp-weich);margin:0 0 12px}
+.an-woher{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.an-woher span{font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid var(--hp-linie);color:var(--hp-grau)}
+.an-woher span.da{border-color:var(--hp-pink);color:#fff;background:rgba(255,122,168,.12)}
+.an-login{background:var(--hp-flaeche);border:1px solid var(--hp-linie);border-radius:18px;padding:20px}
+.an-login h3{font-size:18px;margin-bottom:14px}
+.an-login label{display:block;font-size:13px;color:var(--hp-grau);margin:10px 0 5px}
+.an-login input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.22);color:var(--hp-text);font:inherit;font-size:16px}
+.an-login input:disabled{opacity:.6;cursor:not-allowed}
+.an-login .hp-knopf{width:100%;margin-top:16px}
+.an-login small{display:block;margin-top:10px;color:var(--hp-grau);font-size:12.5px}
+.an-teil{margin-top:clamp(30px,5vw,50px)}
+.an-teil-kopf{display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.an-teil-kopf h3{font-size:clamp(20px,2.4vw,26px)}
+.an-teil-kopf p{margin:0;color:var(--hp-grau);font-size:14px}
+.an-wege{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.an-weg{text-align:left;font:inherit;color:inherit;cursor:pointer;padding:18px;border-radius:16px;border:1px solid var(--hp-linie);background:var(--hp-flaeche);transition:border-color .15s,transform .15s}
+.an-weg:hover{transform:translateY(-2px)}
+.an-weg small{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--hp-pink);font-weight:700;margin-bottom:6px}
+.an-weg b{display:block;font-size:18px;margin-bottom:6px}
+.an-weg span{display:block;color:var(--hp-grau);font-size:14px}
+.an-weg.an-ja{border-color:var(--hp-mint);box-shadow:0 0 0 1px var(--hp-mint) inset,0 16px 40px -24px rgba(var(--hp-mint-rgb),.8)}
+.an-mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.an-teil[hidden]{display:none}
+.an-mod{position:relative;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:14px 14px 12px 44px;border-radius:14px;border:1px solid var(--hp-linie);background:var(--hp-karte);transition:border-color .15s}
+.an-mod::before{content:'';position:absolute;left:14px;top:15px;width:18px;height:18px;border-radius:6px;border:2px solid rgba(255,255,255,.35)}
+.an-mod.an-ja{border-color:var(--hp-mint)}
+.an-mod.an-ja::before{background:var(--hp-mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306142a' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/12px no-repeat;border-color:var(--hp-mint)}
+.an-mod b{display:block;font-size:16px}
+.an-mod span{display:block;font-size:13px;color:var(--hp-grau);margin-top:2px}
+.an-mod em{display:inline-block;margin-top:8px;font-style:normal;font-size:12px;color:var(--hp-gold)}
+.an-mod.an-hier{background:linear-gradient(160deg,rgba(var(--hp-mint-rgb),.16),var(--hp-karte) 60%)}
+.an-mod .an-tag{position:absolute;right:10px;top:10px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--hp-pink);color:#fff}
+.an-mas{border-radius:20px;padding:clamp(18px,3vw,28px);background:radial-gradient(60% 80% at 0% 0%,rgba(var(--hp-mint-rgb),.14),transparent 70%),var(--hp-flaeche);border:1px solid var(--hp-linie)}
+.an-mas.an-ja{border-color:var(--hp-mint)}
+.an-mas-kopf{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start;margin-bottom:16px}
+.an-mas-kopf p{margin:4px 0 0;color:var(--hp-weich);max-width:620px}
+.an-schalter{display:inline-flex;align-items:center;gap:10px;font:inherit;font-weight:650;color:var(--hp-text);background:none;border:0;cursor:pointer;padding:6px 0}
+.an-schalter i{position:relative;width:46px;height:26px;border-radius:999px;background:rgba(255,255,255,.18);transition:background .2s}
+.an-schalter i::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+.an-schalter[aria-pressed="true"] i{background:var(--hp-mint)}
+.an-schalter[aria-pressed="true"] i::after{transform:translateX(20px)}
+.an-team{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.an-mas:not(.an-ja) .an-team,.an-mas:not(.an-ja) .an-pakete{opacity:.45;pointer-events:none}
+.an-kollegin{text-align:left;font:inherit;color:inherit;cursor:pointer;padding:14px;border-radius:14px;border:1px solid var(--hp-linie);background:var(--hp-karte);display:flex;gap:12px;align-items:flex-start}
+.an-txt{display:flex;flex-direction:column;gap:4px;flex:1}
+.an-kollegin.an-ja{border-color:var(--hp-mint)}
+.an-kollegin.an-fest{cursor:default;border-color:var(--hp-pink)}
+.an-av{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#06142a;background:linear-gradient(135deg,var(--hp-mint),var(--hp-gold))}
+.an-kollegin:not(.an-ja) .an-av{filter:grayscale(1) brightness(.7)}
+.an-kollegin b{font-size:16px}
+.an-kollegin .an-r{font-size:13px;color:var(--hp-grau)}
+.an-kollegin .an-mk{display:flex;flex-wrap:wrap;gap:4px}
+.an-kollegin .an-mk i{font-style:normal;font-size:11.5px;padding:2px 7px;border-radius:999px;border:1px solid var(--hp-linie);color:var(--hp-weich)}
+.an-kollegin .an-p{font-size:13px;color:var(--hp-gold)}
+.an-kollegin{position:relative}
+.an-idx{position:absolute;right:10px;top:10px;min-width:26px;height:26px;padding:0 7px;border-radius:999px;display:grid;place-items:center;font-size:13px;font-weight:800;background:rgba(255,255,255,.08);border:1px solid var(--hp-linie);color:var(--hp-weich)}
+.an-kollegin.an-ja .an-idx{background:var(--hp-pink);border-color:var(--hp-pink);color:#fff}
+.an-kollegin .an-plus{font-size:12px;color:var(--hp-grau)}
+.an-liz{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px;padding:8px 10px;border-radius:12px;background:rgba(255,122,168,.1);border:1px solid rgba(255,122,168,.35);font-size:13px}
+.an-liz em{font-style:normal;color:var(--hp-weich)}
+.an-zaehler{display:inline-flex;align-items:center;gap:8px}
+.an-zaehler button{width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.05);color:var(--hp-text);font:inherit;font-size:17px;line-height:1;cursor:pointer}
+.an-zaehler button:disabled{opacity:.35;cursor:default}
+.an-zaehler b{min-width:20px;text-align:center;font-size:16px}
+.an-pakete{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.an-paket{font:inherit;font-size:14px;cursor:pointer;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.03);color:var(--hp-text)}
+.an-paket.an-ja{background:var(--hp-mint);color:#06142a;border-color:var(--hp-mint);font-weight:700}
+.an-fussnote{margin:14px 0 0;color:var(--hp-grau);font-size:12.5px}
+.an-leiste{position:fixed;left:0;right:0;bottom:0;z-index:210;display:none;justify-content:center;padding:0 12px calc(12px + env(safe-area-inset-bottom,0px));pointer-events:none}
+.an.offen~.an-leiste,.an-leiste.offen{display:flex}
+.an-leiste-in{pointer-events:auto;width:min(1080px,100%);display:flex;align-items:center;gap:14px;justify-content:space-between;padding:12px 14px 12px 20px;border-radius:18px;background:rgba(14,31,56,.97);border:1px solid rgba(255,255,255,.16);box-shadow:0 20px 50px -20px rgba(0,0,0,.9)}
+.an-leiste-in div{min-width:0;flex:1 1 auto}
+.an-leiste-in small{display:block;color:var(--hp-grau);font-size:12px}
+.an-leiste-in b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.an-summe{font-size:20px;font-weight:800;white-space:nowrap}
+.an-summe small{display:inline;font-size:12px;font-weight:500;color:var(--hp-grau)}
+.an-melde{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:220;max-width:calc(100% - 32px);padding:10px 16px;border-radius:12px;background:var(--hp-gold);color:#1a1206;font-weight:650;font-size:14px;box-shadow:0 14px 40px -14px rgba(0,0,0,.8);display:none}
+.an-melde.offen{display:block}
+body.an-auf{overflow:hidden}
+@media(max-width:820px){.an-oben{grid-template-columns:1fr}.an-wege{grid-template-columns:1fr}}
+@media(max-width:520px){.an-vorschau{display:none}.an-blatt{margin:0;border-radius:0;border:0}.an-leiste-in{gap:10px;padding:10px 10px 10px 14px}.an-leiste-in .hp-knopf{padding:11px 16px;flex:none}.an-leiste-in div{flex:1 1 0}.an-summe{font-size:14px;line-height:1.2;white-space:normal;max-width:112px;text-align:right}.an-summe small{display:none}.an-leiste-in b{font-size:14px}}
+</style>
+</head>
+<body>
+
+
+<div class="hp" id="hp">
+  <header class="hp-nav">
+    <a class="hp-marke" href="#top"><span class="hp-logo" data-logo></span><span class="pr-wort">Reply<b>R</b></span><small>by Pickadoc</small></a>
+    <nav>
+      <a href="#ansicht">Ansicht</a>
+      <a href="#ablauf">Ablauf</a>
+      <a href="#empfehlung">Empfehlung</a>
+      <a href="#briefe">Zwei Briefe</a>
+      <a href="#wissen">Wissen</a>
+      <a href="#preise">Preise</a>
+      <a href="#produkte">Pickadoc</a>
+      <a class="hp-nav-cta" href="/app/">Anmelden</a>
+    </nav>
+  </header>
+
+  <section class="hp-hero" id="top">
+    <div class="hp-glow"></div>
+    <div>
+      <p class="hp-eyebrow">ReplyR · Antworten auf Kürzungen und Gutachten</p>
+      <h1>Kürzung im Brief&shy;kasten? <span class="hp-verlauf">ReplyR antwortet.</span></h1>
+      <p class="hp-lead">Lade das Schreiben der Versicherung oder das Gutachten hoch. ReplyR markiert <b>jeden Einwand</b>, sagt dir ehrlich, ob sich eine Antwort lohnt, und schreibt die <b>fachliche Stellungnahme</b> deiner Praxis und einen Brief an den Patienten in einfacher Sprache. Du gibst frei.</p>
+      <p class="hp-gestern"><s>Abends Paragrafen und Urteile suchen</s> war gestern.</p>
+      <div class="hp-ctas">
+        <a class="hp-knopf hp-knopf-pink" href="/app/">Anmelden</a>
+        <a class="hp-knopf" href="#ansicht">So sieht ReplyR aus</a>
+      </div>
+      <p class="hp-klein">ReplyR ist im Aufbau. Start und Preise geben wir hier bekannt.</p>
+    </div>
+    <div class="hh" aria-hidden="true">
+      <div class="hh-blatt hh-alt" id="hhA">
+        <small>ERSTATTUNGSMITTEILUNG</small><b>Leistungsabteilung Zahn</b>
+        <span class="hh-z"></span><span class="hh-z" style="width:80%"></span>
+        <p><span class="hh-mark" id="hhM">GOZ 2210, Faktor 3,5: Begründung reicht nicht aus.</span></p>
+        <span class="hh-z" style="width:90%"></span><span class="hh-z" style="width:70%"></span><span class="hh-z" style="width:84%"></span>
+      </div>
+      <div class="hh-blatt hh-neu">
+        <small>STELLUNGNAHME DER PRAXIS</small><b>Zu Ihrem Schreiben vom 03.11.</b>
+        <span class="hh-z"></span>
+        <p class="hh-ant" id="hhN">Der Faktor 3,5 beruht auf Besonderheiten nach § 5 Abs. 2 GOZ …</p>
+        <span class="hh-z" style="width:86%"></span><span class="hh-z" style="width:92%"></span><span class="hh-z" style="width:60%"></span>
+      </div>
+      <svg id="hhSvg"></svg>
+      <div class="hh-pille">Empfehlung: <em>Stellungnahme lohnt sich</em></div>
+    </div>
+  </section>
+
+  <div class="hp-band">
+    <span class="hp-band-label">Liest Schreiben von</span>
+    <div class="hp-band-fenster"><div class="hp-band-spur" id="band"></div></div>
+  </div>
+
+  <section class="hp-buehne" id="ansicht">
+    <div class="hp-formen" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><i class="f5"></i></div>
+    <div class="hp-buehne-innen">
+      <div class="hp-sektion-kopf">
+        <p class="hp-eyebrow">Die Arbeitsfläche</p>
+        <h2>Links das Original. Rechts deine Antwort. <em>Dazwischen die Verbindung.</em></h2>
+        <p>Jeder Einwand im Schreiben ist mit seiner Antwort verbunden. Eigene Stellen markierst du selbst, Fragen stellst du in der Chatzeile, und was du aus der Antwort übernehmen willst, fügst du per Rechtsklick in den Brief ein. ReplyR hält den Brief dabei in sauberem Deutsch.</p>
+      </div>
+
+      <div class="rp" id="rp">
+        <div class="rp-leiste"><span class="rp-punkte"><i></i><i></i><i></i></span><span class="rp-url">replyr.pickadoc.de/fall/berger-2026-11</span></div>
+        <div class="rp-kopf">
+          <span class="rp-name"><span data-logo></span>ReplyR</span>
+          <span class="rp-fall">Berger, Anna · Erstattung zur Rechnung vom 12.10.2026</span>
+          <div class="rp-werkzeug">
+            <button class="rp-w an" type="button" id="wMark">✎ Bereich markieren</button>
+            <button class="rp-w" type="button" data-toast="Entwurf gespeichert">Speichern</button>
+            <button class="rp-w" type="button" data-toast="Druckansicht vorbereitet">Drucken</button>
+            <span class="rp-senden"><button class="rp-w" type="button" id="wSend">Senden ▾</button>
+              <div class="rp-senden-liste" id="sendListe" hidden>
+                <div><b>An Nadine übergeben <em>geplant</em></b>Nadine verschickt den Brief auf dem sicheren Weg</div>
+                <div><b>Als PDF ablegen</b>in der Patientenakte</div>
+                <div><b>Brief an Patientin drucken</b>sie schickt ihn selbst ab</div>
+              </div>
+            </span>
+          </div>
+        </div>
+        <div class="rp-toast" id="toast"></div>
+
+        <div class="rp-ansicht" id="ansichtFlaeche">
+          <svg class="rp-svg" id="rpSvg"></svg>
+          <div class="rp-spalte">
+            <header><span>Original · Scan</span><span>Seite 1 von 2</span></header>
+            <div class="rp-papier rp-scan" id="scan">
+              <div class="kopf"><span><b>Musterversicherung AG</b><br>Leistungsabteilung Zahn</span><span>03.11.2026<br>Vers.-Nr. 4711-0815</span></div>
+              <p>Sehr geehrte Frau Berger,</p>
+              <p>wir haben die Rechnung vom 12.10.2026 über 3.412,60 € geprüft und erstatten 2.618,30 €. Folgende Positionen können wir nicht oder nicht in voller Höhe berücksichtigen:</p>
+              <p><span class="rp-m" data-nr="1"><span class="rp-nr">1</span>Für GOZ 2210 (Krone 26) wurde der 3,5-fache Satz berechnet. Die Begründung „erschwerte Bedingungen“ reicht nicht aus. Wir erstatten den 2,3-fachen Satz.</span></p>
+              <p><span class="rp-m" data-nr="2"><span class="rp-nr">2</span>Die nach § 6 Abs. 1 GOZ analog berechnete Kariesinfiltration ist aus unserer Sicht nicht erstattungsfähig.</span></p>
+              <p><span class="rp-m" data-nr="3"><span class="rp-nr">3</span>Material- und Laborkosten erstatten wir laut Tarif bis zu den Beträgen unseres Preisverzeichnisses. Die Differenz von 214,80 € tragen Sie selbst.</span></p>
+              <p><span class="rp-m eigen" data-nr="4" title="Von dir markiert"><span class="rp-nr">4</span>Wir weisen darauf hin, dass eine vollkeramische Versorgung über das medizinisch notwendige Maß hinausgehen kann.</span></p>
+              <p>Mit freundlichen Grüßen<br>Ihre Musterversicherung</p>
+            </div>
+            <div class="rp-empf" id="empf">
+              <div class="rp-chip" data-nr="1"><b>Stellungnahme</b><span>1 · Begründung zu dünn, Fall gibt mehr her</span></div>
+              <div class="rp-chip" data-nr="2"><b>Stellungnahme</b><span>2 · Analogberechnung erläutern</span></div>
+              <div class="rp-chip patient" data-nr="3"><b>Patientin informieren</b><span>3 · Tarifgrenze, kein Rechnungsfehler. Widerspruch lohnt nicht.</span></div>
+              <div class="rp-chip" data-nr="4"><b>Stellungnahme</b><span>4 · von dir markiert · Befund erläutern</span></div>
+            </div>
+          </div>
+
+          <div class="rp-spalte">
+            <header><span>Antwort · Entwurf</span><span class="rp-tabs"><button type="button" class="an" data-tab="praxis">Stellungnahme</button><button type="button" data-tab="patient">Brief an Patientin</button></span></header>
+            <div class="rp-papier rp-brief" id="briefPraxis">
+              <div class="absender">Zahnarztpraxis Dr. Demo · Musterstraße 1 · 40235 Düsseldorf</div>
+              <h4>Stellungnahme zur Rechnung vom 12.10.2026 · Patientin Anna Berger</h4>
+              <p>Sehr geehrte Damen und Herren,<br>zu Ihrem Schreiben vom 03.11.2026 nehmen wir als behandelnde Praxis fachlich Stellung.</p>
+              <p class="rp-a" data-zu="1" id="abs1"><span class="rp-nr">1</span>Der 3,5-fache Satz für GOZ 2210 beruht auf Besonderheiten dieses Falls nach § 5 Abs. 2 GOZ: Der Präparationsrand an Zahn 26 lag tief subgingival, Blutstillung und Trockenlegung waren deutlich erschwert, der Zeitaufwand entsprechend höher.</p>
+              <p class="rp-a" data-zu="2"><span class="rp-nr">2</span>Die Kariesinfiltration ist in der GOZ nicht beschrieben. Sie wurde nach § 6 Abs. 1 GOZ entsprechend einer nach Art, Kosten- und Zeitaufwand gleichwertigen Leistung berechnet; die gewählte Position ist auf der Rechnung angegeben.</p>
+              <p class="rp-a" data-zu="4"><span class="rp-nr">4</span>Die vollkeramische Krone war wegen der bekannten Metallunverträglichkeit der Patientin angezeigt. Den Befund fügen wir bei.</p>
+              <p>Mit freundlichen Grüßen<br>Dr. Demo</p>
+              <div class="rp-frei"><span>Quellen: GOZ § 5, § 6, § 10 im Wortlaut</span><em>Freigabe durch Zahnarzt ausstehend</em></div>
+            </div>
+            <div class="rp-papier rp-brief" id="briefPatient" hidden>
+              <div class="absender">Zahnarztpraxis Dr. Demo · Musterstraße 1 · 40235 Düsseldorf</div>
+              <h4>Ihre Erstattung: was wir für Sie geklärt haben</h4>
+              <p>Liebe Frau Berger,<br>Ihre Versicherung hat nicht alles erstattet. Hier steht, was das bedeutet.</p>
+              <p class="rp-a" data-zu="1"><span class="rp-nr">1</span>Bei Ihrer Krone war die Behandlung schwieriger als üblich. Wir haben der Versicherung genau erklärt, warum. Unsere Erklärung liegt diesem Brief bei.</p>
+              <p class="rp-a" data-zu="2"><span class="rp-nr">2</span>Für eine neue Behandlung gibt es noch keine eigene Nummer. Wir haben erklärt, wie wir sie richtig berechnet haben.</p>
+              <p class="rp-a" data-zu="3"><span class="rp-nr">3</span>214,80 € zahlt Ihr Tarif nicht. Das ist eine Grenze in Ihrem Vertrag, kein Fehler in der Rechnung. Ein Widerspruch hilft hier nicht.</p>
+              <p>Wenn Sie möchten, schicken Sie unsere Erklärung mit einem kurzen Schreiben selbst an Ihre Versicherung. Eine Vorlage liegt bei.</p>
+              <div class="rp-frei"><span>Einfache Sprache</span><em>Freigabe durch Zahnarzt ausstehend</em></div>
+            </div>
+          </div>
+
+          <div class="rp-chat" id="chat">
+            <div class="rp-overlay" id="overlay" role="dialog" aria-label="Antwort">
+              <p class="frage">Was verlangt die GOZ von der Begründung, wenn der Faktor über 2,3 liegt?</p>
+              <span class="quelle">Wissensdatenbank · GOZ § 10 Abs. 3 · Wortlaut</span>
+              <blockquote id="zitat">„Überschreitet die berechnete Gebühr nach Absatz 2 Nummer 2 das 2,3fache des Gebührensatzes, ist dies auf die einzelne Leistung bezogen für den Zahlungspflichtigen verständlich und nachvollziehbar schriftlich zu begründen. Auf Verlangen ist die Begründung näher zu erläutern.“</blockquote>
+              <p class="tipp">Markiere einen Satz und nutze die <b>rechte Maustaste</b>: „In Brief einfügen“. ReplyR baut ihn passend in Absatz 1 ein.</p>
+            </div>
+            <form class="rp-zeile" id="zeile">
+              <input id="chatEingabe" type="text" placeholder="Frage zu einem Einwand, Recherche oder Änderung …" autocomplete="off">
+              <button type="submit">Senden</button>
+            </form>
+          </div>
+        </div>
+      </div>
+      <div class="rp-legende">
+        <span><i style="background:rgba(255,122,168,.45);box-shadow:0 0 0 1.5px #e0407b"></i>von ReplyR erkannt</span>
+        <span><i style="outline:2px dashed var(--hp-tuerkis);background:rgba(var(--hp-mint-rgb),.2)"></i>von dir markiert</span>
+        <span><i style="background:rgba(255,200,97,.55)"></i>aus der Recherche eingefügt</span>
+      </div>
+      <p class="rp-hinweis">Nachgebaute Darstellung mit Beispieldaten, kein echter Fall. Fahre über einen Einwand, klick in die Chatzeile, markiere im Zitat und nutze die rechte Maustaste.</p>
+    </div>
+  </section>
+
+  <section class="hp-sektion hp-pille-bg" id="ablauf">
+    <div class="hp-sektion-kopf">
+      <p class="hp-eyebrow">So arbeitet ReplyR</p>
+      <h2>Vom Scan zur fertigen Antwort in <em>vier Schritten.</em></h2>
+      <p>Für Erstattungsschreiben von PKV, Beihilfe und Zahnzusatzversicherung und für Gutachten: Planungsgutachten der Kasse, Mängelgutachten, Stellungnahmen von Beratungszahnärzten.</p>
+    </div>
+    <ol class="hp-schritte">
+      <li><span>1</span><div><h3>Hochladen</h3><p>Scan, Foto oder PDF des Schreibens. Die Rechnung oder den Plan dazu holt ReplyR aus der Akte.</p></div></li>
+      <li><span>2</span><div><h3>Einwände erkennen</h3><p>Jeder Einwand wird markiert und nummeriert. Was ReplyR übersieht, markierst du selbst.</p></div></li>
+      <li><span>3</span><div><h3>Ehrlich empfehlen</h3><p>Je Punkt eine Empfehlung mit Grund. Auch dann, wenn sich eine Antwort nicht lohnt.</p></div></li>
+      <li><span>4</span><div><h3>Entwürfe freigeben</h3><p>Stellungnahme der Praxis und Brief an den Patienten. Du prüfst, änderst und gibst frei.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="hp-sektion" id="empfehlung">
+    <div class="hp-sektion-kopf">
+      <p class="hp-eyebrow">Empfehlung je Einwand</p>
+      <h2>Nicht jeder Einwand ist falsch. <em>ReplyR sagt dir, welcher.</em></h2>
+      <p>Manche Kürzung ist berechtigt, manche liegt am Tarif des Patienten, manche lässt sich fachlich klären. Für jeden Punkt schlägt ReplyR einen Weg vor.</p>
+    </div>
+    <div class="hp-karten" id="karten"></div>
+  </section>
+
+  <section class="hp-sektion hp-pille-bg" id="briefe">
+    <div class="hp-sektion-kopf">
+      <p class="hp-eyebrow">Zwei Briefe, zwei Leser</p>
+      <h2>Fachlich für die Versicherung. <em>Verständlich für den Patienten.</em></h2>
+    </div>
+    <div class="hp-vs">
+      <div class="hp-vs-a"><h3>Stellungnahme der Praxis</h3><p class="unter">an die Versicherung oder den Gutachter</p>
+        <ul><li>Erläutert deine Rechnung Punkt für Punkt</li><li>Zitiert Gesetze und Beschlüsse im Wortlaut, mit Quelle</li><li>Begründet erhöhte Faktoren am konkreten Fall</li><li>Bietet bei Gutachten Nachbesserung oder neuen Antrag an, wo es passt</li></ul></div>
+      <div class="hp-vs-b"><h3>Brief an den Patienten</h3><p class="unter">in einfacher Sprache</p>
+        <ul><li>Was gekürzt wurde und warum</li><li>Was Tarifgrenze ist und was nicht</li><li>Welche Frist gilt und was er selbst tun kann</li><li>Eine Vorlage, die er selbst an seine Versicherung schickt</li></ul></div>
+    </div>
+    <div class="hp-recht"><span class="hp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 7h14M7 7l-3 7h6zM17 7l-3 7h6z"/></svg></span>
+      <p style="margin:0"><b>Klar getrennt.</b> Deine Praxis erläutert ihre eigene Rechnung fachlich. Den Widerspruch gegen die Versicherung legt der Patient selbst ein. ReplyR schreibt ihm dafür einen Entwurf, den er prüft und abschickt. Rechtsberatung ist ReplyR nicht.</p></div>
+  </section>
+
+  <section class="hp-sektion" id="wissen">
+    <div class="hp-connect-box">
+      <div>
+        <p class="hp-eyebrow">Die Wissensdatenbank</p>
+        <h2>Zitiert nur, was belegt ist.</h2>
+        <p>ReplyR antwortet ausschließlich aus einer geprüften Wissensdatenbank. Jede Aussage im Brief trägt ihre Quelle. Steht etwas nicht in der Datenbank, sagt ReplyR das, statt etwas zu erfinden.</p>
+        <ul class="hp-haken"><li>Gesetze und Verordnungen im Wortlaut</li><li>Quelle an jedem Satz, auf Klick nachlesbar</li><li>Lücken werden benannt, nicht überspielt</li></ul>
+      </div>
+      <div>
+        <div class="hp-db-zahl"><b>1.000+</b><span>Einträge</span></div>
+        <div class="hp-db" id="db"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="hp-sektion hp-pille-bg" id="zahlen">
+    <div class="hp-sektion-kopf">
+      <p class="hp-eyebrow">Warum das zählt</p>
+      <h2>Streit um Gebühren <em>nimmt zu.</em></h2>
+      <p>Zahlen des PKV-Ombudsmanns für 2025.</p>
+    </div>
+    <div class="hp-zahlen">
+      <div><b>723</b><span>Gebührenstreitigkeiten beim PKV-Ombudsmann</span></div>
+      <div><b>+25 %</b><span>mehr Gebührenstreitigkeiten als im Vorjahr</span></div>
+      <div><b>33,1 %</b><span>aller abgeschlossenen Verfahren endeten mit einer Einigung (alle Themen, nicht nur Zahnmedizin)</span></div>
+    </div>
+    <p class="hp-fussnote">Quelle: PKV-Verband, Meldung vom 30.01.2026. Eine Einigung bedeutet nicht, dass die Versicherung im Unrecht war.</p>
+  </section>
+
+  <section class="hp-sektion" id="preise">
+    <div class="hp-sektion-kopf">
+      <p class="hp-eyebrow">Preise</p>
+      <h2>Preise folgen <em>zum Start.</em></h2>
+      <p>ReplyR ist im Aufbau. Die Pakete unten zeigen den geplanten Umfang, die Preise stehen noch nicht fest.</p>
+    </div>
+    <div class="hp-tiers">
+      <div class="hp-tier"><h3>ReplyR</h3><p class="hp-preis"><b>Preis folgt</b></p><ul><li>Einwände erkennen und empfehlen</li><li>Stellungnahme und Patientenbrief</li><li>Wissensdatenbank mit Quellen</li></ul></div>
+      <div class="hp-tier hp-tier-top"><span class="hp-band-tag">mit PlanR</span><h3>ReplyR + PlanR</h3><p class="hp-preis"><b>Preis folgt</b></p><ul><li>Alles aus ReplyR</li><li>Plan und Rechnung direkt aus PlanR</li><li>Neuer Antrag mit einem Klick vorbereitet</li></ul></div>
+      <div class="hp-tier"><h3>Mit Nadine</h3><p class="hp-preis"><b>Preis folgt</b></p><ul><li>Post kommt über Nadine herein</li><li>Versand über Nadine</li><li>Ablage in der Patientenakte</li></ul></div>
+    </div>
+  </section>
+
+  <section class="hp-sektion hp-pille-bg" id="produkte">
+    <div class="hp-sektion-kopf">
+      <p class="hp-eyebrow">Pickadoc</p>
+      <h2>Ein Modul aus der <em>Pickadoc-Familie.</em></h2>
+    </div>
+    <div class="hp-karten">
+      <article><small>Planen</small><h3>PlanR</h3><p>Heil- und Kostenpläne per Sprache, mit Umsatz-Regler und zurück ins PVS.</p></article>
+      <article><small>Antworten</small><h3>ReplyR</h3><p>Antworten auf Kürzungen und Gutachten, mit Quellen und ehrlicher Empfehlung.</p></article>
+      <article><small>Post</small><h3>Nadine</h3><p>Liest die Praxispost, ordnet sie dem Patienten zu und verschickt Briefe auf dem sicheren Weg.</p></article>
+    </div>
+  </section>
+
+  <section class="hp-sektion hp-kontakt" id="kontakt">
+    <div class="hp-sektion-kopf">
+      <p class="hp-eyebrow">Kontakt</p>
+      <h2>Fragen zu ReplyR?</h2>
+      <p>Schreib uns oder ruf an. ReplyR ist im Aufbau, wir zeigen dir gern, wie es aussehen wird.</p>
+    </div>
+    <div class="hp-kontakt-wege">
+      <a class="hp-knopf hp-knopf-pink" href="mailto:info@pickadoc.de?subject=ReplyR">info@pickadoc.de</a>
+      <a class="hp-knopf" href="tel:+4921130293035">Tel.: 0211 - 3029 3035</a>
+    </div>
+  </section>
+
+  <footer class="hp-fuss">
+    <p>ReplyR ist ein Produkt der Pickadoc GmbH und befindet sich im Aufbau.</p>
+    <address><b>Pickadoc GmbH</b><br>Medical Center · c/o Dr. Petsas<br>Luise-Rainer-Str. 6–10, 40235 Düsseldorf<br>Tel.: 0211 - 3029 3035 · E-Mail: info@pickadoc.de</address>
+    <nav><a href="https://pickadoc.ai/impressum.html" target="_blank" rel="noopener">Impressum</a><a href="https://pickadoc.ai/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a><a href="#kontakt">Kontakt</a></nav>
+  </footer>
+
+  <div class="an" id="an" role="dialog" aria-modal="true" aria-labelledby="anTitel" hidden>
+    <div class="an-blatt">
+      <div class="an-kopf">
+        <span class="hp-marke"><span class="hp-logo" data-logo></span><span class="pr-wort">Pickadoc</span><small>Anmeldung</small></span>
+        <span class="an-vorschau">Vorschau</span>
+        <button class="an-zu" type="button" id="anZu" aria-label="Schließen">×</button>
+      </div>
+      <div class="an-inhalt">
+        <p class="an-hinweis"><b>Vorschau.</b> So soll die zentrale Anmeldung bei Pickadoc aussehen. Hier wird nichts abgeschickt und nichts gespeichert. Preise mit „Testpreis“ sind Entwurf, ReplyR hat noch keinen Preis.</p>
+        <div class="an-oben">
+          <div>
+            <h2 id="anTitel">Einmal anmelden, <span>alles nutzen.</span></h2>
+            <p>Egal ob du von ReplyR, PlanR oder pickadoc.ai kommst: Du landest hier. Ein Zugang für die ganze Praxis, mit allen Modulen, die du gebucht hast.</p>
+            <p>Nimm ein einzelnes Produkt oder Pickadoc mit Clara und den KI-Mitarbeiterinnen. Kolleginnen lassen sich später einzeln dazu- und abschalten.</p>
+            <div class="an-woher"><span class="da">Von ReplyR</span><span>Von PlanR</span><span>Von pickadoc.ai</span></div>
+          </div>
+          <form class="an-login" id="anLogin" autocomplete="off">
+            <h3>Schon Kunde?</h3>
+            <label for="anMail">E-Mail</label><input id="anMail" type="email" disabled placeholder="praxis@beispiel.de">
+            <label for="anPw">Passwort</label><input id="anPw" type="password" disabled placeholder="••••••••">
+            <button class="hp-knopf hp-knopf-voll" type="submit">Anmelden</button>
+            <small>In der Vorschau ist die Anmeldung noch abgeschaltet.</small>
+          </form>
+        </div>
+
+        <div class="an-teil">
+          <div class="an-teil-kopf"><h3>Wie willst du starten?</h3><p>Zwei Wege. Du kannst später wechseln.</p></div>
+          <div class="an-wege" id="anWege">
+            <button type="button" class="an-weg" data-weg="einzeln"><small>Standalone</small><b>Einzelnes Produkt</b><span>Nur ReplyR oder PlanR, ohne Clara. Wer PlanR schon hat, holt ReplyR ins selbe Konto dazu.</span></button>
+            <button type="button" class="an-weg" data-weg="pickadoc"><small>Pickadoc</small><b>Pickadoc mit Clara</b><span>Clara ist immer dabei und steuert alles per Sprache. Dazu wählst du die Kolleginnen, die du brauchst.</span></button>
+          </div>
+        </div>
+
+        <div class="an-teil" id="anEinzeln">
+          <div class="an-teil-kopf"><h3>Standalone-Produkte</h3><p>Preise folgen.</p></div>
+          <div class="an-mods" id="anMods"></div>
+          <p class="an-fussnote">Weitere Standalone-Produkte können folgen. Alles andere gibt es im Pickadoc-Paket mit Clara.</p>
+        </div>
+
+        <div class="an-teil" id="anPickadoc">
+          <div class="an-mas an-ja" id="anMas">
+            <div class="an-mas-kopf">
+              <div><h3>Pickadoc mit Clara</h3><p>Die KI-Mitarbeiterinnen mit Sprachbedienung. Clara ist Pflicht. Jede Kollegin bringt ihre Module mit. ReplyR gehört zu Sophie.</p></div>
+            </div>
+            <div class="an-pakete" id="anPakete"></div>
+            <div class="an-team" id="anTeam"></div>
+            <p class="an-fussnote">Testpreise pro Monat. Je zusätzliche Lizenz kostet Clara 129 € mehr, und der Preis jeder anderen Kollegin steigt um 15 % ihres Grundpreises. Pakete 10 % günstiger als einzeln, die zusätzlichen Clara-Lizenzen sind davon ausgenommen. Der Name Vera (*) ist noch nicht festgelegt.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="an-leiste" id="anLeiste" aria-live="polite">
+    <div class="an-leiste-in">
+      <div><small>Deine Auswahl</small><b id="anWahl">ReplyR</b></div>
+      <span class="an-summe" id="anSumme">Preis folgt</span>
+      <button class="hp-knopf hp-knopf-pink" type="button" id="anWeiter">Weiter</button>
+    </div>
+  </div>
+  <div class="an-melde" id="anMelde" role="status"></div>
+
+
+</div>
+
+<div class="rp-menue" id="menue" hidden><small>Markierter Text</small><button type="button" id="einfuegen">↳ In Brief einfügen</button><button type="button" id="menueZu">Abbrechen</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const hp=$('#hp');
+
+/* Logo: PlanR-Zeichen, Grundfarbe ReplyR, pinker Balken auf dem langen Strich */
+const logo=()=>`<svg class="pr-logo" viewBox="0 0 612 612" role="img" aria-label="ReplyR"><path fill="var(--logo)" d="M576.3,612H35.7C16.1,612,0,595.9,0,576.3V35.7C0,16.1,16.1,0,35.7,0h540.6C595.9,0,612,16.1,612,35.7v540.6C612,595.9,595.9,612,576.3,612z"/><path fill="#fff" d="M536.1,569H78.9C63.5,569,51,556.5,51,541.1V173.9c0-15.3,12.5-27.9,27.9-27.9h457.2c15.3,0,27.9,12.5,27.9,27.9v367.3C563.9,556.5,551.4,569,536.1,569z"/><path fill="var(--logo)" d="M291.8,249.8v233.7c0,6-4.9,10.9-10.9,10.9H213c-6,0-10.9-4.9-10.9-10.9V249.8c0-6,4.9-10.9,10.9-10.9h67.9C286.9,238.9,291.8,243.8,291.8,249.8z"/><path fill="var(--logo)" d="M409.9,246.5v107.1c0,4.2-3.4,7.5-7.5,7.5h-74.6c-4.2,0-7.5-3.4-7.5-7.5V246.5c0-4.2,3.4-7.5,7.5-7.5h74.6C406.5,238.9,409.9,242.3,409.9,246.5z"/><path fill="#ff7aa8" d="M213,238.9H280.9C286.9,238.9,291.8,243.8,291.8,249.8V292H202.1V249.8C202.1,243.8,207,238.9,213,238.9Z"/></svg>`;
+$$('[data-logo]').forEach(e=>e.innerHTML=logo());
+
+/* Laufband */
+const quellen=['PKV','Beihilfe','Zahnzusatzversicherung','Planungsgutachten der Kasse','Mängelgutachten','Beratungszahnarzt','Erstattungsbescheid','Gutachterliche Stellungnahme'];
+$('#band').innerHTML=[...quellen,...quellen].map(q=>`<span>${q}</span>`).join('');
+
+/* Empfehlungen */
+const ik=p=>`<span class="hp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg></span>`;
+const KARTEN=[
+ ['Fachlich','Widersprechen',ik('<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>'),'Der Einwand trägt nicht. ReplyR schreibt die Stellungnahme der Praxis mit Belegen.'],
+ ['Eigener Fehler','Korrigieren',ik('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),'Die Versicherung hat recht. ReplyR zeigt, was an der Rechnung zu ändern ist.'],
+ ['Tarif','Patient informieren',ik('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/>'),'Die Kürzung folgt aus dem Vertrag des Patienten. Ein verständlicher Brief erklärt das.'],
+ ['Gutachten','Einspruch',ik('<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/>'),'Das Gutachten übersieht Befunde. ReplyR stellt die fachlichen Gründe zusammen.'],
+ ['Planung','Neuer Antrag',ik('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>'),'Ein geänderter Plan hat bessere Chancen. Mit PlanR ist er schnell neu gerechnet.'],
+ ['Mängelgutachten','Nachbesserung anbieten',ik('<path d="M14.5 5.5a4 4 0 0 0-5 5L4 16l4 4 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5z"/>'),'Wo ein Mangel plausibel ist, schlägt ReplyR ein sachliches Angebot zur Nachbesserung vor.'],
+];
+$('#karten').innerHTML=KARTEN.map(([s,t,i,p])=>`<article><small>${s}</small><h3>${i}<span>${t}</span></h3><p>${p}</p></article>`).join('')+
+ `<article class="hp-karte-ehrlich"><small>Ehrlich</small><h3>${ik('<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>')}<span>Lohnt sich nicht</span></h3><p>Wenn Aufwand und Aussicht nicht passen, sagt ReplyR das klar. Dann bleibt es beim Brief an den Patienten.</p></article>`;
+
+/* Wissensdatenbank */
+const DB=[['Gesetze im Wortlaut','GOZ, GOÄ, VVG, Beihilfe'],['Geprüfte Urteile','mit Aktenzeichen'],['Beratungsforum für Gebührenordnungsfragen','Beschlüsse'],['Einwand-Katalog','mit Gegenargumenten'],['Begründungen für erhöhte Faktoren','je Leistung'],['Fristen und Wege','Widerspruch, Ombudsmann'],['Musterbriefe','Praxis und Patient']];
+$('#db').innerHTML=DB.map(([a,b])=>`<div><i></i>${a}<span>${b}</span></div>`).join('');
+
+
+/* Hero-Verbinder */
+function heroLinie(){
+  const box=$('.hh'),svg=$('#hhSvg'),a=$('#hhM'),n=$('#hhN');if(!box||!a)return;
+  const B=box.getBoundingClientRect(),ra=a.getBoundingClientRect(),rn=n.getBoundingClientRect();
+  const x1=ra.right-B.left,y1=ra.top+ra.height/2-B.top,x2=rn.left-B.left,y2=rn.top+rn.height/2-B.top,dx=Math.max(40,(x2-x1)/2);
+  svg.innerHTML=`<path d="M${x1} ${y1}C${x1+dx} ${y1},${x2-dx} ${y2},${x2} ${y2}" stroke="#ff7aa8" stroke-width="3" fill="none" stroke-dasharray="6 6"/><circle cx="${x1}" cy="${y1}" r="5" fill="#e0407b"/><circle cx="${x2}" cy="${y2}" r="5" fill="var(--hp-tuerkis)"/>`;
+}
+
+/* Verbinder in der Produktansicht */
+const flaeche=$('#ansichtFlaeche'),svg=$('#rpSvg');
+let tab='praxis',aktiv=null;
+function zeichnen(){
+  if(getComputedStyle(svg).display==='none'){return}
+  const F=flaeche.getBoundingClientRect(),brief=tab==='praxis'?$('#briefPraxis'):$('#briefPatient');
+  let h='';
+  $$('#scan .rp-m').forEach(m=>{
+    const nr=m.dataset.nr,ziel=brief.querySelector(`[data-zu="${nr}"]`);
+    const ra=m.getBoundingClientRect();
+    const x1=ra.right-F.left+4,y1=ra.top+ra.height/2-F.top;
+    const an=aktiv===null||aktiv===nr,farbe=m.classList.contains('eigen')?'var(--hp-tuerkis)':'#e0407b';
+    if(ziel){
+      const rz=ziel.getBoundingClientRect(),x2=rz.left-F.left-6,y2=rz.top+Math.min(16,rz.height/2)-F.top,dx=Math.max(30,(x2-x1)*.5);
+      h+=`<path d="M${x1} ${y1}C${x1+dx} ${y1},${x2-dx} ${y2},${x2} ${y2}" stroke="${farbe}" style="opacity:${an?1:.18};stroke-width:${aktiv===nr?3.4:2.2}"/><circle cx="${x1}" cy="${y1}" r="4.5" fill="${farbe}" style="opacity:${an?1:.25}"/><circle cx="${x2}" cy="${y2}" r="4.5" fill="var(--hp-tuerkis)" style="opacity:${an?1:.25}"/>`;
+    }else{
+      const chip=$(`#empf [data-nr="${nr}"]`);if(!chip)return;
+      const rc=chip.getBoundingClientRect(),x2=rc.right-F.left,y2=rc.top+rc.height/2-F.top;
+      h+=`<path d="M${x1} ${y1}C${x1+40} ${y1},${x2+40} ${y2},${x2+2} ${y2}" stroke="#c78400" stroke-dasharray="5 5" style="opacity:${an?1:.18}"/><circle cx="${x1}" cy="${y1}" r="4.5" fill="#c78400" style="opacity:${an?1:.25}"/>`;
+    }
+  });
+  svg.innerHTML=h;
+}
+function setze(nr){
+  aktiv=nr;
+  $$('[data-nr]').forEach(e=>e.classList.toggle('aktiv',e.dataset.nr===nr));
+  $$('.rp-a').forEach(e=>e.classList.toggle('aktiv',e.dataset.zu===nr));
+  zeichnen();
+}
+$$('#scan .rp-m,#empf .rp-chip').forEach(m=>{m.addEventListener('mouseenter',()=>setze(m.dataset.nr));m.addEventListener('mouseleave',()=>setze(null));m.addEventListener('click',()=>setze(m.dataset.nr))});
+$$('.rp-a').forEach(a=>{a.addEventListener('mouseenter',()=>setze(a.dataset.zu));a.addEventListener('mouseleave',()=>setze(null))});
+$$('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;$$('[data-tab]').forEach(x=>x.classList.toggle('an',x===b));$('#briefPraxis').hidden=tab!=='praxis';$('#briefPatient').hidden=tab!=='patient';zeichnen()}));
+const ro=new ResizeObserver(()=>{zeichnen();heroLinie()});ro.observe(flaeche);ro.observe($('.hh'));
+window.addEventListener('load',()=>{zeichnen();heroLinie()});
+
+/* Toast */
+const toast=$('#toast');let tt;
+function melde(t){toast.innerHTML=t;toast.classList.add('an');clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove('an'),2600)}
+$$('[data-toast]').forEach(b=>b.addEventListener('click',()=>melde(b.dataset.toast+' <b>(Darstellung)</b>')));
+$('#wSend').addEventListener('click',e=>{e.stopPropagation();$('#sendListe').hidden=!$('#sendListe').hidden});
+$('#wMark').addEventListener('click',()=>melde('Bereich im Original markieren, ReplyR kontert ihn <b>(Darstellung)</b>'));
+
+/* Chatzeile: Overlay erscheint beim Klick in die Zeile, verschwindet bei Klick woanders */
+const overlay=$('#overlay'),chat=$('#chat'),menue=$('#menue');
+$('#chatEingabe').addEventListener('focus',()=>overlay.classList.add('offen'));
+$('#chatEingabe').addEventListener('click',()=>overlay.classList.add('offen'));
+$('#zeile').addEventListener('submit',e=>{e.preventDefault();const i=$('#chatEingabe');if(i.value.trim()){overlay.querySelector('.frage').textContent=i.value.trim();i.value=''}overlay.classList.add('offen')});
+document.addEventListener('mousedown',e=>{
+  if(!menue.hidden&&!menue.contains(e.target))menue.hidden=true;
+  if(!chat.contains(e.target)&&!menue.contains(e.target))overlay.classList.remove('offen');
+  if(!e.target.closest('.rp-senden'))$('#sendListe').hidden=true;
+});
+
+/* Rechtsklick im Overlay: In Brief einfügen */
+let eingefuegt=false;
+overlay.addEventListener('contextmenu',e=>{
+  e.preventDefault();
+  menue.hidden=false;
+  const w=menue.offsetWidth,h=menue.offsetHeight;
+  menue.style.left=Math.min(e.clientX,innerWidth-w-8)+'px';menue.style.top=Math.min(e.clientY,innerHeight-h-8)+'px';
+});
+$('#menueZu').addEventListener('click',()=>menue.hidden=true);
+$('#einfuegen').addEventListener('click',()=>{
+  menue.hidden=true;
+  if(tab!=='praxis')$('[data-tab="praxis"]').click();
+  const abs=$('#abs1');
+  if(!eingefuegt){abs.insertAdjacentHTML('beforeend',' <span class="rp-ins">Diese Begründung haben wir auf der Rechnung bezogen auf die Leistung angegeben (§ 10 Abs. 3 GOZ); mit diesem Schreiben erläutern wir sie auf Ihr Verlangen näher.</span>');eingefuegt=true}
+  abs.classList.remove('neu');void abs.offsetWidth;abs.classList.add('neu');
+  overlay.classList.remove('offen');
+  melde('In Absatz 1 eingefügt, Satzbau angepasst <b>(Darstellung)</b>');
+  requestAnimationFrame(zeichnen);
+});
+/* Am Handy: lange drücken ersetzt die rechte Maustaste */
+$('#zitat').addEventListener('dblclick',e=>overlay.dispatchEvent(new MouseEvent('contextmenu',{clientX:e.clientX,clientY:e.clientY,bubbles:true})));
+
+/* Anmeldung (Vorschau): nichts wird gesendet oder gespeichert */
+{
+const an=$('#an'),leiste=$('#anLeiste'),meldeEl=$('#anMelde');
+const MODS=[
+ ['replyr','ReplyR','Antworten auf Kürzungen und Gutachten'],
+ ['planr','PlanR','Heil- und Kostenpläne per Sprache'],
+];
+const TEAM=[
+ {id:'clara',n:'Clara',r:'Ersthelferin, steuert per Sprache',m:['CalendR','SignR','CampaignR','ReputR','FillR'],p:199},
+ {id:'bianca',n:'Bianca',r:'Eingehende Anrufe und Termine',m:['CallR','CalendR'],p:149},
+ {id:'lisa',n:'Lisa',r:'Ausgehende Anrufe und Recall',m:['CallR'],p:169},
+ {id:'nadine',n:'Nadine',r:'Post',m:['MailR'],p:99},
+ {id:'sophie',n:'Sophie',r:'Pläne und Kürzungen',m:['PlanR','ReplyR'],p:299},
+ {id:'vera',n:'Vera*',r:'Videos für die Praxis',m:['ClonR'],p:99},
+ {id:'lena',n:'Lena',r:'Dokumentation im Sprechzimmer',m:['ScribR'],p:149},
+ {id:'marie',n:'Marie',r:'Dienstplan, Urlaub, Arbeitszeit',m:['TimR'],p:99},
+ {id:'julia',n:'Julia',r:'Qualitätsmanagement',m:['OrdnR'],p:99},
+];
+const PAKETE=[
+ ['rezeption','Rezeption',['lisa','bianca']],
+ ['sprechzimmer','Sprechzimmer',['lena','sophie']],
+ ['verwaltung','Verwaltung',['nadine','marie','julia']],
+ ['komplett','Ganze Praxis',TEAM.slice(1).map(t=>t.id)],
+];
+const eur=n=>n.toLocaleString('de-DE',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+' €';
+let weg='einzeln',mods=new Set(['replyr']),team=new Set(['clara','sophie']),liz=1;
+const LIZ=129,AUF=.15;
+const preis=t=>t.id==='clara'?t.p:Math.round(t.p*(1+AUF*(liz-1))*100)/100;
+const gesamt=(ids,paket)=>{const roh=ids.reduce((s,x)=>s+preis(TEAM.find(t=>t.id===x)),0);return Math.round(((paket?roh*.9:roh)+LIZ*(liz-1))*100)/100};
+const schluessel=t=>[...t].filter(x=>x!=='clara').sort().join();
+const paketVon=()=>PAKETE.find(p=>[...p[2]].sort().join()===schluessel(team));
+const zeichne=()=>{
+  $$('#anWege .an-weg').forEach(b=>b.classList.toggle('an-ja',b.dataset.weg===weg));
+  $('#anEinzeln').hidden=weg!=='einzeln';$('#anPickadoc').hidden=weg!=='pickadoc';
+  $('#anMods').innerHTML=MODS.map(([id,n,t])=>`<button type="button" class="an-mod${mods.has(id)?' an-ja':''}${id==='replyr'?' an-hier':''}" data-mod="${id}" aria-pressed="${mods.has(id)}">${id==='replyr'?'<span class="an-tag">neu</span>':''}<b>${n}</b><span>${t}</span><em>Preis folgt</em></button>`).join('');
+  const pk=paketVon();
+  $('#anPakete').innerHTML=PAKETE.map(([id,n,w])=>`<button type="button" class="an-paket${pk&&pk[0]===id?' an-ja':''}" data-paket="${id}">${n} · ${eur(gesamt(['clara',...w],true))} <small>−10 %</small></button>`).join('');
+  $('#anTeam').innerHTML=TEAM.map((t,i)=>i===0
+   ?`<div class="an-kollegin an-ja an-fest"><span class="an-av">${t.n[0]}</span><span class="an-txt"><b>${t.n} · Pflicht</b><span class="an-r">${t.r}</span><span class="an-mk">${t.m.map(m=>`<i>${m}</i>`).join('')}</span><span class="an-p">Grundpreis ${eur(t.p)} / Monat</span><span class="an-liz"><em>Zusätzliche Lizenz ${eur(LIZ)}</em><span class="an-zaehler"><button type="button" data-liz="-1" aria-label="Eine Lizenz weniger"${liz<=1?' disabled':''}>−</button><b>${liz}</b><button type="button" data-liz="1" aria-label="Eine Lizenz mehr"${liz>=20?' disabled':''}>+</button></span></span></span></div>`
+   :`<button type="button" class="an-kollegin${team.has(t.id)?' an-ja':''}" data-k="${t.id}" aria-pressed="${team.has(t.id)}"><span class="an-idx" title="Lizenzen">${liz}</span><span class="an-av">${t.n[0]}</span><span class="an-txt"><b>${t.n}</b><span class="an-r">${t.r}</span><span class="an-mk">${t.m.map(m=>`<i>${m}</i>`).join('')}</span><span class="an-p">${eur(preis(t))} / Monat · Testpreis</span>${liz>1?`<span class="an-plus">${eur(t.p)} + ${Math.round(AUF*(liz-1)*100)} % für ${liz} Lizenzen</span>`:''}</span></button>`).join('');
+  if(weg==='pickadoc'){
+    const p=paketVon(),summe=gesamt([...team],!!p);
+    $('#anWahl').textContent='Pickadoc: '+(p?'Paket '+p[1]:TEAM.filter(t=>team.has(t.id)).map(t=>t.n).join(', '))+(liz>1?` · ${liz} Lizenzen`:'');
+    $('#anSumme').innerHTML=`${eur(summe)} <small>/ Monat · Testpreis</small>`;
+  }else{
+    const ms=MODS.filter(m=>mods.has(m[0])).map(m=>m[1]);
+    $('#anWahl').textContent=ms.length?ms.join(' + '):'Noch nichts gewählt';
+    $('#anSumme').textContent=ms.length?'Preis folgt':'–';
+  }
+};
+const melde=t=>{meldeEl.textContent=t;meldeEl.classList.add('offen');clearTimeout(melde.t);melde.t=setTimeout(()=>meldeEl.classList.remove('offen'),2600)};
+const auf=()=>{an.hidden=false;an.classList.add('offen');leiste.classList.add('offen');document.body.classList.add('an-auf');zeichne();an.scrollTop=0;$('#anZu').focus();if(location.hash!=='#anmelden')history.replaceState(null,'','#anmelden')};
+const zu=()=>{an.classList.remove('offen');an.hidden=true;leiste.classList.remove('offen');document.body.classList.remove('an-auf');if(location.hash==='#anmelden')history.replaceState(null,'',location.pathname+location.search)};
+$$('[data-anmelden]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();auf()}));
+$('#anZu').addEventListener('click',zu);
+an.addEventListener('click',e=>{if(e.target===an)zu()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&an.classList.contains('offen'))zu()});
+addEventListener('hashchange',()=>{if(location.hash==='#anmelden')auf()});
+if(location.hash==='#anmelden')auf();
+$('#anLogin').addEventListener('submit',e=>{e.preventDefault();melde('Vorschau: Die Anmeldung ist noch nicht freigeschaltet.')});
+$('#anWeiter').addEventListener('click',()=>melde('Vorschau: Es wird nichts gebucht und nichts gespeichert.'));
+$('#anWege').addEventListener('click',e=>{const b=e.target.closest('[data-weg]');if(!b)return;weg=b.dataset.weg;zeichne()});
+$('#anMods').addEventListener('click',e=>{const b=e.target.closest('[data-mod]');if(!b)return;const id=b.dataset.mod;mods.has(id)?mods.delete(id):mods.add(id);zeichne()});
+$('#anTeam').addEventListener('click',e=>{const z=e.target.closest('[data-liz]');if(z){liz=Math.max(1,Math.min(20,liz+ +z.dataset.liz));zeichne();return}const b=e.target.closest('[data-k]');if(!b||b.dataset.k==='clara')return;const id=b.dataset.k;team.has(id)?team.delete(id):team.add(id);zeichne()});
+$('#anPakete').addEventListener('click',e=>{const b=e.target.closest('[data-paket]');if(!b)return;const p=PAKETE.find(x=>x[0]===b.dataset.paket);team=new Set(['clara',...p[2]]);zeichne()});
+}
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,62 @@
+[
+ {
+  "datei": "01-pkv-kuerzung.pdf",
+  "titel": "PKV: Kürzung einer Zahnarztrechnung",
+  "id": "X-0123",
+  "nr": 122
+ },
+ {
+  "datei": "02-pkv-faktor.pdf",
+  "titel": "PKV: Faktor über 2,3 nicht erstattet",
+  "id": "X-0190",
+  "nr": 189
+ },
+ {
+  "datei": "03-beihilfe-nrw.pdf",
+  "titel": "Beihilfe NRW: Bescheid mit Kürzung",
+  "id": "X-0551",
+  "nr": 550
+ },
+ {
+  "datei": "04-beihilfe-bund.pdf",
+  "titel": "Beihilfe Bund: Bescheid mit Kürzung",
+  "id": "X-0674",
+  "nr": 673
+ },
+ {
+  "datei": "05-beihilfe-bayern.pdf",
+  "titel": "Beihilfe Bayern: Bescheid mit Kürzung",
+  "id": "X-0315",
+  "nr": 314
+ },
+ {
+  "datei": "06-zusatzversicherung.pdf",
+  "titel": "Zahnzusatzversicherung: Ablehnung",
+  "id": "X-0345",
+  "nr": 344
+ },
+ {
+  "datei": "07-gutachten-ze.pdf",
+  "titel": "Gutachten Kasse: Zahnersatz nicht befürwortet",
+  "id": "XG-0024",
+  "nr": 723
+ },
+ {
+  "datei": "08-gutachten-par.pdf",
+  "titel": "Gutachten Kasse: PAR-Behandlung abgelehnt",
+  "id": "XG-0015",
+  "nr": 714
+ },
+ {
+  "datei": "09-maengelgutachten.pdf",
+  "titel": "Mängelgutachten Zahnersatz",
+  "id": "XG-0102",
+  "nr": 801
+ },
+ {
+  "datei": "10-beratungszahnarzt-pkv.pdf",
+  "titel": "PKV: Stellungnahme Beratungszahnarzt",
+  "id": "XG-0019",
+  "nr": 718
+ }
+]

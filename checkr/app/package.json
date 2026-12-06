@@ -1,0 +1,32 @@
+{
+  "name": "replyr",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "ReplyR: Kürzungsschreiben und Gutachten prüfen, belegte Antwortbriefe erstellen",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "index": "tsx tools/index-bauen.ts",
+    "pruefstand": "tsx src/pruefstand/cli.ts",
+    "server": "tsx src/api/server.ts",
+    "start": "tsx src/api/start.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/nodemailer": "^8.0.2",
+    "tsx": "^4.20.0",
+    "typescript": "~6.0.2",
+    "vitest": "^5.0.3"
+  },
+  "dependencies": {
+    "@tesseract.js-data/deu": "^1.0.0",
+    "jspdf": "^4.2.1",
+    "nodemailer": "^6.10.1",
+    "pdfjs-dist": "^6.4.299",
+    "tesseract.js": "^7.0.0"
+  }
+}

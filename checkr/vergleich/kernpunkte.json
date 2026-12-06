@@ -1,0 +1,58 @@
+{
+  "_hinweis": "Kernpunkte je Beispiel aus den Musterbriefen (musterbriefe.md). Ein Punkt gilt als getroffen, wenn eines der Muster (regulärer Ausdruck, ohne Groß/klein) im Entwurf vorkommt.",
+  "01-pkv-kuerzung": [
+    { "punkt": "9090: Knochen an anderer Stelle (regio 35) gewonnen, getrenntes Operationsgebiet", "muster": ["regio 35", "räumlich", "unterschiedliche[n]? (Behandlungs)?region", "andere[nr]? (Stelle|Operationsgebiet|Region)", "getrennte[nr]? (Operationsgebiet|Eingriff)", "entfernt(en)? (Stelle|Entnahme)"] },
+    { "punkt": "9090: kein methodisch notwendiger Bestandteil (§ 4 Abs. 2)", "muster": ["methodisch", "Bestandteil", "Zielleistung"] },
+    { "punkt": "4005a: Grenze gilt für 4005, nicht für die entsprechende Leistung / dritter Index UPT", "muster": ["entsprechend", "analog", "dritte", "UPT", "unterstützende"] },
+    { "punkt": "2300a: Wahl der Analoggebühr trifft der Zahnarzt (§ 6 Abs. 1)", "muster": ["Wahl", "wählt", "gleichwertig", "Beratungsforum"] }
+  ],
+  "02-pkv-faktor": [
+    { "punkt": "Labor: § 9 tatsächliche, angemessene Kosten; Laborrechnung liegt bei", "muster": ["tatsächlich", "Laborrechnung"] },
+    { "punkt": "Labor: kein konkreter Vergleich/Missverhältnis benannt", "muster": ["Missverhältnis", "konkret", "Vergleich", "benenn"] },
+    { "punkt": "2080: Sekundärkaries/Randspalten = medizinisch notwendig", "muster": ["Sekundärkaries", "Randspalt", "medizinisch notwendig", "zahnmedizinisch notwendig"] },
+    { "punkt": "2080: keine schriftliche Vereinbarung als Verlangensleistung (§ 2 Abs. 3)", "muster": ["Vereinbarung", "§ 2 Abs\\. 3", "schriftlich"] },
+    { "punkt": "Anästhetikum: Bestimmung zu 0090/0100 erlaubt gesonderte Berechnung", "muster": ["0090", "0100", "gesondert berechnungsfähig", "Gebührenverzeichnis"] }
+  ],
+  "03-beihilfe-nrw": [
+    { "punkt": "3030: Begründung patientenbezogen (Gerinnungshemmer, Nachblutung, Unterbrechung)", "muster": ["Gerinnungshemm", "Nachblutung", "unterbrochen"] },
+    { "punkt": "3030: § 10 Abs. 3 / Begründung verständlich und nachvollziehbar", "muster": ["nachvollziehbar", "patientenbezogen", "Einzelfall", "§ 10"] },
+    { "punkt": "3050: übermäßige Blutung kein regelmäßiger Bestandteil der Extraktion", "muster": ["übermäßig", "nicht regelmäßig", "kein(en)? (regelmäßiger|methodisch)", "eigenständig", "selbstständig", "selbständig"] }
+  ],
+  "04-beihilfe-bund": [
+    { "punkt": "0010: Begründung konkret (mehrere Allgemeinerkrankungen, umfangreiche Anamnese)", "muster": ["Allgemeinerkrank", "Anamnese"] },
+    { "punkt": "Implantate: Beihilfe hat nach § 15 BBhV recht / Patient informieren", "muster": ["§ 15", "Indikation", "Patient(in)? (zu )?informier", "unberührt"] },
+    { "punkt": "Funktionsanalyse: keine Indikation nach § 15b / Beihilfe hat recht", "muster": ["15b", "Kiefergelenk", "Funktionsanalyse"] }
+  ],
+  "05-beihilfe-bayern": [
+    { "punkt": "0090 mehrfach je Zahn zulässig mit Begründung", "muster": ["mehr als einmal", "mehrfach", "Nachinjektion", "Pulpitis"] },
+    { "punkt": "9010: harter Knochen = patientenbezogene Begründung", "muster": ["harter", "kompakt", "Knochen"] },
+    { "punkt": "Material/Labor 60 %: Beihilferecht, Rechnung unberührt / Patient informieren", "muster": ["§ 14", "60", "unberührt", "Beihilfe(verordnung|vorschrift)", "Patient(en)? (zu )?informier"] }
+  ],
+  "06-zusatzversicherung": [
+    { "punkt": "2410: formgerechte Vereinbarung nach § 2 vor Behandlung", "muster": ["Vereinbarung", "§ 2"] },
+    { "punkt": "2410: Tarifgrenze betrifft nur das Versicherungsverhältnis", "muster": ["Tarif", "Versicherungsverhältnis", "Innenverhältnis", "Verhältnis"] },
+    { "punkt": "Labor: § 9, Laborrechnung liegt bei, kein konkreter Vergleich", "muster": ["tatsächlich", "Laborrechnung", "Missverhältnis", "ortsüblich"] }
+  ],
+  "07-gutachten-ze": [
+    { "punkt": "Supra 26: Nachbarzähne 25/27 kariesfrei, unversorgt (Bissflügel) → Ausnahmefall Nr. 36", "muster": ["kariesfrei", "unversorgt", "Bissflügel", "Ausnahmefall"] },
+    { "punkt": "Interim: Extraktion 11/21, Brücke erst nach Ausheilung (drei Monate)", "muster": ["Ausheilung", "drei Monate", "Extraktion", "Übergang", "Überbrück"] },
+    { "punkt": "Interim: Frontzahnbild / beruflich", "muster": ["Frontzahn", "beruf"] },
+    { "punkt": "Krone 14: Gutachter hat recht (klinisch dicht, ästhetisch gewünscht)", "muster": ["ästhetisch", "klinisch dicht", "suffizient", "folgen", "berechtigt"] }
+  ],
+  "08-gutachten-par": [
+    { "punkt": "Messprotokoll: 5–6 mm an 16, 17, 26, 37, 46", "muster": ["Messprotokoll", "5 bis 6 mm", "[56] mm"] },
+    { "punkt": "§ 4 PAR-Richtlinie: Behandlungsbedürftigkeit ab 4 mm", "muster": ["§ 4", "PAR-Richtlinie", "4 mm"] },
+    { "punkt": "Vorgehen: Unterlagen an Gutachter / Einspruch binnen eines Monats", "muster": ["Einspruch", "Obergutachten", "eines Monats", "Gutachter"] }
+  ],
+  "09-maengelgutachten": [
+    { "punkt": "Ursache Bruxismus/Schliffacetten, Schiene abgelehnt", "muster": ["Bruxismus", "Schliffacette", "Aufbissschiene", "Schiene"] },
+    { "punkt": "Randschluss bei Eingliederung fotodokumentiert", "muster": ["Randschluss", "Foto"] },
+    { "punkt": "kein Ausführungsmangel / keine schuldhafte Pflichtverletzung", "muster": ["kein(en)? Ausführungsmangel", "Regress", "schuldhaft", "Pflichtverletzung", "Überlastung"] },
+    { "punkt": "Einspruch / Obergutachten binnen eines Monats", "muster": ["Einspruch", "Obergutachten"] }
+  ],
+  "10-beratungszahnarzt-pkv": [
+    { "punkt": "Implantatzahl folgt individueller Indikation (DVT-Planung, Bruxismus)", "muster": ["DVT", "Bruxismus", "individuell", "Kaukr"] },
+    { "punkt": "Stellungnahme ohne Namen/Befundgrundlage → Einsicht § 202 VVG (Patient)", "muster": ["202", "Einsicht", "Namen", "Befundgrundlage"] },
+    { "punkt": "Praxis bietet Befundbericht an", "muster": ["Befundbericht", "Unterlagen", "zur Verfügung"] }
+  ]
+}

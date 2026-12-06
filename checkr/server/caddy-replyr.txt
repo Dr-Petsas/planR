@@ -1,0 +1,28 @@
+
+# ReplyR: Homepage unter /, App (Testbetrieb, Anmeldung mit Passwort) unter /app/ über den Dienst replyr
+replyr.pickadoc.de {
+    encode gzip
+    request_body {
+        max_size 30MB
+    }
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        -Server
+    }
+    redir /app /app/ 308
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8231
+    }
+    handle /lib/* {
+        reverse_proxy 127.0.0.1:8231
+    }
+    handle_path /app/* {
+        reverse_proxy 127.0.0.1:8231
+    }
+    handle {
+        root * /srv/replyr/homepage
+        file_server
+    }
+}

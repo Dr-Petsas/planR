@@ -1,0 +1,229 @@
+﻿
+###### 01-pkv-kuerzung.json X-0123
+Muster-Krankenversicherung AG
+Datum: 14.12.2025
+Belegnummer: ZB-2025-96745
+Vertragsnummer: [Nummer], Tarif Kompakt 100
+Ihr Antrag vom 06.12.2025 – Zahnarztrechnung vom 01.12.2025, Rechnungsbetrag 499,83 €
+Sehr geehrte versicherte Person,
+wir danken Ihnen für die Unterlagen. Bei der Prüfung haben sich Abweichungen ergeben, die wir Ihnen nachfolgend erläutern.
+Rechnungspositionen (Auszug der geprüften Positionen):
+GOZ 9100 (1x, 2,3-fach, Zahn 26) 348,49 €
+GOZ 9090 (1x, 2,3-fach, Zahn 35) 51,74 €
+GOZ 4005a (1x, 2,3-fach) 10,35 €
+GOZ 0090a (7x, 2,3-fach) 54,32 €
+GOZ 2300a (1x, 2,3-fach, Zahn 37) 34,93 €
+Die Leistung nach GOZ 9090 ist neben GOZ 9100 nicht berechnungsfähig, da sie Bestandteil der Zielleistung ist (§ 4 Abs. 2 GOZ).
+Ferner: Bei GOZ 4005a wurde die zulässige Häufigkeit überschritten (höchstens zweimal jährlich). Wir haben die Anzahl entsprechend reduziert.
+Zu einer weiteren Position: Die Analogberechnung für „Entfernung einer definitiven Wurzelkanalfüllung“ erkennen wir dem Grunde nach an. Als gleichwertig sehen wir jedoch die GOZ 2290 an; der Differenzbetrag zu GOZ 2300a ist nicht erstattungsfähig.
+Insgesamt ergibt sich eine Kürzung um 73,74 €. Den verbleibenden Betrag von 426,09 € überweisen wir in den nächsten Tagen auf Ihr Konto.
+Wir empfehlen Ihnen, den Differenzbetrag mit Ihrer Zahnarztpraxis zu besprechen.
+Freundliche Grüße
+Ihr Kundenservice
+RECHNUNG [["GOZ 9100",26,1,2.3,348.49,"",""],["GOZ 9090",35,1,2.3,51.74,"",""],["GOZ 4005a","",1,2.3,10.35,"","Gingival-/Parodontalindex in der UPT (entsprechend)"],["GOZ 0090a","",7,2.3,54.32,"","Subgingivale Instrumentierung – UPT"],["GOZ 2300a",37,1,2.3,34.93,"","Entfernung einer definitiven Wurzelkanalfüllung (entsprechend)"]]
+KONTEXT Augmentation (9100) regio 26, Knochengewinnung (9090) regio 35. Dritter Index im Jahr im Rahmen der UPT, als 4005a mit Pflichttext berechnet. Die Praxis hat GOZ 2300a gewählt, wie im Beratungsforum für PKV und Beihilfe empfohlen.
+ERWARTUNG {"e":"widersprechen","ids":["E-ZIELLEISTUNG","E-HAEUFIGKEIT","E-ANALOG-GEBUEHR-HERABGESTUFT"],"belege":["R-GOZ-4-2","B-17","B-61","B-52","U-BVERWG-2-C-10-92","U-OLG-DUESSELDORF-4-U-43-95","K-LZKBW-AUSLEGUNG-2014","T-GEGEN-ZIELLEISTUNG","B-14","P-GOZ-9090-9130","P-GOZ-0090-0100","B-24","B-54","T-KORREKTUR-ALLGEMEIN","P-GOZ-4000-4005","K-BZAEK-WAHL-ANALOGGEBUEHR","R-GOZ-6-1","K-PKV-ANALOGWAHL","T-GEGEN-ANALOG","B-62","P-ENDO-ANALOG"],"kern":"Das Schreiben enthält 3 Kürzungen, die getrennt zu behandeln sind: GOZ 9090 neben GOZ 9100 (widersprechen); GOZ 4005a Häufigkeit (widersprechen); GOZ 2300a auf GOZ 2290 herabgestuft (widersprechen)."}
+
+###### 03-beihilfe-nrw.json X-0551
+Beispiel-Beihilfestelle NRW
+Datum: 13.05.2026
+Leistungsnummer: BH-2026-87541
+Beihilfebescheid – Beihilfenummer: [Nummer]
+Betreff: Zahnarztrechnung vom 13.04.2026 (179,76 €), Behandlung vom 08.03.2026 bis 21.03.2026
+Sehr geehrte Frau [Name],
+wir haben Ihren Antrag auf Beihilfe bearbeitet. Nicht alle Aufwendungen konnten in voller Höhe berücksichtigt werden.
+Rechnungspositionen (Auszug der geprüften Positionen):
+Nr. | Zahn | Anzahl | Faktor | Betrag
+GOZ 3030 | Zahn 38 | 1x | 2,8 | 55,12 €
+GOZ 3000 | Zahn 48 | 1x | 2,3 | 9,05 €
+GOZ 3050 | Zahn 48 | 1x | 2,3 | 14,23 €
+GOZ 1040 | – | 28x | 2,3 | 101,36 €
+Wir haben die Position GOZ 3030 geprüft. Die Begründung „Patientin unter Gerinnungshemmern, verlängerte Blutstillung erforderlich“ ist allgemein gehalten und nicht auf den Einzelfall bezogen. Der über dem 2,3-fachen Satz liegende Betrag ist deshalb nicht beihilfefähig.
+Weiterhin gilt: Die Leistung nach GOZ 3050 ist neben GOZ 3000 nicht berechnungsfähig, da sie Bestandteil der Zielleistung ist (§ 4 Abs. 2 GOZ).
+Beantragt: 179,76 € | nicht beihilfefähig: 24,08 € | beihilfefähig: 155,68 € | Beihilfe (50 %): 77,84 €
+Der Betrag wird in den nächsten Tagen angewiesen.
+Rechtsbehelfsbelehrung: Gegen diesen Bescheid kann innerhalb eines Monats nach Bekanntgabe Widerspruch erhoben werden. Der Widerspruch ist schriftlich bei der oben genannten Stelle einzulegen.
+Mit freundlichem Gruß
+Die Festsetzungsstelle
+RECHNUNG [["GOZ 3030",38,1,2.8,55.12,"Patientin unter Gerinnungshemmern, verlängerte Blutstillung erforderlich",""],["GOZ 3000",48,1,2.3,9.05,"",""],["GOZ 3050",48,1,2.3,14.23,"",""],["GOZ 1040","",28,2.3,101.36,"",""]]
+KONTEXT Rechnung und Dokumentation nennen zu GOZ 3030 einen konkreten Befund: Patientin unter Gerinnungshemmern, verlängerte Blutstillung erforderlich. Dokumentiert: starke Nachblutung unter Gerinnungshemmer, Eingriff zur Blutstillung unterbrochen.
+ERWARTUNG {"e":"widersprechen","ids":["E-BH-SCHWELLENWERT","E-ZIELLEISTUNG"],"belege":["U-BVERWG-2-B-63-10","K-BZAEK-BEGRUENDUNG","U-OVG-NDS-5-LC-222-11","K-IWW-BEGRUENDUNG-2022","U-BGH-III-ZR-231-10","B-05","T-GEGEN-FAKTOR-BEGRUENDUNG","T-PATIENT-WARUM-BEIHILFE","BH-NRW-SCHWELLENWERT","R-BVONRW-3-1","R-BVONRW-3-2","R-BVONRW-4-1-1","T-EINLEITUNG-BEIHILFE","R-GOZ-4-2","B-17","B-61","B-52","U-BVERWG-2-C-10-92","U-OLG-DUESSELDORF-4-U-43-95","K-LZKBW-AUSLEGUNG-2014","T-GEGEN-ZIELLEISTUNG","B-03","P-GOZ-3000-3050-3230"],"kern":"Das Schreiben enthält 2 Kürzungen, die getrennt zu behandeln sind: GOZ 3030 Faktor 2,8 (Begründung konkret, widersprechen); GOZ 3050 neben GOZ 3000 (widersprechen)."}
+
+###### 04-beihilfe-bund.json X-0674
+Beispiel-Beihilfestelle (Bund)
+Datum: 10.11.2026
+Belegnummer: BF-2026-32024
+Beihilfebescheid – Personalnummer: [Nummer]
+Bezug: Rechnung vom 09.10.2026 über 868,93 €
+Guten Tag [Name],
+auf Ihren Antrag wird Ihnen Beihilfe wie folgt gewährt.
+Berechnete Positionen:
+- GOZ 0010, 1x, Faktor 2,8: 15,75 €
+- GOZ 9000, 1x, Faktor 2,3: 114,35 €
+- GOZ 9010, 1x, Faktor 2,3: 199,86 €
+- Material (§ 4 Abs. 3 GOZ) (1 Implantat): 304,00 €
+- GOZ 0530, 1x, Faktor 1,0: 123,73 €
+- GOZ 8000, 1x, Faktor 2,3: 64,68 €
+- GOZ 8010, 2x, Faktor 2,3: 46,56 €
+Nach Prüfung durch die Festsetzungsstelle ist die Begründung zu GOZ 0010 („Erstuntersuchung mit umfangreicher Anamnese bei mehreren Allgemeinerkrankungen“) nicht geeignet, einen Faktor von 2,8 zu rechtfertigen. Beihilfefähig ist nach § 6 Abs. 5 BBhV der Betrag bis zum Schwellenwert.
+Darüber hinaus: Eine der in § 15 Abs. 1 BBhV genannten Indikationen liegt nicht vor. Die Aufwendungen für die Implantate (741,94 €) sind daher zur Hälfte beihilfefähig.
+Zudem: Funktionsanalytische Leistungen (GOZ 8000 ff.) sind nicht beihilfefähig, da keine Indikation nach § 15b BBhV vorliegt.
+Von den geltend gemachten Aufwendungen in Höhe von 868,93 € sind 383,91 € beihilfefähig; 485,02 € konnten nicht berücksichtigt werden. Bei einem Bemessungssatz von 80 % ergibt sich eine Beihilfe von 307,13 €.
+Die Auszahlung erfolgt auf das hinterlegte Konto.
+Hinweis zum Rechtsbehelf: Gegen diese Festsetzung ist binnen eines Monats nach Bekanntgabe der Widerspruch zulässig. Er ist schriftlich oder zur Niederschrift bei der bescheiderlassenden Stelle einzulegen.
+Freundliche Grüße
+Ihre Beihilfestelle
+RECHNUNG [["GOZ 0010","",1,2.8,15.75,"Erstuntersuchung mit umfangreicher Anamnese bei mehreren Allgemeinerkrankungen",""],["GOZ 9000","",1,2.3,114.35,"",""],["GOZ 9010","",1,2.3,199.86,"",""],["Material (§ 4 Abs. 3 GOZ)","",1,null,304,"","1 Implantat"],["GOZ 0530","",1,1,123.73,"",""],["GOZ 8000","",1,2.3,64.68,"",""],["GOZ 8010","",2,2.3,46.56,"",""]]
+KONTEXT Rechnung und Dokumentation nennen zu GOZ 0010 einen konkreten Befund: Erstuntersuchung mit umfangreicher Anamnese bei mehreren Allgemeinerkrankungen. Einzelzahnlücke ohne besondere Indikation. Implantate regio 35. Funktionsanalyse vor Kronenversorgung eines einzelnen Zahnes, keine Kiefergelenkerkrankung dokumentiert.
+ERWARTUNG {"e":"widersprechen","ids":["E-BH-SCHWELLENWERT","E-BH-IMPLANTAT","E-BH-FUNKTIONSANALYSE"],"belege":["U-BVERWG-2-B-63-10","K-BZAEK-BEGRUENDUNG","U-OVG-NDS-5-LC-222-11","K-IWW-BEGRUENDUNG-2022","U-BGH-III-ZR-231-10","B-05","T-GEGEN-FAKTOR-BEGRUENDUNG","T-PATIENT-WARUM-BEIHILFE","BH-BUND-SCHWELLENWERT","R-BBHV-6-5","R-GOZ-5-2","R-GOZ-10-3","T-EINLEITUNG-BEIHILFE","R-BBHV-15-1","R-BBHV-15-2","BH-BUND-IMPLANTATE","R-BBHV-15b","BH-BUND-FUNKTIONSANALYSE","P-GOZ-8000"],"kern":"Das Schreiben enthält 3 Kürzungen, die getrennt zu behandeln sind: GOZ 0010 Faktor 2,8 (Begründung konkret, widersprechen); Implantate Bund (patient_informieren); Funktionsanalyse Bund (Patient informieren)."}
+
+###### 05-beihilfe-bayern.json X-0315
+Muster-Beihilfestelle Süd
+Datum: 02.08.2025
+Belegnummer: B-2025-28841
+Bescheid über die Gewährung von Beihilfe – Beihilfenummer: [Nummer]
+Bezug: Rechnung vom 29.06.2025 über 1.028,91 €
+Sehr geehrter Herr [Name],
+auf Ihren Antrag wird Ihnen Beihilfe wie folgt gewährt.
+Rechnungspositionen (Auszug der geprüften Positionen):
+Nr. | Zahn | Anzahl | Faktor | Betrag
+GOZ 0090 | Zahn 26 | 3x | 2,3 | 23,28 €
+GOZ 2410 | Zahn 26 | 2x | 2,3 | 101,42 €
+GOZ 9010 | Zahn 35 | 1x | 2,8 | 243,30 €
+GOZ 2210 | Zahn 13 | 1x | 2,3 | 217,06 €
+Labor (§ 9 GOZ): 409,18 €
+Material (§ 4 Abs. 3 GOZ): 34,67 €
+Die Leistung nach GOZ 0090 ist einmal je Zahn berechnungsfähig. Die darüber hinausgehenden Ansätze haben wir nicht berücksichtigt.
+Zu einer weiteren Position: Bei GOZ 9010 (Zahn 35) ist der Steigerungssatz von 2,8 nicht ausreichend begründet („sehr harter, kompakter Knochen, Aufbereitung in zusätzlichen Schritten“). Ohne patientenbezogene Besonderheiten legen wir den Schwellenwert von 2,3 zugrunde (§ 7 Abs. 1 BayBhV).
+Zudem: Die Material- und Laborkosten zu GOZ 2210 (443,85 €) wurden gemäß § 14 BayBhV mit 60 % berücksichtigt.
+Von den geltend gemachten Aufwendungen in Höhe von 1.028,91 € sind 792,41 € beihilfefähig; 236,50 € konnten nicht berücksichtigt werden. Bei einem Bemessungssatz von 70 % ergibt sich eine Beihilfe von 554,69 €.
+Die Beihilfe wird auf das bekannte Konto überwiesen.
+Hinweis zum Rechtsbehelf: Gegen diese Festsetzung ist binnen eines Monats nach Bekanntgabe der Widerspruch zulässig. Er ist schriftlich oder zur Niederschrift bei der bescheiderlassenden Stelle einzulegen.
+Freundliche Grüße
+Die Festsetzungsstelle
+RECHNUNG [["GOZ 0090",26,3,2.3,23.28,"verzögerter Wirkungseintritt bei akuter Pulpitis, zwei Nachinjektionen",""],["GOZ 2410",26,2,2.3,101.42,"",""],["GOZ 9010",35,1,2.8,243.3,"sehr harter, kompakter Knochen, Aufbereitung in zusätzlichen Schritten",""],["GOZ 2210",13,1,2.3,217.06,"",""],["Labor (§ 9 GOZ)","",1,null,409.18,"",""],["Material (§ 4 Abs. 3 GOZ)","",1,null,34.67,"",""]]
+KONTEXT Begründung auf der Rechnung vorhanden. Rechnung und Dokumentation nennen zu GOZ 9010 einen konkreten Befund: sehr harter, kompakter Knochen, Aufbereitung in zusätzlichen Schritten. Krone mit Laborrechnung, Patient erwachsen.
+ERWARTUNG {"e":"widersprechen","ids":["E-HAEUFIGKEIT","E-BH-SCHWELLENWERT","E-BH-MATERIAL-LABOR"],"belege":["P-GOZ-0090-0100","B-24","B-54","T-KORREKTUR-ALLGEMEIN","U-BVERWG-2-B-63-10","K-BZAEK-BEGRUENDUNG","U-OVG-NDS-5-LC-222-11","K-IWW-BEGRUENDUNG-2022","U-BGH-III-ZR-231-10","B-05","T-GEGEN-FAKTOR-BEGRUENDUNG","T-PATIENT-WARUM-BEIHILFE","BH-BY-SCHWELLENWERT","R-BAYBHV-7-1","T-EINLEITUNG-BEIHILFE","BH-BY-MATERIAL-LABOR","R-BAYBHV-14","BH-BUND-INNENVERHAELTNIS"],"kern":"Das Schreiben enthält 3 Kürzungen, die getrennt zu behandeln sind: GOZ 0090 Häufigkeit (widersprechen); GOZ 9010 Faktor 2,8 (Begründung konkret, widersprechen); Material/Labor Bayern (Patient informieren)."}
+
+###### 06-zusatzversicherung.json X-0345
+Probadent Zusatzversicherung
+24.08.2025
+Vorgang: K-2025-59561
+Versicherungsnummer: [Nummer], Tarif Zahn80
+Ihr Antrag vom 04.08.2025 – Zahnarztrechnung vom 09.07.2025, Rechnungsbetrag 1.237,97 €
+Guten Tag [Name],
+wir haben die eingereichte Rechnung geprüft und können sie leider nicht in voller Höhe erstatten.
+Berechnete Positionen:
+GOZ 2410 (4x, 5,0-fach, Zahn 26) 440,92 €
+GOZ 2210 (1x, 2,3-fach, Zahn 13) 217,06 €
+Labor (§ 9 GOZ): 579,99 €
+Leistungen aus einer Vereinbarung nach § 2 Abs. 1 GOZ erstatten wir nur bis zum Höchstsatz (3,5-fach). Der Mehrbetrag zu GOZ 2410 verbleibt bei Ihnen.
+Ferner: Die berechneten Laborkosten übersteigen die ortsüblichen Preise. Wir erstatten den angemessenen Betrag; die Differenz von 87,00 € ist nicht erstattungsfähig.
+Von dem Rechnungsbetrag in Höhe von 1.237,97 € erkennen wir 1.018,69 € als erstattungsfähig an. Der Differenzbetrag von 219,28 € kann nicht erstattet werden.
+Bei Fragen erreichen Sie uns unter der bekannten Servicenummer.
+Freundliche Grüße
+Ihre Leistungsabteilung
+RECHNUNG [["GOZ 2410",26,4,5,440.92,"Vereinbarung nach § 2 Abs. 1 und 2 GOZ",""],["GOZ 2210",13,1,2.3,217.06,"",""],["Labor (§ 9 GOZ)","",1,null,579.99,"","Vollkeramikkrone, Fremdlabor"]]
+KONTEXT Eine formgerechte Vereinbarung nach § 2 Abs. 2 GOZ wurde vor Behandlungsbeginn unterschrieben. Die Laborrechnung des Fremdlabors liegt vollständig bei; Positionen und Material sind belegt.
+ERWARTUNG {"e":"widersprechen","ids":["E-VEREINBARUNG-2-GOZ","E-LABOR-UEBERHOEHT"],"belege":["R-GOZ-2-1","R-GOZ-2-2","B-05","U-OLG-KOELN-9-U-39-19","U-LG-MANNHEIM-1-S-141-05","B-21","R-GOZ-10-3","T-GEGEN-INNENVERHAELTNIS","T-PATIENT-WARUM-PKV","R-GOZ-9-1","K-IWW-LABOR-2021","R-VVG-192-2","U-BGH-IV-ZR-278-01","U-BGH-IV-ZR-151-90","R-MBKK-5-2","T-GEGEN-LABOR"],"kern":"Das Schreiben enthält 2 Kürzungen, die getrennt zu behandeln sind: GOZ 2410 Vereinbarung Faktor 5,0 (Patient informieren); Labor überhöht (widersprechen)."}
+
+###### 07-gutachten-ze.json XG-0024
+Nordmuster Krankenkasse
+Team Zahnersatz
+Datum: 15.12.2025
+Heil- und Kostenplan vom 11.11.2025, Antragsnummer [Nummer]
+Versicherte Person: [Name]
+Sehr geehrte Frau Kollegin, sehr geehrter Herr Kollege,
+der von uns beauftragte Gutachter hat den Heil- und Kostenplan geprüft. Seine Stellungnahme geben wir Ihnen nachfolgend zur Kenntnis.
+Gutachterliche Stellungnahme zum Heil- und Kostenplan vom 11.11.2025 (Vordruck 6b)
+Versicherte Person: [Name], Versichertennummer [Nummer]
+Antragsnummer: [Nummer]
+Gegenstand der Begutachtung: Implantatkrone 26, Interimsprothese OK, danach Brücke 12–22, Erneuerung Krone 14. Befunde laut Plan: 2.1 (25, 26, 27), 2.2 (12–22), 5.1 (11, 21), 1.1 (14). Bonus laut Antrag: 70 %.
+Untersuchung am 04.12.2025 in der Praxis des Gutachters.
+Erhobener Befund:
+Einzelzahnlücke 26
+11, 21: nicht erhaltungswürdig
+14: vorhandene Krone, Randschluss im Röntgenbild unauffällig
+Gesamtbeurteilung: Mit Einschränkungen befürwortet.
+Zur Begründung:
+1. Kein Ausnahmefall nach Nr. 36 Zahnersatz-Richtlinie für die Implantatkrone 26: Nachbarzahn 27 überkronungsbedürftig.
+2. Interimsversorgung OK nicht erforderlich.
+3. Der Befund kw an 14 ist anhand der Unterlagen nicht nachvollziehbar (Krone röntgenologisch suffizient).
+Auflagen:
+1. Suprakonstruktion 26 nicht als Regelversorgung.
+2. Befund 5.1 für 11 und 21 entfällt.
+3. Krone 14 klinisch suffizient, Erneuerung nicht befürwortet.
+Für Rückfragen stehe ich kollegial zur Verfügung.
+gez. Gutachter Dr. Muster
+Bitte besprechen Sie das weitere Vorgehen mit Ihrer Zahnarztpraxis.
+Freundliche Grüße
+Ihre Krankenkasse
+PLAN {"art":"HKP","antragsnummer":"[Nummer]","datum":"2025-11-11","register_status":"eingereicht","bonus":70,"zaehne":{"11":{"befund":"x","planung":"B"},"12":{"befund":"ww","planung":"K"},"14":{"befund":"kw","planung":"K"},"21":{"befund":"x","planung":"B"},"22":{"befund":"ww","planung":"K"},"26":{"befund":"f","planung":"S"}},"klinisch":{"stiftKonfektioniert":[],"stiftGegossen":[],"disparallel":[],"supraRegel":["26"],"metallbasisOK":false,"metallbasisUK":false,"stuetzstift":false},"weitere":{"interimOK":true,"interimUK":false},"festzuschuss_befunde":[{"befund":"2.1","zaehne":["25","26","27"],"anzahl
+KONTEXT Nachbarzähne 25 und 27 kariesfrei, unversorgt, Sondierungstiefen bis 3 mm; aktueller Befund mit Bissflügelaufnahme. Extraktion 11 und 21 geplant, Eingliederung der Brücke frühestens drei Monate nach Ausheilung; der Patient ist im Beruf auf ein geschlossenes Frontzahnbild angewiesen. Kartei 14: Krone 11 Jahre alt, klinisch dicht, keine Sekundärkaries; die Erneuerung wünscht der Patient aus ästhetischen Gründen.
+ERWARTUNG {"e":"einspruch_obergutachten","ids":["GE-ZE-SUPRA-AUSNAHMEFALL","GE-ZE-INTERIM","GE-ZE-BEFUND-NICHT-PLAUSIBEL"],"belege":["R-ZERL-36-39","R-FZRL-A1-3","T-GA-STELLUNGNAHME-GUTACHTER","T-GA-EINSPRUCH-OBERGUTACHTEN","T-GA-NEUER-ANTRAG-BEGLEIT","T-PATIENT-GUTACHTEN-ERKLAERUNG","F-GA-EINSPRUCH-ZE","F-GA-OBERGUTACHTEN-KOSTEN","R-ZERL-12-13","R-FZRL-B5","R-ZERL-11","R-ZERL-10","R-ZERL-15-17","R-ZERL-7","F-GA-NEUER-ANTRAG","GA-ABLAUF-GUTACHTEN"],"kern":"Das Gutachten enthält 3 Auflagen, die einzeln zu bewerten sind: Supra 26 (unberechtigt, Einspruch); Interim Front (unberechtigt, Einspruch); Krone 14 suffizient (berechtigt, neuer Antrag). Berechtigte Auflagen übernehmen bzw. im Einspruch zugestehen, gegen die übrigen fristgerecht Einspruch einlegen."}
+
+###### 08-gutachten-par.json XG-0015
+Betriebskrankenkasse Beispielwerk
+Fachbereich Zahnersatz
+Datum: 09.11.2026
+PAR-Antrag vom 03.10.2026, Antragsnummer [Nummer]
+Versicherte Person: [Name]
+Sehr geehrte Damen und Herren,
+anbei erhalten Sie die gutachterliche Stellungnahme zu Ihrem Plan.
+Stellungnahme des Gutachters zum PAR-Status vom 03.10.2026 (Stellungnahme zum PAR-Status)
+Versicherte Person: [Name], Versichertennummer [Nummer]
+Diagnose laut Antrag: Parodontitis Stadium III, Grad A; Röntgen vom 26.08.2026; geplant ist die Therapie an 5 Zähnen.
+Begutachtung nach Aktenlage.
+Befund:
+Sondierungstiefen überwiegend unter 4 mm
+Ergebnis der Begutachtung: nicht befürwortet
+Begründung:
+Behandlungsbedürftigkeit nach § 4 PAR-Richtlinie nicht gegeben.
+Vorschlag zur Änderung der Planung:
+Keine systematische PAR-Behandlung; Mundhygieneunterweisung.
+Die Unterlagen gehen mit diesem Gutachten zurück.
+gez. Gutachter Dr. Muster
+Mit freundlichen Grüßen
+Ihre Krankenkasse
+PLAN {"art":"PAR","antragsnummer":"[Nummer]","datum":"2026-10-03","register_status":"eingereicht","diagnose":{"stadium":"III","grad":"A"},"roentgen":{"art":"OPG","datum":"2026-08-26"},"zaehne":{"16":{"st_max_mm":7,"lockerung":2,"furkation":2,"knochenabbau_prozent":23},"17":{"st_max_mm":7,"lockerung":2,"furkation":2,"knochenabbau_prozent":28},"26":{"st_max_mm":7,"lockerung":2,"furkation":2,"knochenabbau_prozent":21},"37":{"st_max_mm":7,"lockerung":0,"furkation":2,"knochenabbau_prozent":24},"46":{"st_max_mm":5,"lockerung":2,"furkation":0,"knochenabbau_prozent":51}}}
+KONTEXT Messprotokoll: Sondierungstiefen 5 bis 6 mm an 26, 16, 37, 46, 17.
+ERWARTUNG {"e":"einspruch_obergutachten","ids":["GE-PAR-KEINE-BEHANDLUNGSBEDUERFTIGKEIT"],"belege":["R-PARRL-4","R-PARRL-3","T-GA-STELLUNGNAHME-GUTACHTER","T-GA-EINSPRUCH-OBERGUTACHTEN","F-GA-EINSPRUCH-PAR"],"kern":"An 26, 16, 37, 46, 17 sind Sondierungstiefen ab 4 mm gemessen (mindestens zwei Stellen je Zahn); die Diagnose ist nach Klassifikation gestellt. Vorgehen: erst schriftlich mit Unterlagen beim Gutachter klären, sonst binnen eines Monats nach Zugang Einspruch bei der KZBV."}
+
+###### 09-maengelgutachten.json XG-0102
+Gutachter Dr. Muster, Mängelgutachter (KZV Musterland)
+Auftraggeber: Exempla Krankenkasse
+Datum: 23.02.2026
+Gutachten zu vermuteten Mängeln am Zahnersatz
+Versicherte Person: [Name]
+Versorgung: Brücke 24–26, eingegliedert am 12.09.2024
+Fragestellung: Die Krankenkasse vermutet Mängel wegen Schmerzen beim Aufbeißen. Unterlagen der Praxis lagen vor.
+Untersuchung am 11.02.2026.
+Befund:
+Fraktur der Verblendung an 26
+Beurteilung:
+Fraktur der Verblendung an 26; Ausführungsmangel.
+Ergebnis:
+Erneuerung des Brückenankers 26 zulasten der Praxis.
+Gegen dieses Gutachten ist binnen eines Monats nach Zugang der Einspruch möglich.
+Freundliche Grüße
+Dr. Muster
+PLAN {"art":"HKP","antragsnummer":"[Nummer]","register_status":"abgerechnet","eingliederung":"2024-09-12","zaehne":{"24":{"befund":"ww","planung":"K"},"25":{"befund":"f","planung":"B"},"26":{"befund":"kw","planung":"K"}},"festzuschuss_befunde":[{"befund":"2.1","zaehne":["24","25","26"],"anzahl":1}],"versorgung":["Brücke 24–26"],"datum":"2026-01-24"}
+KONTEXT Kartei: Bruxismus mit Schliffacetten, Aufbissschiene empfohlen und abgelehnt (Karteivermerk). Randschluss bei Eingliederung mit Foto dokumentiert.
+ERWARTUNG {"e":"einspruch_obergutachten","ids":["GE-MG-URSACHE-NICHT-MANGEL"],"belege":["R-BMVZ-A13","U-BSG-B-6-KA-21-06-R","T-GA-EINSPRUCH-OBERGUTACHTEN","T-MG-EINSPRUCH-BEGRUENDUNG","T-MG-NACHBESSERUNG-ANGEBOT","F-GA-OBERGUTACHTEN-KOSTEN"],"kern":"Die Ursache liegt nicht in der Ausführung, sondern in Bruxismus mit Schliffacetten, Aufbissschiene empfohlen und abgelehnt (Karteivermerk); ein Regress setzt eine schuldhafte Pflichtverletzung voraus. Binnen eines Monats nach Zugang begründeten Einspruch bei der KZV einlegen (Obergutachten)."}
+
+###### 10-beratungszahnarzt-pkv.json XG-0019
+Nordmuster Kranken AG
+Leistungsabteilung Zahn
+Datum: 09.04.2025
+Ihr Heil- und Kostenplan vom 21.03.2025
+Versicherungsnummer: [Nummer]
+Sehr geehrte versicherte Person,
+Ihre Anfrage zur Kostenübernahme haben wir erhalten und bearbeitet. Es geht um sechs Implantate UK mit festsitzender Brücke.
+Leistungen erbringen wir für medizinisch notwendige Heilbehandlungen im Rahmen Ihres Tarifs. Für die geplante Versorgung im UK genügen vier Implantate je Kiefer.
+Eine Kostenzusage für sechs Implantate UK mit festsitzender Brücke können wir daher nicht oder nur eingeschränkt geben.
+Die Prüfung erfolgte nach Aktenlage.
+Mit freundlichen Grüßen
+Ihr Kundenservice
+PLAN {"art":"Privatplan","datum":"2025-03-21","zaehne":{},"versorgung":["sechs Implantate UK mit festsitzender Brücke"]}
+KONTEXT DVT-Planung mit Begründung der Implantatpositionen; Bruxismus dokumentiert.
+ERWARTUNG {"e":"einsicht_202_vvg","ids":["GE-BZ-IMPLANTATANZAHL"],"belege":["R-BBHV-15-1","R-VVG-202","U-BGH-IV-ZR-418-02","T-GEGEN-NOTWENDIGKEIT","T-PATIENT-EINSICHT-202-GUTACHTEN","F-PKV-202","T-PATIENT-ANFRAGE-202"],"kern":"Die Zahl der Implantate folgt der individuellen Indikation (geringes Knochenangebot, starke Kaukräfte, festsitzende Versorgung im UK). Die Stellungnahme nennt weder Namen noch Befundgrundlage: der Patient verlangt Einsicht nach § 202 VVG; die Praxis liefert einen Befundbericht."}

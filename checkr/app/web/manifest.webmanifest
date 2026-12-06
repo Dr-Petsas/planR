@@ -1,0 +1,9 @@
+{
+  "name": "ReplyR",
+  "short_name": "ReplyR",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f6fb",
+  "theme_color": "#1b2a4a",
+  "icons": [{ "src": "logo.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

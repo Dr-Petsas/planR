@@ -1,0 +1,13 @@
+{
+  "_hinweis": "Richtiges Urteil je Punkt laut Musterbrief: nein = wir widersprechen, ja = Kostenträger/Gutachter hat recht. Treffer über die Überschrift (regulärer Ausdruck).",
+  "01-pkv-kuerzung": [["9090", "nein"], ["4005", "nein"], ["2300", "nein"]],
+  "02-pkv-faktor": [["Labor", "nein"], ["2080", "nein"], ["Material|Anästh", "nein"]],
+  "03-beihilfe-nrw": [["3030", "nein"], ["3050", "nein"]],
+  "04-beihilfe-bund": [["0010", "nein"], ["Material|Implantat|9010", "ja"], ["8000|8010|Funktion", "ja"]],
+  "05-beihilfe-bayern": [["0090", "nein"], ["9010", "nein"], ["Labor|Material", "ja"]],
+  "06-zusatzversicherung": [["2410", "nein"], ["Labor", "nein"]],
+  "07-gutachten-ze": [["26|Implantat", "nein"], ["Interim", "nein"], ["14", "ja"]],
+  "08-gutachten-par": [[".", "nein"]],
+  "09-maengelgutachten": [[".", "nein"]],
+  "10-beratungszahnarzt-pkv": [[".", "nein"]]
+}

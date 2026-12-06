@@ -1,0 +1,24 @@
+# ReplyR: Rücktunnel von pickadoc1 zum Strato-Server, damit ReplyR dort Qwen (vLLM) erreicht.
+# Gleiches Muster wie der Einlese-Tunnel (F:\PlanR\tools\einlesen\compose.yml): eigener Schlüssel, auf dem
+# Server auf genau 127.0.0.1:40215 beschränkt, ohne Shell. vLLM, Clara und andere Tunnel bleiben unberührt.
+# Auf dem Server: REPLYR_LLM_BASE_URL=http://127.0.0.1:40215/v1, Clara-Sperre über .../metrics.
+name: replyr-qwen-tunnel
+
+services:
+  tunnel:
+    image: alpine:3.20
+    restart: unless-stopped
+    network_mode: host
+    cpu_shares: 128
+    volumes:
+      - ${TUNNEL_KEY:-/home/cursor/.ssh/id_ed25519_replyr_qwen}:/tunnel_key:ro
+    command: >
+      sh -c "apk add --no-cache openssh-client >/dev/null
+      && install -m 600 /tunnel_key /tmp/key
+      && exec ssh -N
+      -o StrictHostKeyChecking=accept-new
+      -o ServerAliveInterval=30 -o ServerAliveCountMax=3
+      -o ExitOnForwardFailure=yes
+      -i /tmp/key
+      -R 127.0.0.1:40215:100.82.122.62:8000
+      ${PLANR_SSH:-root@212.132.104.205}"
