@@ -616,8 +616,8 @@ body.planr-app .filter {
 body.planr-app .filter-kopf { flex: 0 0 auto; overflow: visible; }
 /* Desktop: Datum als Zeile, Kalender nur auf Klick. Der Chat bekommt die Höhe. */
 @media (min-width: 841px) {
-  body.planr-app:not(.plan-offen):not(.ohne-spalte) .filter { overflow: visible; }
-  body.planr-app:not(.plan-offen):not(.ohne-spalte) .filter-kopf { position: relative; }
+  body.planr-app:not(.plan-offen) .filter { overflow: visible; }
+  body.planr-app:not(.plan-offen) .filter-kopf { position: relative; }
   body.planr-app:not(.plan-offen) .datum-knopf {
     display: flex; align-items: center; width: 100%; margin-top: 8px; min-height: 34px; padding: 4px 12px;
     border: 1px solid var(--linie); border-radius: 10px; background: #fff;
@@ -633,7 +633,7 @@ body.planr-app .filter-kopf { flex: 0 0 auto; overflow: visible; }
   }
   body.planr-app:not(.plan-offen) .monat { margin: 2px 0 6px; }
   body.planr-app:not(.plan-offen) .tag { height: 28px; }
-  body.planr-app:not(.plan-offen):not(.ohne-spalte) #clara-spalte {
+  body.planr-app:not(.plan-offen) #clara-spalte {
     flex: 1 1 auto; min-height: 0; margin-top: 12px; padding: 12px 10px 8px;
     background: #fff; border-radius: 16px; box-shadow: 0 10px 28px rgba(22, 48, 58, .07);
   }
@@ -824,23 +824,23 @@ body.planr-app.plan-offen .kopf h1 { font-size: 15px; line-height: 22px; white-s
 }
 .plan-speichern:hover { background: var(--akzent-dunkel); }
 /* Fläche voll, KI-Zeile so breit wie auf der Startseite, Agent wächst von unten links nach oben. */
-body.planr-app.plan-offen .seite, body.planr-app.ohne-spalte .seite {
+body.planr-app.plan-offen .seite {
   grid-template-columns: var(--links) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) 10px var(--chat-hoch);
   padding: 8px 0 10px;
   gap: 0;
 }
-body.planr-app.plan-offen .filter, body.planr-app.ohne-spalte .filter {
+body.planr-app.plan-offen .filter {
   position: absolute; width: 0; height: 0; overflow: visible; padding: 0; margin: 0;
   background: transparent; pointer-events: none;
 }
-body.planr-app.plan-offen .filter-kopf, body.planr-app.ohne-spalte .filter-kopf { display: none; }
-body.planr-app.plan-offen main, body.planr-app.ohne-spalte main {
+body.planr-app.plan-offen .filter-kopf { display: none; }
+body.planr-app.plan-offen main {
   grid-column: 1 / -1; grid-row: 1; width: 100%; margin: 0; border-radius: 0; box-shadow: none;
 }
 #clara-ruhe { display: none; }
 .clara-zu { display: none; }
-body.planr-app.plan-offen #clara-spalte, body.planr-app.ohne-spalte #clara-spalte {
+body.planr-app.plan-offen #clara-spalte {
   pointer-events: auto; position: fixed; z-index: 50; box-sizing: border-box;
   left: 16px; top: auto; right: auto; bottom: 10px;
   width: calc(var(--links) - 52px); height: var(--chat-hoch);
@@ -848,26 +848,26 @@ body.planr-app.plan-offen #clara-spalte, body.planr-app.ohne-spalte #clara-spalt
   display: flex; flex-direction: column; justify-content: flex-end;
   background: transparent;
 }
-body.planr-app.plan-offen #clara-spalte:not(.clara-auf), body.planr-app.ohne-spalte #clara-spalte:not(.clara-auf) { padding: 9px 0; }
-body.planr-app.plan-offen #clara-spalte:not(.clara-auf) #clara-verlauf, body.planr-app.ohne-spalte #clara-spalte:not(.clara-auf) #clara-verlauf { display: none; }
-body.planr-app.plan-offen #clara-spalte:not(.clara-auf) .agent, body.planr-app.ohne-spalte #clara-spalte:not(.clara-auf) .agent {
+body.planr-app.plan-offen #clara-spalte:not(.clara-auf) { padding: 9px 0; }
+body.planr-app.plan-offen #clara-spalte:not(.clara-auf) #clara-verlauf { display: none; }
+body.planr-app.plan-offen #clara-spalte:not(.clara-auf) .agent {
   height: 40px; margin: 0; padding: 0 12px;
   display: flex; align-items: center; border-radius: 12px; background: #fff;
   box-shadow: inset 0 0 0 1px #e3eaec;
 }
-body.planr-app.plan-offen #clara-spalte:not(.clara-auf) .balken, body.planr-app.ohne-spalte #clara-spalte:not(.clara-auf) .balken { display: none; }
-body.planr-app.plan-offen #clara-spalte #clara-ruhe, body.planr-app.ohne-spalte #clara-spalte #clara-ruhe { display: flex; }
-body.planr-app.plan-offen #clara-spalte:has(#clara-agenten .agent) #clara-ruhe, body.planr-app.ohne-spalte #clara-spalte:has(#clara-agenten .agent) #clara-ruhe { display: none; }
-body.planr-app.plan-offen #clara-spalte.clara-auf, body.planr-app.ohne-spalte #clara-spalte.clara-auf {
+body.planr-app.plan-offen #clara-spalte:not(.clara-auf) .balken { display: none; }
+body.planr-app.plan-offen #clara-spalte #clara-ruhe { display: flex; }
+body.planr-app.plan-offen #clara-spalte:has(#clara-agenten .agent) #clara-ruhe { display: none; }
+body.planr-app.plan-offen #clara-spalte.clara-auf {
   height: auto; max-height: calc(100dvh - var(--chat-hoch) - 24px);
   padding: 10px 10px 9px; background: #fff; border-radius: 16px;
   box-shadow: 0 16px 40px rgba(22, 48, 58, .18);
 }
-body.planr-app.plan-offen #clara-spalte.clara-auf #clara-verlauf, body.planr-app.ohne-spalte #clara-spalte.clara-auf #clara-verlauf {
+body.planr-app.plan-offen #clara-spalte.clara-auf #clara-verlauf {
   flex: 0 1 auto; min-height: 0; overflow: auto;
 }
-body.planr-app.plan-offen #clara-spalte.agent-weg, body.planr-app.ohne-spalte #clara-spalte.agent-weg { display: none; }
-body.planr-app.plan-offen #clara-spalte.zieht, body.planr-app.ohne-spalte #clara-spalte.zieht { cursor: grabbing; user-select: none; }
+body.planr-app.plan-offen #clara-spalte.agent-weg { display: none; }
+body.planr-app.plan-offen #clara-spalte.zieht { cursor: grabbing; user-select: none; }
 .datum-knopf { display: none; }
 
 /* Handy: eigene Ansicht, keine gestauchte Desktop-Tabelle. */
