@@ -162,6 +162,27 @@ describe('PVS-Export: HKP-Daten', () => {
     expect(d.ergebnis.hinweise).toBeUndefined()
   })
 
+  it('großer Kronenplan: Festzuschuss und Bonus passen für die Prüfung der Bridge zusammen (DENS 5 Cent, DS-Win 3 Cent)', () => {
+    // Festzuschussliste 2026, 60 %: 1.1 = 239,03 (100 %: 398,39), 1.3 = 80,66 (100 %: 134,44).
+    // Die amtlichen 60-%-Beträge sind je Befund gerundet; bei 14 Befunden sammeln sich 5,6 Cent Rundung an.
+    const befunde = [{ nr: '1.1', anzahl: 7, betrag: 1673.21, betrag100: 2788.73 }, { nr: '1.3', anzahl: 7, betrag: 564.62, betrag100: 941.08 }]
+    const summen = { gesamt: 6000, festzuschuss: 2237.83, festzuschuss100: 3729.81, kassenanteil: 2237.83, eigenanteil: 3762.17 }
+    for (const ziel of ['dens', 'dampsoft']) {
+      const d = JSON.parse(hkpFuerPvs({ zuschuss: { bonus: '60', haertefall: false }, zaehne: {} }, { versorgungsart: 'regel', summen, befunde, positionen: [] }, ziel))
+      const s = d.ergebnis.summen
+      expect(s.festzuschuss).toBe(2237.83)
+      expect(Math.abs((s.festzuschuss100 * 60) / 100 - s.festzuschuss)).toBeLessThanOrEqual(0.03)
+      // Die Befunde gehen unverändert hinaus: DENS rechnet den Zuschuss je Befund aus betrag100.
+      expect(d.ergebnis.befunde).toEqual(befunde)
+    }
+  })
+
+  it('Härtefall: festzuschuss100 bleibt, wie PlanR ihn rechnet', () => {
+    const summen = { festzuschuss: 3729.81, festzuschuss100: 3729.81 }
+    const d = JSON.parse(hkpFuerPvs({ zuschuss: { bonus: '60', haertefall: true }, zaehne: {} }, { versorgungsart: 'regel', summen, befunde: [], positionen: [] }, 'dens'))
+    expect(d.ergebnis.summen).toEqual(summen)
+  })
+
   it('erneuerte Suprakonstruktion (Befundklasse 7): Zeile R leer, Kürzel in Zeile TP, andersartig (BMV-Z Anlage 14d)', () => {
     const ergebnis = { versorgungsart: 'gleichartig', summen: {}, befunde: [{ nr: '7.2' }], positionen: [{ id: 'g', ebene: 'GOZ', nr: '2200', anzahl: 1, zahn: '24' }] }
     const zaehne = { 24: { B: 'skw', R: 'SKV', TP: '' }, 25: { B: 'sbw', R: 'SBV', TP: '' }, 26: { B: 'skw', R: 'SK', TP: 'SKM' }, 16: { B: 'ww', R: 'K', TP: '' } }

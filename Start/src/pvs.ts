@@ -191,11 +191,28 @@ export function hkpFuerPvs(plan: Obj, ergebnis: Obj, ziel?: string): string {
     positionen: berechnet.map((p) => nur(p, ['id', 'ebene', 'nr', 'anzahl', 'zahn', 'labor', 'eigen', 'bezeichnung'])),
     ergebnis: {
       versorgungsart: supra.size ? 'andersartig' : ergebnis.versorgungsart,
-      summen: ergebnis.summen,
+      summen: summenFuerPvs(plan, ergebnis.summen),
       befunde: ergebnis.befunde,
       positionen: berechnet.map((p) => nur(p, ['id', 'betrag', 'einzelpreis', 'punkte', 'punktwert', 'faktor'])),
     },
   })
+}
+
+/**
+ * Die Bridges (DENS, DS-Win) prüfen festzuschuss100 × Bonus gegen den Festzuschuss, mit 5 bzw. 3 Cent Spielraum.
+ * Die amtlichen 60/70/75-%-Beträge der Festzuschussliste sind aber je Befund gerundet (bis 0,5 Cent je Befund);
+ * bei großen Plänen (z. B. 7 × 1.1 und 7 × 1.3 bei 60 %: 5,6 Cent) sammelt sich mehr an, und die Bridge lehnt
+ * einen richtigen HKP ab. festzuschuss100 dient den Bridges nur dieser Prüfung (DENS rechnet den Zuschuss je
+ * Befund aus befunde[].betrag100), deshalb geht er als Festzuschuss ÷ Bonus hinaus. Der Festzuschuss selbst und
+ * die Befunde bleiben, wie PlanR sie rechnet. Härtefall und unbekannter Bonus bleiben unverändert.
+ */
+function summenFuerPvs(plan: Obj, summen: unknown): unknown {
+  if (!summen || typeof summen !== 'object') return summen
+  const s = summen as Obj
+  const zuschuss = (plan.zuschuss ?? {}) as Obj
+  const bonus = Number(zuschuss.bonus)
+  if (zuschuss.haertefall || ![60, 70, 75].includes(bonus) || typeof s.festzuschuss !== 'number' || typeof s.festzuschuss100 !== 'number') return summen
+  return { ...s, festzuschuss100: Math.round((s.festzuschuss * 100 * 100) / bonus) / 100 }
 }
 
 /**
