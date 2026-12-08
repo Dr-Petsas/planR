@@ -2,7 +2,7 @@ import { ortStarten, ortVergessen } from './ort'
 import './style.css'
 import './thema'
 import { ampelStand, ausDswin, betraegeUebernehmen, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, hkpOffenKarten, kassenAusschnitt, KASSE_ZEILEN_SCHRITT, loeschbar, nummerMitReihe, planDateiLesen, planFiltern, planSortieren, istPlanZeile, spaltenFilterAlsText, spaltenFilterAn, spaltenFilterAusText, spaltenFilterLesen, spaltenFiltern, spaltenFilterWorte, tagVon, uebersichtPruefen, uebersichtZaehlen, type Ampel, type PatientKennung, type PlanDatei, type PlanKarte, type PlanSpalte, type Spalte, type SpaltenFilter } from './plaene'
-import { BEREICHE, adresse, planerZuModul } from './planer'
+import { BEREICHE, adresse, modulVonPlaner, planerZuModul } from './planer'
 import { LEER, PVS_LISTE, pvsVon, type Einstellungen } from './einstellungen'
 import { PVS_BEFUND, PVS_CONNECTOR, PVS_PLANER, PVS_SUCHE, bridgeFolgtEinstellung, planInsPvsMoeglich } from './pvs'
 import { patientensucheOeffnen, type PlanTreffer, type Stammdaten } from './patientensuche'
@@ -175,8 +175,10 @@ function planNav(richtung: 'zurueck' | 'vor') {
 }
 
 /** Zurück und Vor lesen den offenen Plan aus der Adresse. Der Planer selbst legt keinen Verlaufseintrag an. */
-function planAusAdresse() {
+function planAusAdresse(neuBehalten = false) {
   const offen = new URLSearchParams(location.search).get('offen') || ''
+  // Ein neuer Plan hat noch keine Nummer und steht deshalb nicht in der Adresse. Neuladen der Liste schließt ihn nicht.
+  if (!offen && neuBehalten && planBlick && !planBlick.nummer) return
   if (!offen) { planBlick = null; planLeisteLeeren(); planGespraechVergessen(); return }
   const trenn = offen.indexOf('~')
   const modul = trenn > 0 ? offen.slice(0, trenn) : ''
@@ -884,7 +886,7 @@ function auswahlKarte(patient: Stammdaten): string {
     const url = !bald && basis && neuUrl(basis, patient)
     const badge = bald ? '<i class="coming-soon">Coming soon</i>' : ''
     const inhalt = `<span class="kuerzel">${esc(p.kuerzel)}</span><span><b>${esc(p.titel)}${badge}</b><small>${esc(p.zweck)}</small></span>`
-    return url ? `<a href="${esc(url)}">${inhalt}</a>` : `<div class="${bald ? 'wahl-bald' : ''}"${bald ? ' aria-disabled="true"' : ''}>${inhalt}</div>`
+    return url ? `<a href="${esc(url)}" data-neu-plan data-modul="${esc(modulVonPlaner(p))}" data-titel="${esc(wer)}">${inhalt}</a>` : `<div class="${bald ? 'wahl-bald' : ''}"${bald ? ' aria-disabled="true"' : ''}>${inhalt}</div>`
   }
   const bloecke = `
     <div class="wahl-spalten"><span>Kasse</span><span>Privat</span></div>
@@ -2298,6 +2300,19 @@ function zeichnen() {
   })
   app.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach((b) => b.addEventListener('click', () => { void terminBuchen(b.dataset.slot || '') }))
   app.querySelectorAll<HTMLButtonElement>('[data-wahl-zu]').forEach((b) => b.addEventListener('click', auswahlSchliessen))
+  // Neuer Plan: im Rahmen der Übersicht wie ein Plan aus der Liste, mit Kopfzeile (Speichern, Löschen, Freigeben).
+  // Als ganze Seite lief der Planer sonst in Sophies Rahmen ohne diese Zeile, und die Übersicht erfuhr nichts vom Speichern.
+  app.querySelectorAll<HTMLAnchorElement>('a[data-neu-plan]').forEach((a) => a.addEventListener('click', (ev) => {
+    if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || !a.dataset.modul) return
+    ev.preventDefault()
+    auswahl = false
+    neuFuer = null
+    planGespraechVergessen()
+    planLeisteLeeren()
+    planBlick = { url: a.href, titel: a.dataset.titel || 'Neuer Plan', nummer: '', modul: a.dataset.modul }
+    urlSetzen('replace')
+    zeichnen()
+  }))
   app.querySelectorAll<HTMLButtonElement>('[data-abo-zu]').forEach((b) => b.addEventListener('click', () => { aboAuf = false; zeichnen() }))
   app.querySelector<HTMLFormElement>('[data-abo]')?.addEventListener('input', (ev) => {
     const el = ev.target as HTMLInputElement
@@ -2515,7 +2530,7 @@ async function laden() {
   plaene = Array.isArray(d.plaene) ? d.plaene : []
   if (ich && 'testabo' in d) ich.testabo = d.testabo
   if (ich.testabo?.voll && !aboGezeigt) { aboAuf = true; aboGezeigt = true }
-  planAusAdresse()
+  planAusAdresse(true)
   zeichnen()
   if (planSicht === 'offen' && !offenLaeuft) void offenLaden()
 }
@@ -2721,6 +2736,15 @@ window.addEventListener('message', (ev) => {
   }
   if (d.type === 'planr-gespeichert' && ev.origin === location.origin) {
     const gemeldet = (d as { plaene?: { modul?: string; nummer?: string; betrag?: number }[] }).plaene
+    // Neuer Plan im Rahmen: Mit dem ersten Speichern hat er seine Nummer, ab jetzt steht er in der Adresse.
+    // Pläne, die die Liste schon kennt, meldet der Planer auch beim Start; der neue ist der einzige, der noch fehlt.
+    const erster = planBlick && !planBlick.nummer && Array.isArray(gemeldet)
+      ? gemeldet.find((g) => g.modul === planBlick!.modul && g.nummer && !plaene.some((p) => p.modul === g.modul && p.nummer === g.nummer))
+      : undefined
+    if (planBlick && erster?.nummer) {
+      planBlick = { ...planBlick, nummer: String(erster.nummer) }
+      urlSetzen('replace')
+    }
     const neu = betraegeUebernehmen(plaene, Array.isArray(gemeldet) ? gemeldet : [])
     if (neu !== plaene) {
       plaene = neu

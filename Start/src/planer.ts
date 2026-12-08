@@ -81,6 +81,11 @@ const MODUL: Record<string, { kuerzel: string; art: Art }> = {
   'privat-kfo': { kuerzel: 'KFO', art: 'Privat' },
 }
 
+/** Modul, unter dem ein Planer seine Pläne ablegt (Gegenstück zu planerZuModul). */
+export function modulVonPlaner(p: Pick<Planer, 'kuerzel' | 'art'>): string {
+  return Object.entries(MODUL).find(([, z]) => z.kuerzel === p.kuerzel && z.art === p.art)?.[0] ?? ''
+}
+
 /** Planer, in dem ein gespeicherter Plan entstanden ist. */
 export function planerZuModul(modul: string): Planer | undefined {
   const ziel = MODUL[modul]

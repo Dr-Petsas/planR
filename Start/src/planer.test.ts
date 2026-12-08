@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BEREICHE, adresse } from './planer'
+import { BEREICHE, adresse, modulVonPlaner, planerZuModul } from './planer'
 
 const mkv = BEREICHE.flatMap((b) => b.planer).find((p) => p.kuerzel === 'MKV')!
 
@@ -31,5 +31,15 @@ describe('Adressen', () => {
     const alle = BEREICHE.flatMap((b) => b.planer).filter((p) => p.port)
     expect(new Set(alle.map((p) => p.port)).size).toBe(alle.length)
     expect(new Set(alle.map((p) => p.host)).size).toBe(alle.length)
+  })
+})
+
+describe('modulVonPlaner', () => {
+  it('findet zu jedem Planer das Modul, unter dem er ablegt, und zurück denselben Planer', () => {
+    for (const p of BEREICHE.flatMap((b) => b.planer)) {
+      const modul = modulVonPlaner(p)
+      expect(modul, p.titel).not.toBe('')
+      expect(planerZuModul(modul)).toBe(p)
+    }
   })
 })
