@@ -249,7 +249,7 @@ function auswahlSchliessen() {
 }
 
 /** Wechseln, wenn die Planer neu gebaut wurden, damit der Browser nicht die alte Seite behält. */
-const PLANER_STAND = '20261123a'
+const PLANER_STAND = '20261208a'
 
 function planUrl(p: Pick<PlanKarte, 'modul' | 'nummer' | 'oeffnen'>): string | null {
   const planer = planerZuModul(p.modul)

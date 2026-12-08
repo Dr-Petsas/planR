@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kassenAusschnitt, kassenListeGekuerzt, kassenplanZahlen, kassenStand, kassenZeileAusBridge, kassenZeileZeigen, KASSE_ERLEDIGT_FRIST_TAGE, KASSE_HOECHSTENS, KASSE_ZEILEN_SCHRITT, kennungVon, laufVon, loeschbar, modulErsetzen, naechsterLauf, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, tagVon, wnaStand, WNA_MIT_ZUSCHUSS, WNA_OHNE_ZUSCHUSS, WNA_UNBEKANNT,
+  ampelStand, andererPlan, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, ersetztFremden, ersetztMerken, faelleZusammen, freigabeText, genehmigungText, gleicherPatient, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kassenAusschnitt, kassenListeGekuerzt, kassenplanZahlen, kassenStand, kassenZeileAusBridge, kassenZeileZeigen, KASSE_ERLEDIGT_FRIST_TAGE, KASSE_HOECHSTENS, KASSE_ZEILEN_SCHRITT, kennungVon, laufVon, leereKarte, loeschbar, ohnePatient, modulErsetzen, naechsterLauf, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, startplanAbweisen, tagVon, wnaStand, WNA_MIT_ZUSCHUSS, WNA_OHNE_ZUSCHUSS, WNA_UNBEKANNT,
   spaltenFilterAlsText, spaltenFilterAusText, spaltenFilterLesen, spaltenFiltern, spaltenFilterWorte, spaltenVon, uebersichtPruefen, uebersichtZaehlen,
-  type Eingang, type PlanKarte, type SpaltenFilter,
+  type Eingang, type Ersetzt, type PlanKarte, type SpaltenFilter,
 } from './plaene'
 
 describe('Patient der Zeile im Praxisprogramm (Befund)', () => {
@@ -658,5 +658,121 @@ describe('Übersicht für die KI-Zeile: zählen und nach Spalten filtern', () =>
     expect(spaltenFilterWorte({})).toEqual([])
     expect(spaltenFilterWorte({ art: 'kasse', genehmigung: 'genehmigt' })).toEqual([{ spalte: 'genehmigung', text: 'genehmigt' }, { spalte: 'art', text: 'Kassenpläne' }])
     expect(spaltenFilterWorte({ uebertragung: 'leer', freigabe: 'entwurf' }).map((w) => w.text)).toEqual(['Entwürfe', 'nicht übertragen'])
+  })
+})
+
+describe('Ein Plan ersetzt keinen fremden Plan gleicher Nummer, ohne dass der alte aufgehoben wird', () => {
+  const karte = (patient: string, geaendert: string, betrag = 100): PlanKarte =>
+    ({ modul: 'privat-kv', kuerzel: 'ZE', art: 'Privat', nummer: 'KV-2026-A001', patient, betrag, status: 'entwurf', geaendert })
+
+  it('Startplan eines Planers: kein Patient; der Betrag kann schon Grundleistungen enthalten (Implantologie)', () => {
+    expect(ohnePatient(karte('', 't1', 0))).toBe(true)
+    expect(ohnePatient(karte('  ', 't1', 314.75))).toBe(true)
+    expect(ohnePatient(karte('Erna Frisch', 't1', 0))).toBe(false)
+  })
+
+  it('nichts zum Aufheben: kein Patient und kein Betrag', () => {
+    expect(leereKarte(karte('', 't1', 0))).toBe(true)
+    expect(leereKarte(karte('Erna Frisch', 't1', 0))).toBe(false)
+    expect(leereKarte(karte('', 't1', 12.5))).toBe(false)
+  })
+
+  it('der Startplan eines Planers ersetzt keinen abgelegten Plan, auch wenn er schon einen Betrag hat', () => {
+    const da = karte('Erna Frisch', '2026-11-20T10:00:00.000Z')
+    // Browser ohne Planer-Daten: erste Meldung (Basis leer) oder älterer Planer (keine Basis)
+    expect(startplanAbweisen(da, karte('', '2026-12-08T17:00:00.000Z', 0), '')).toBe(true)
+    expect(startplanAbweisen(da, karte('', '2026-12-08T17:00:00.000Z', 314.75), '')).toBe(true)
+    expect(startplanAbweisen(da, karte('', '2026-12-08T17:00:00.000Z', 314.75), undefined)).toBe(true)
+    // Abgelegt ist ein Plan ohne Patient, aber mit Leistungen: Ein ganz leerer Plan ersetzt ihn nicht
+    expect(startplanAbweisen(karte('', '2026-11-20T10:00:00.000Z', 80), karte('', '2026-12-08T17:00:00.000Z', 0), '')).toBe(true)
+  })
+
+  it('kein Startplan: Weiterarbeit am abgelegten Plan oder ein Plan mit Patient', () => {
+    const da = karte('Erna Frisch', '2026-11-20T10:00:00.000Z')
+    // Der Patient wurde im abgelegten Plan herausgenommen (Basis = abgelegter Stand)
+    expect(startplanAbweisen(da, karte('', '2026-11-20T10:05:00.000Z', 100), '2026-11-20T10:00:00.000Z')).toBe(false)
+    // Ein Plan mit Patient unter derselben Nummer wird nicht abgewiesen, sondern löst den alten ab (der wird aufgehoben)
+    expect(startplanAbweisen(da, karte('Nora Neuerplatz', '2026-12-08T17:00:00.000Z'), '')).toBe(false)
+    // Dieselbe Fassung noch einmal gemeldet
+    expect(startplanAbweisen(da, { ...da }, '')).toBe(false)
+    // Zwei Pläne ohne Patient mit Leistungen: kein Startplan zu erkennen, der alte wird aufgehoben
+    expect(startplanAbweisen(karte('', '2026-11-20T10:00:00.000Z', 80), karte('', '2026-12-08T17:00:00.000Z', 314.75), '')).toBe(false)
+  })
+
+  it('die Marke eines Plans übersteht das Prüfen der Karte; Unbrauchbares fällt weg', () => {
+    const roh = { ...karte('Erna Frisch', '2026-11-20T10:00:00.000Z'), marke: '3f0c1a52-9d1e-4a7b-8c11-0a1b2c3d4e5f' }
+    expect(kartePrüfen(roh)?.marke).toBe('3f0c1a52-9d1e-4a7b-8c11-0a1b2c3d4e5f')
+    expect(kartePrüfen({ ...roh, marke: 'kurz' })?.marke).toBeUndefined()
+    expect(kartePrüfen({ ...roh, marke: 'mit leerzeichen und <zeichen>' })?.marke).toBeUndefined()
+  })
+
+  it('ein anderer Plan unter derselben Nummer: Die Marke entscheidet, nicht der Zeitstempel', () => {
+    const M1 = 'marke-eins-0001', M2 = 'marke-zwei-0002'
+    const da = karte('Erna Frisch', '2026-11-20T10:00:00.000Z')
+    const neu = (marke?: string) => ({ ...karte('Nora Neuerplatz', '2026-12-08T17:00:00.000Z'), ...(marke ? { marke } : {}) })
+    // Derselbe Plan: gleiche Marke, egal welchen Stand der Planer kannte
+    expect(andererPlan({ ...da, marke: M1 }, neu(M1), '')).toBe(false)
+    expect(andererPlan({ ...da, marke: M1 }, neu(M1), '2026-01-01T00:00:00.000Z')).toBe(false)
+    // Zwei Browser legen unter derselben Nummer je einen neuen Plan an
+    expect(andererPlan({ ...da, marke: M1 }, neu(M2), '')).toBe(true)
+    // Abgelegt ist ein Plan aus der Zeit vor den Marken: Ein Plan mit Marke ist nie seine Fortsetzung,
+    // auch wenn der Planer inzwischen weitergeschrieben hat (Basis = eigener, nie angenommener Stand).
+    expect(andererPlan(da, neu(M2), '')).toBe(true)
+    expect(andererPlan(da, neu(M2), '2026-12-08T16:59:00.000Z')).toBe(true)
+    // Dieselbe Fassung noch einmal gemeldet
+    expect(andererPlan({ ...da, marke: M1 }, { ...da, marke: M1 }, '')).toBe(false)
+  })
+
+  it('ältere Planer nennen keine Marke: Für sie gelten weiter Basis und Name', () => {
+    const da = karte('Erna Frisch', '2026-11-20T10:00:00.000Z')
+    const neu = karte('Nora Neuerplatz', '2026-12-08T17:00:00.000Z')
+    expect(andererPlan(da, neu, undefined)).toBe(false)
+    expect(andererPlan({ ...da, marke: 'marke-eins-0001' }, neu, undefined)).toBe(false)
+    expect(andererPlan(da, neu, '2026-11-20T10:00:00.000Z')).toBe(false)
+    // In seinem Browser neu (Basis leer) und die Nummer ist vergeben: ein anderer Plan
+    expect(andererPlan(da, neu, '')).toBe(true)
+    // Ein ganz leerer abgelegter Plan hält keine Nummer fest
+    expect(andererPlan(karte('', '2026-11-20T10:00:00.000Z', 0), neu, '')).toBe(false)
+  })
+
+  it('derselbe Patient: Der Name wächst beim Tippen, die Felder kommen in beliebiger Reihenfolge', () => {
+    expect(gleicherPatient('Erna Frisch', 'Erna Frisch')).toBe(true)
+    expect(gleicherPatient('Er', 'Erna Frisch')).toBe(true)
+    expect(gleicherPatient('Frisch', 'Erna Frisch')).toBe(true)
+    expect(gleicherPatient('Frisch, Erna', 'Erna Frisch')).toBe(true)
+    expect(gleicherPatient('Jörg Müller', 'Jorg Muller')).toBe(true)
+    expect(gleicherPatient('', 'Erna Frisch')).toBe(true)
+  })
+
+  it('ein anderer Patient: kein Wort passt', () => {
+    expect(gleicherPatient('Nora Neuerplatz', 'Erna Frisch')).toBe(false)
+    expect(gleicherPatient('N', 'Erna Frisch')).toBe(false)
+    expect(gleicherPatient('Erna Müller', 'Erna Frisch')).toBe(false)
+  })
+
+  it('der Planer nennt seine Basis: Nur wer auf dem abgelegten Stand aufbaut, ersetzt ihn ohne Aufheben', () => {
+    const da = karte('Erna Frisch', '2026-11-20T10:00:00.000Z')
+    // Weiterarbeit am selben Plan
+    expect(ersetztFremden(da, karte('Erna Frisch', '2026-11-20T10:05:00.000Z'), '2026-11-20T10:00:00.000Z')).toBe(false)
+    // Neuer Plan, erste Meldung (Basis leer), trifft eine vergebene Nummer: auch wenn der Name zufällig passt
+    expect(ersetztFremden(da, karte('E', '2026-12-08T17:00:00.000Z'), '')).toBe(true)
+    // Zwei Plätze am selben Plan: Der zweite kennt den Stand des ersten nicht
+    expect(ersetztFremden(da, karte('Erna Frisch', '2026-12-08T17:00:00.000Z'), '2026-11-01T08:00:00.000Z')).toBe(true)
+    // Dieselbe Fassung noch einmal gemeldet (ganze Liste nach dem einzelnen Plan)
+    expect(ersetztFremden(da, { ...da }, '')).toBe(false)
+  })
+
+  it('ältere Planer nennen keine Basis: dann entscheidet der Name', () => {
+    const da = karte('Erna Frisch', '2026-11-20T10:00:00.000Z')
+    expect(ersetztFremden(da, karte('Nora Neuerplatz', '2026-12-08T17:00:00.000Z'), undefined)).toBe(true)
+    expect(ersetztFremden(da, karte('Erna Frisch', '2026-12-08T17:00:00.000Z'), undefined)).toBe(false)
+  })
+
+  it('aufgehobene Pläne: neueste zuerst, nach 180 Tagen fallen sie heraus', () => {
+    const jetzt = new Date('2026-12-08T12:00:00.000Z')
+    const alt: Ersetzt = { am: '2026-05-01T00:00:00.000Z', modul: 'privat-kv', nummer: 'KV-2026-A001', karte: karte('Uralt', 't0'), durch: { geaendert: 't1' } }
+    const frisch: Ersetzt = { am: '2026-12-01T00:00:00.000Z', modul: 'privat-kv', nummer: 'KV-2026-A002', karte: karte('Vorher', 't2'), durch: { geaendert: 't3' } }
+    const neu: Ersetzt = { am: jetzt.toISOString(), modul: 'privat-kv', nummer: 'KV-2026-A001', karte: karte('Erna Frisch', 't4'), inhalt: { plan: { nummer: 'KV-2026-A001' } }, durch: { geaendert: 't5', basis: '' } }
+    expect(ersetztMerken([frisch, alt], [neu], jetzt).map((e) => e.karte.patient)).toEqual(['Erna Frisch', 'Vorher'])
   })
 })

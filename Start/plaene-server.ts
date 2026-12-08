@@ -3,8 +3,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import {
-  befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, KASSE_HOECHSTENS, kassenListeGekuerzt, kassenplanZahlen, kassenZeileAusBridge, kassenZeileZeigen, kennungVon, modulErsetzen, naechsterLauf, nummerMitReihe, planDateiAus, planDateiLesen, planNummer, uebersichtPruefen,
-  type Eingang, type Grab, type PlanKarte,
+  andererPlan, befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, ersetztFremden, ersetztMerken, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, KASSE_HOECHSTENS, kassenListeGekuerzt, kassenplanZahlen, kassenZeileAusBridge, kassenZeileZeigen, kennungVon, leereKarte, modulErsetzen, naechsterLauf, nummerMitReihe, planDateiAus, planDateiLesen, planNummer, startplanAbweisen, uebersichtPruefen,
+  type Eingang, type Ersetzt, type Grab, type PlanKarte,
 } from './src/plaene.ts'
 import { planerZuModul } from './src/planer.ts'
 import { behandlungsschritte, positionenAusFassung, positionenAusHkp, schritteAnzahl, type Schritte } from './src/schritte.ts'
@@ -67,7 +67,7 @@ import { entwurfBetrag, rechnungLaden } from './entwurfBetrag.ts'
 const SCHREIB_MS = 270_000
 const ORDNER = process.env.PLANR_DATEN?.trim() || 'F:/PlanR/Start/data'
 /** Ablage eines Mandanten: Pläne, Papierkorb, Inhalte, Eingang, Behandler – jede Praxis für sich */
-const ABLAGE = (mandant: string, name: 'plaene' | 'geloescht' | 'inhalte' | 'eingang' | 'behandler' | 'befunde' | 'versendet' | 'termine' | 'einstellungen' | 'einst-stand' | 'nummern') => `${ORDNER}/mandanten/${mandant}/${name}.json`
+const ABLAGE = (mandant: string, name: 'plaene' | 'geloescht' | 'inhalte' | 'eingang' | 'behandler' | 'befunde' | 'versendet' | 'termine' | 'einstellungen' | 'einst-stand' | 'nummern' | 'ersetzt') => `${ORDNER}/mandanten/${mandant}/${name}.json`
 /**
  * PDF je Plan, wie der Planer es beim Versenden baut (Michael 04.12.2026: Clara schickt jeden Plan über Nadine).
  * Der Planer legt es nach dem Speichern ab; Stand = Änderungszeit des Inhalts beim Ablegen.
@@ -1702,13 +1702,32 @@ async function melden(w: Wer, body: { modul?: string; plaene?: unknown[]; entfer
       inhalteNeu[schluessel(modul, k.nummer)] = { geaendert: k.geaendert, plan: plan as Record<string, unknown>, ...(pvs ? { pvs } : {}) }
     }
   }
+  // Der Stand, den der Planer vor dem Speichern kannte (leer beim ersten Speichern eines neuen Plans).
+  const basen = new Map<string, unknown>()
+  for (const e of Array.isArray(body.plaene) ? body.plaene : []) {
+    const { nummer, basis } = (e ?? {}) as { nummer?: unknown; basis?: unknown }
+    if (typeof basis === 'string') basen.set(nummerMitReihe(String(nummer ?? '')), basis)
+  }
+  const inhalte = await inhalteLesen(m)
+  const abgeloest: Ersetzt[] = []
+  // Liegt unter der Nummer schon ein anderer Plan (in der Übersicht oder im Papierkorb), bekommt die Meldung sie
+  // nicht: Nichts wird ersetzt, die Antwort nennt die Nummer als vergeben, der Planer nimmt die nächste freie.
+  const vergeben = new Set<string>()
+  for (const k of neu) {
+    const belegt = karten.get(k.nummer) ?? graeber.find((g) => g.modul === modul && g.nummer === k.nummer)?.karte
+    if (belegt && andererPlan(belegt, k, basen.get(k.nummer))) {
+      vergeben.add(k.nummer)
+      delete inhalteNeu[schluessel(modul, k.nummer)]
+    }
+  }
+  const gueltig = neu.filter((k) => !vergeben.has(k.nummer))
   // Ein älterer Stand desselben Plans überschreibt weder einen neueren noch einen offenen Import.
-  const frisch = neu.filter((k) => !karten.has(k.nummer))
+  const frisch = gueltig.filter((k) => !karten.has(k.nummer))
   let testaboVollAntwort = false
-  let meldungen = neu
+  let meldungen = gueltig
   if (frisch.length && !await testaboMerken(w.konto.clientId, frisch.length)) {
     testaboVollAntwort = true
-    meldungen = neu.filter((k) => karten.has(k.nummer))
+    meldungen = gueltig.filter((k) => karten.has(k.nummer))
     for (const k of frisch) delete inhalteNeu[schluessel(modul, k.nummer)]
   }
   const eingang = eingangOffen(await eingangLesen(m), meldungen)
@@ -1717,8 +1736,22 @@ async function melden(w: Wer, body: { modul?: string; plaene?: unknown[]; entfer
     const da = karten.get(k.nummer)
     if (!k.behandler && da?.behandler) k.behandler = da.behandler
     if (!k.fall && da?.fall) { k.fall = da.fall; if (da.fallTitel) k.fallTitel = da.fallTitel }
-    if (offen.has(k.nummer) || (da && da.geaendert > k.geaendert)) delete inhalteNeu[schluessel(modul, k.nummer)]
-    else karten.set(k.nummer, k)
+    const s = schluessel(modul, k.nummer)
+    if (offen.has(k.nummer) || (da && da.geaendert > k.geaendert)) delete inhalteNeu[s]
+    // Der Startplan eines Planers (Browser ohne Planer-Daten, Startnummer A001) ersetzt keinen abgelegten Plan.
+    else if (da && startplanAbweisen(da, k, basen.get(k.nummer))) delete inhalteNeu[s]
+    else {
+      // Baut die Meldung nicht auf dem abgelegten Plan auf (Nummer doppelt vergeben, zwei Arbeitsplätze am selben
+      // Plan), wird er aufgehoben statt spurlos ersetzt.
+      const basis = basen.get(k.nummer)
+      const fremd = !!da && ersetztFremden(da, k, basis)
+      if (da && fremd && !leereKarte(da)) {
+        abgeloest.push({ am: new Date().toISOString(), modul, nummer: k.nummer, karte: da, inhalt: inhalte[s], durch: { geaendert: k.geaendert, ...(typeof basis === 'string' ? { basis } : {}) } })
+      }
+      // Ein älterer Planer nennt keine Marke: Schreibt er am selben Plan weiter, behält der Plan seine.
+      if (da?.marke && !k.marke && !fremd) k.marke = da.marke
+      karten.set(k.nummer, k)
+    }
   }
   for (const e of Array.isArray(body.entfernt) ? body.entfernt : []) {
     const { nummer, geaendert } = (e ?? {}) as { nummer?: unknown; geaendert?: unknown }
@@ -1727,14 +1760,16 @@ async function melden(w: Wer, body: { modul?: string; plaene?: unknown[]; entfer
     karten.delete(da.nummer)
     graeber = grabAnlegen(graeber, da)
   }
-  await dateiSchreiben(m, modulErsetzen(alt, modul, [...karten.values()]))
+  const datei = modulErsetzen(alt, modul, [...karten.values()])
+  if (abgeloest.length) await jsonSchreiben(ABLAGE(m, 'ersetzt'), ersetztMerken(await ersetztLesen(m), abgeloest))
+  await dateiSchreiben(m, datei)
   await graeberSchreiben(m, graeber)
-  const inhalte = await inhalteLesen(m)
   for (const s of Object.keys(inhalte)) if (s.startsWith(`${modul}|`) && !karten.has(s.slice(modul.length + 1))) delete inhalte[s]
   await jsonSchreiben(ABLAGE(m, 'inhalte'), { ...inhalte, ...inhalteNeu })
   await jsonSchreiben(ABLAGE(m, 'eingang'), eingang)
   if (testaboVollAntwort) return json(res, 409, { ok: false, testaboVoll: true, meldung: TESTABO_VOLL })
-  json(res, 200, { ok: true, anzahl: karten.size })
+  // Der Planer zählt mit: Sein nächster neuer Plan beginnt hinter der höchsten Nummer der Praxis.
+  json(res, 200, { ok: true, anzahl: karten.size, lauf: (await freierLauf(m, modul, datei, graeber, eingang)).lauf, ...(vergeben.size ? { vergeben: [...vergeben] } : {}) })
 }
 
 function herkunft(req: IncomingMessage): string {
@@ -1783,17 +1818,33 @@ type Aktion = (typeof AKTIONEN)[number]
  */
 async function nummerVergeben(w: Wer, modul: string, res: ServerResponse) {
   const m = w.mandant
-  const jahr = new Date().getFullYear()
-  const [karten, graeber, eingang, vergeben] = await Promise.all([
-    dateiLesen(m), graeberLesen(m), eingangLesen(m), jsonLesen<Record<string, { jahr?: unknown; lauf?: unknown }>>(ABLAGE(m, 'nummern'), {}),
-  ])
-  // Alle Pläne des Planers zählen, auch die einer anderen Praxis im selben Konto: Eine Meldung fasst deren Nummern nicht an.
-  const belegt = [...karten, ...graeber, ...eingang].filter((k) => k.modul === modul).map((k) => k.nummer)
-  const alt = vergeben && typeof vergeben === 'object' && !Array.isArray(vergeben) ? vergeben : {}
-  const bisher = alt[modul]?.jahr === jahr ? Number(alt[modul].lauf) || 0 : 0
-  const lauf = naechsterLauf(belegt, bisher, jahr)
+  const { alt, jahr, lauf } = await freierLauf(m, modul)
   await jsonSchreiben(ABLAGE(m, 'nummern'), { ...alt, [modul]: { jahr, lauf } })
   json(res, 200, { ok: true, lauf })
+}
+
+/**
+ * Nächster freier Lauf eines Planers, ohne ihn zu vergeben: hinter der höchsten Nummer der Praxis in Plänen,
+ * Papierkorb und Eingang und hinter schon vergebenen Läufen. Jede Meldung und der Abgleich nennen ihn dem Planer,
+ * damit auch ein direkt geöffneter Planer (ohne Übersicht) nicht mit dem Zähler seines Browsers eine vergebene Nummer trifft.
+ */
+async function freierLauf(m: string, modul: string, karten?: PlanKarte[], graeber?: Grab[], eingang?: Eingang[]) {
+  const jahr = new Date().getFullYear()
+  const [k, g, e, vergeben] = await Promise.all([
+    karten ?? dateiLesen(m), graeber ?? graeberLesen(m), eingang ?? eingangLesen(m),
+    jsonLesen<Record<string, { jahr?: unknown; lauf?: unknown }>>(ABLAGE(m, 'nummern'), {}),
+  ])
+  // Alle Pläne des Planers zählen, auch die einer anderen Praxis im selben Konto: Eine Meldung fasst deren Nummern nicht an.
+  const belegt = [...k, ...g, ...e].filter((x) => x.modul === modul).map((x) => x.nummer)
+  const alt = vergeben && typeof vergeben === 'object' && !Array.isArray(vergeben) ? vergeben : {}
+  const bisher = alt[modul]?.jahr === jahr ? Number(alt[modul].lauf) || 0 : 0
+  return { alt, jahr, lauf: naechsterLauf(belegt, bisher, jahr) }
+}
+
+/** Pläne, die eine Meldung ersetzt hat, ohne auf ihnen aufzubauen (ersetzt.json der Praxis) */
+const ersetztLesen = async (m: string) => {
+  const roh = await jsonLesen<unknown>(ABLAGE(m, 'ersetzt'), [])
+  return (Array.isArray(roh) ? roh : []) as Ersetzt[]
 }
 
 const eigeneSeite = (req: IncomingMessage) =>
@@ -4700,7 +4751,7 @@ function angemeldetWeiter(req: IncomingMessage, res: ServerResponse, url: string
       const k = datei.find((x) => x.modul === modul && x.nummer === nummer && sichtbar(w, x))
       const i = k ? inhalte[schluessel(modul, nummer)] : undefined
       if (!k || !i?.plan) return json(res, 404, { ok: false })
-      json(res, 200, { ok: true, nummer, patient: k.patient, betrag: k.betrag, status: k.status, geaendert: i.geaendert || k.geaendert, plan: i.plan })
+      json(res, 200, { ok: true, nummer, patient: k.patient, betrag: k.betrag, status: k.status, geaendert: i.geaendert || k.geaendert, plan: i.plan, ...(k.marke ? { marke: k.marke } : {}) })
     }).catch(() => json(res, 500, { ok: false }))
     return
   }
@@ -4729,11 +4780,15 @@ function angemeldetWeiter(req: IncomingMessage, res: ServerResponse, url: string
     const modul = q.get('modul') ?? ''
     exklusiv(async () => {
       if (ENTWURF_PLANER[modul]) await entwuerfeAbholen(w)
-      return Promise.all([graeberLesen(m), eingangLesen(m)])
-    }).then(([graeber, eingang]) => json(res, 200, {
+      const [graeber, eingang] = await Promise.all([graeberLesen(m), eingangLesen(m)])
+      // Nächster freier Lauf der Praxis: Der Planer beginnt damit, statt mit dem Zähler seines Browsers.
+      const lauf = MODUL_RE.test(modul) && modul !== 'hkp' ? (await freierLauf(m, modul, undefined, graeber, eingang)).lauf : undefined
+      return { graeber, eingang, lauf }
+    }).then(({ graeber, eingang, lauf }) => json(res, 200, {
       geloescht: graeber.filter((g) => g.modul !== 'hkp' && (!modul || g.modul === modul) && sichtbar(w, g.karte))
         .map(({ modul: gm, nummer, geaendert }) => ({ modul: gm, nummer, geaendert })),
       eingang: modul ? eingang.filter((e) => e.modul === modul && sichtbar(w, e)) : [],
+      ...(lauf ? { lauf } : {}),
     })).catch(() => json(res, 500, { geloescht: [], eingang: [] }))
     return
   }

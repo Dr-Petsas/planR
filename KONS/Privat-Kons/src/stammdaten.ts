@@ -274,6 +274,9 @@ export function patientAusFragment(hash: string): Partial<Patient> | null {
 
 /** Nächster freier Lauf der Praxis aus `?ab=` (PlanR-Übersicht); gilt für den einen neuen Plan dieses Aufrufs. */
 let neuAb = 0
+let neuAuftragDa = false
+/** Wurde der Planer mit dem Auftrag „Neuer Plan“ aus PlanR geöffnet? Dann hat der neue Plan seine Nummer von dort. */
+export const mitNeuAuftrag = (): boolean => neuAuftragDa
 
 /**
  * „Neuer Plan für …“ aus PlanR (?neu=1&ab=…#patient=…): einmal je Seitenaufruf lesen und die Adresse aufräumen.
@@ -283,6 +286,7 @@ export function neuAusAdresse(): Partial<Patient> | null | undefined {
   if (typeof window === 'undefined') return undefined
   const u = new URL(window.location.href)
   if (u.searchParams.get('neu') !== '1') return undefined
+  neuAuftragDa = true
   const patient = patientAusFragment(u.hash)
   const ab = Number(u.searchParams.get('ab'))
   neuAb = Number.isInteger(ab) && ab > 0 && ab < 26 * 999 ? ab : 0
@@ -292,13 +296,24 @@ export function neuAusAdresse(): Partial<Patient> | null | undefined {
   return patient
 }
 
+let hubLauf = 0
+
 /**
- * Lauf für den neuen Plan aus der Übersicht: der eigene Zähler, aber nie unter dem nächsten freien Lauf der Praxis.
- * Der Zähler liegt im Browser. Ohne Planer-Daten (neuer Arbeitsplatz, geleerter Browser) fing er bei 1 an,
- * der neue Plan traf die Nummer eines vorhandenen und ersetzte ihn beim Speichern in der Übersicht.
+ * Nächster freier Lauf der Praxis, wie PlanR ihn zuletzt genannt hat (beim Abgleich und nach jeder Meldung).
+ * Damit zählt auch ein direkt geöffneter Planer (ohne Übersicht) hinter der höchsten Nummer der Praxis weiter.
+ */
+export function merkeLauf(lauf: unknown): void {
+  if (typeof lauf === 'number' && Number.isInteger(lauf) && lauf > 0 && lauf < 26 * 999) hubLauf = lauf
+}
+
+/**
+ * Lauf für einen neuen Plan: der eigene Zähler, aber nie unter dem nächsten freien Lauf der Praxis (aus der
+ * Übersicht als ?ab=, sonst der zuletzt von PlanR genannte). Der Zähler liegt im Browser. Ohne Planer-Daten
+ * (neuer Arbeitsplatz, geleerter Browser) fing er bei 1 an, der neue Plan traf die Nummer eines vorhandenen und
+ * ersetzte ihn beim Speichern in der Übersicht.
  */
 export function neuLauf(zaehler: number): number {
-  const lauf = Math.max(Math.floor(zaehler) || 1, neuAb)
+  const lauf = Math.max(Math.floor(zaehler) || 1, neuAb, hubLauf)
   neuAb = 0
   return lauf
 }

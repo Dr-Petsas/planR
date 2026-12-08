@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ZENTRALE_PRAXIS_KEY } from './stammdaten'
+import { ZENTRALE_PRAXIS_KEY, merkeLauf, mitNeuAuftrag } from './stammdaten'
 import { arztUebernehmen } from './arzt'
 import { zentralAbgleich } from './zentral'
 import { KONTO_ID, MANDANT_ID, kontoWechsel } from './mandant'
@@ -27,6 +27,37 @@ export function nummerMitReihe(nummer: string): string {
   return alt ? `${alt[1]}-${alt[2]}-A${alt[3]}` : nummer
 }
 
+const NUMMER_LAUF = /^[A-Za-z]{2,8}-(\d{4})-([A-Z])(\d{3})$/
+/** Lauf einer Nummer des laufenden Jahres (A001 ist 1, B001 ist 1000), sonst 0 */
+export function laufVonNummer(nummer: string, jahr = new Date().getFullYear()): number {
+  const t = nummerMitReihe(String(nummer ?? '')).match(NUMMER_LAUF)
+  return t && Number(t[1]) === jahr ? (t[2].charCodeAt(0) - 65) * 999 + Number(t[3]) : 0
+}
+
+const NUMMER_KOPF = /^([A-Za-z]{2,8})-\d{4}-[A-Z]\d{3}$/
+/** Dieselbe Planart, anderer Lauf im laufenden Jahr: PKB-2026-A001 mit Lauf 4 wird PKB-2026-A004 */
+export function nummerMitLauf(nummer: string, lauf: number, jahr = new Date().getFullYear()): string {
+  const t = nummerMitReihe(String(nummer ?? '')).match(NUMMER_KOPF)
+  return t && Number.isInteger(lauf) && lauf > 0 ? planNummer(t[1], lauf, jahr) : ''
+}
+
+/** Eigene Kennung für einen neuen Plan (siehe AblageEintrag.marke) */
+export function neueMarke(): string {
+  const c = typeof crypto === 'undefined' ? undefined : crypto
+  if (typeof c?.randomUUID === 'function') return c.randomUUID()
+  const stueck = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0')
+  return `${Date.now().toString(36)}-${stueck()}-${stueck()}`
+}
+
+/**
+ * Der Startplan, mit dem ein Planer öffnet: kein Patient, noch nichts geändert, nie abgelegt. In einem Browser
+ * ohne Planer-Daten trägt er die Startnummer (A001). Von selbst gespeichert, ersetzte er in der PlanR-Übersicht
+ * den Plan der Praxis mit dieser Nummer. Er wird erst abgelegt, wenn jemand daran arbeitet. Der Betrag zählt
+ * nicht: Manche Planer rechnen schon im leeren Plan Grundleistungen.
+ */
+export const leerOhneAblage = (d: { patient: string }, eintrag: unknown, unberuehrt: boolean): boolean =>
+  !eintrag && unberuehrt && !String(d.patient ?? '').trim()
+
 export type AblageStatus = 'entwurf' | 'freigegeben'
 
 export interface AblageEintrag<P> {
@@ -39,6 +70,57 @@ export interface AblageEintrag<P> {
   plan: P
   /** Plan fürs Praxisprogramm (pvsplan.ts), beim Speichern aus dem Rechenergebnis */
   pvs?: unknown[]
+  /**
+   * Stand, den der Planer vor diesem Speichern kannte (leer beim ersten Speichern eines neuen Plans). PlanR erkennt
+   * daran, ob die Meldung auf dem Plan der Übersicht aufbaut oder einen fremden Plan gleicher Nummer träfe.
+   */
+  basis?: string
+  /**
+   * Eigene Kennung des Plans, vergeben beim ersten Speichern in diesem Browser. Liegt unter der Nummer in der Praxis
+   * schon ein Plan mit anderer Marke (oder einer aus älteren Planern ohne Marke), nimmt PlanR die Meldung nicht an
+   * und nennt die Nummer als vergeben. Pläne, die schon vor den Marken in der Ablage lagen, bleiben ohne.
+   */
+  marke?: string
+}
+
+/** Umzug eines Plans auf eine andere Nummer */
+export interface Umzug {
+  von: string
+  nach: string
+}
+
+/**
+ * PlanR hat Pläne nicht angenommen, weil unter ihrer Nummer in der Praxis schon ein anderer Plan liegt: Sie bekommen
+ * die nächsten freien Nummern, ab dem Lauf, den PlanR nennt. Was die Ablage selbst schon belegt, wird übersprungen.
+ * Inhalt, Marke und Stand bleiben.
+ */
+export function umnummern<P>(liste: AblageEintrag<P>[], vergeben: string[], lauf: number, jahr = new Date().getFullYear()): { liste: AblageEintrag<P>[]; paare: Umzug[] } {
+  const belegt = new Set(liste.map((e) => e.nummer))
+  const paare: Umzug[] = []
+  let frei = lauf
+  for (const von of vergeben) {
+    if (paare.some((p) => p.von === von) || !belegt.has(von)) continue
+    let nach = nummerMitLauf(von, frei, jahr)
+    while (nach && belegt.has(nach)) nach = nummerMitLauf(von, ++frei, jahr)
+    if (!nach) continue
+    belegt.add(nach)
+    frei++
+    paare.push({ von, nach })
+  }
+  if (!paare.length) return { liste, paare }
+  const ziel = new Map(paare.map((p) => [p.von, p.nach]))
+  return { liste: liste.map((e) => { const nach = ziel.get(e.nummer); return nach ? { ...e, nummer: nach, plan: planMitNummer(e.plan, nach) } : e }), paare }
+}
+
+/** Die Nummer steht auch im Plan selbst */
+const planMitNummer = <P,>(plan: P, nummer: string): P => (plan && typeof plan === 'object' ? { ...plan, nummer } : plan)
+
+/**
+ * Unter welcher Nummer wird abgelegt? Trägt der offene Plan noch eine Nummer, die PlanR eben abgelehnt hat, liegt er
+ * in der Ablage schon unter der neuen. Liegt unter der alten wieder ein Plan in der Ablage, gilt sie wieder.
+ */
+export function zielNummer(liste: { nummer: string }[], umzuege: Map<string, string> | undefined, nummer: string): string {
+  return liste.some((e) => e.nummer === nummer) ? nummer : umzuege?.get(nummer) ?? nummer
 }
 
 export interface AblageDaten<P> {
@@ -59,6 +141,13 @@ export interface Ablage<P> {
   /** In der PlanR-Übersicht angeklickter Plan (`?plan=`), sobald er in der Ablage liegt */
   zuOeffnen?: AblageEintrag<P>
   geoeffnet?: () => void
+  /**
+   * Nächster freier Lauf der Praxis laut PlanR, sobald der Abgleich da ist. Nur wenn der Planer von selbst geöffnet
+   * hat: nicht, wenn ein Plan angefragt ist oder PlanR einen neuen Plan in Auftrag gegeben hat.
+   */
+  freierLauf?: number
+  /** Pläne, die PlanR unter ihrer Nummer nicht angenommen hat und die in der Ablage eben umgezogen sind */
+  umgezogen?: Umzug[]
 }
 
 const HOECHSTENS = 200
@@ -147,16 +236,18 @@ export function abgleichen<P>(liste: AblageEintrag<P>[], geloescht: { nummer: st
   return neu
 }
 
-async function abgleichHolen<P>(modul: string): Promise<{ geloescht: { nummer: string; geaendert: string }[]; eingang: Import<P>[] }> {
-  const leer = { geloescht: [], eingang: [] }
+async function abgleichHolen<P>(modul: string): Promise<{ geloescht: { nummer: string; geaendert: string }[]; eingang: Import<P>[]; lauf: number }> {
+  const leer = { geloescht: [], eingang: [], lauf: 0 }
   if (!HUB_MODUL[modul] || typeof fetch !== 'function') return leer
   try {
     const r = await fetch(`${hubAdresse()}?nur=abgleich&modul=${encodeURIComponent(modul)}&${PM}`, { cache: 'no-store', credentials: 'include' })
     if (!r.ok) { void fremdesKonto(r); return leer }
-    const d = (await r.json()) as { geloescht?: { modul: string; nummer: string; geaendert: string }[]; eingang?: (Import<P> & { modul: string })[] }
+    const d = (await r.json()) as { geloescht?: { modul: string; nummer: string; geaendert: string }[]; eingang?: (Import<P> & { modul: string })[]; lauf?: unknown }
+    merkeLauf(d.lauf)
     return {
       geloescht: (d.geloescht ?? []).filter((g) => g.modul === modul),
       eingang: (d.eingang ?? []).filter((e) => e.modul === modul && e.nummer && e.plan && typeof e.geaendert === 'string'),
+      lauf: Number.isInteger(d.lauf) && (d.lauf as number) > 0 ? (d.lauf as number) : 0,
     }
   } catch {
     return leer
@@ -178,6 +269,7 @@ async function inhaltHolen<P>(modul: string, nummer: string): Promise<AblageEint
     return {
       nummer, patient: String(d.patient ?? ''), betrag: Number(d.betrag) || 0, geaendert: d.geaendert,
       status: d.status === 'freigegeben' ? 'freigegeben' : 'entwurf', plan: d.plan,
+      ...(typeof d.marke === 'string' && d.marke ? { marke: d.marke } : {}),
     }
   } catch {
     return null
@@ -250,7 +342,7 @@ function gemeldet(ok: boolean) {
  * Ablage an die PlanR-Übersicht melden (Kopf für die Liste, Inhalt für den Export). Die Übersicht führt
  * die Meldungen aller Browser zusammen; was hier fehlt, bleibt dort stehen, bis es gelöscht gemeldet wird.
  */
-function hubMelden(key: string, liste: AblageEintrag<unknown>[]) {
+function hubMelden(key: string, liste: AblageEintrag<unknown>[], beiVergeben?: (nummern: string[], lauf: number) => boolean) {
   const basis = modulVon(key)
   const meta = HUB_MODUL[basis]
   if (!meta || typeof fetch !== 'function') return gemeldet(true)
@@ -261,17 +353,28 @@ function hubMelden(key: string, liste: AblageEintrag<unknown>[]) {
     modul: basis, kuerzel: meta.kuerzel, art: meta.art,
     nummer: e.nummer, patient: e.patient, betrag: e.betrag, status: e.status, geaendert: e.geaendert,
     behandler: behandlerVon(key, e.plan), plan: e.plan, ...(e.pvs ? { pvs: e.pvs } : {}),
+    ...(typeof e.basis === 'string' ? { basis: e.basis } : {}),
+    ...(e.marke ? { marke: e.marke } : {}),
   }))
   const body = JSON.stringify({ modul: basis, plaene, entfernt: weg })
   const init: RequestInit = { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body }
   if (body.length < 60_000) init.keepalive = true
-  fetch(hub, init).then((r) => {
+  fetch(hub, init).then(async (r) => {
+    const d = r.ok ? ((await r.clone().json().catch(() => null)) as { lauf?: unknown; vergeben?: unknown } | null) : null
+    // PlanR nennt mit jeder Meldung den nächsten freien Lauf der Praxis: Der nächste neue Plan beginnt dort.
+    merkeLauf(d?.lauf)
     void fremdesKonto(r)
-    gemeldet(r.ok)
+    // Unter diesen Nummern liegt in der Praxis schon ein anderer Plan: PlanR hat nichts ersetzt. Die Pläne ziehen
+    // auf freie Nummern um und werden neu gemeldet; erst dann heißt es „gespeichert“.
+    const vergeben = Array.isArray(d?.vergeben) ? d.vergeben.filter((n): n is string => typeof n === 'string') : []
+    const umgezogen = vergeben.length > 0 && typeof d?.lauf === 'number' && !!beiVergeben?.(vergeben, d.lauf)
+    if (!umgezogen) gemeldet(r.ok)
     if (!r.ok || typeof window === 'undefined' || window.parent === window) return
+    const angenommen = plaene.filter((e) => !vergeben.includes(e.nummer))
+    if (!angenommen.length) return
     window.parent.postMessage({
       type: 'planr-gespeichert',
-      plaene: plaene.map((e) => ({ modul: basis, nummer: e.nummer, betrag: e.betrag })),
+      plaene: angenommen.map((e) => ({ modul: basis, nummer: e.nummer, betrag: e.betrag })),
     }, '*')
   }).catch(() => gemeldet(false))
 }
@@ -300,16 +403,33 @@ export function beimAblegenAbo(f: () => void): () => void {
   return () => { beimAblegen.delete(f) }
 }
 
+/** In dieser Sitzung umgezogene Nummern je Ablage (alt nach neu), solange der offene Plan die alte noch trägt */
+const umzuege = new Map<string, Map<string, string>>()
+
 export function useAblage<P>(key: string): Ablage<P> {
   const [liste, setListe] = useState<AblageEintrag<P>[]>(() => lesen<P>(key))
   const listeRef = useRef(liste)
   listeRef.current = liste
+  const [umgezogen, setUmgezogen] = useState<Umzug[]>([])
+  const beiVergeben = useCallback((nummern: string[], lauf: number) => {
+    const { liste: neu, paare } = umnummern(listeRef.current, nummern, lauf)
+    if (!paare.length) return false
+    const merk = umzuege.get(key) ?? new Map<string, string>()
+    for (const p of paare) merk.set(p.von, p.nach)
+    umzuege.set(key, merk)
+    listeRef.current = neu
+    try { localStorage.setItem(key, JSON.stringify(neu)) } catch { /* Der Browser lässt gerade nichts mehr ablegen. */ }
+    setListe(neu)
+    setUmgezogen(paare)
+    return true
+  }, [key])
   const [anfrage, setAnfrage] = useState<{ nummer: string; bereit: boolean } | null>(
     () => (angefragt && HUB_MODUL[modulVon(key)] ? { nummer: angefragt, bereit: false } : null))
+  const [freierLauf, setFreierLauf] = useState(0)
   useEffect(() => {
     localStorage.setItem(key, JSON.stringify(liste))
-    hubMelden(key, liste)
-  }, [key, liste])
+    hubMelden(key, liste, beiVergeben)
+  }, [key, liste, beiVergeben])
   useEffect(() => {
     einstAbgleichen(key, true)
     const uhr = setInterval(() => einstAbgleichen(key), 4000)
@@ -321,8 +441,9 @@ export function useAblage<P>(key: string): Ablage<P> {
     let vorbei = false
     const modul = modulVon(key)
     const nummer = anfrage && !anfrage.bereit ? anfrage.nummer : ''
-    void Promise.all([abgleichHolen<P>(modul), nummer ? inhaltHolen<P>(modul, nummer) : null]).then(([{ geloescht, eingang }, gewuenscht]) => {
+    void Promise.all([abgleichHolen<P>(modul), nummer ? inhaltHolen<P>(modul, nummer) : null]).then(([{ geloescht, eingang, lauf }, gewuenscht]) => {
       if (vorbei) return
+      if (lauf && !nummer && !mitNeuAuftrag()) setFreierLauf(lauf)
       if (geloescht.length || eingang.length || gewuenscht) {
         setListe((alt) => {
           const neu = angefragtUebernehmen(abgleichen(alt, geloescht, eingang), gewuenscht)
@@ -334,9 +455,11 @@ export function useAblage<P>(key: string): Ablage<P> {
     return () => { vorbei = true }
   }, [key])
 
-  const ablegen = useCallback((d: AblageDaten<P>, status?: AblageStatus) => {
+  const ablegen = useCallback((roh: AblageDaten<P>, status?: AblageStatus) => {
     beimAblegen.forEach((f) => f())
     const alt = listeRef.current
+    const nummer = zielNummer(alt, umzuege.get(key), roh.nummer)
+    const d = nummer === roh.nummer ? roh : { ...roh, nummer, plan: planMitNummer(roh.plan, nummer) }
     const vorher = alt.find((e) => e.nummer === d.nummer)
     const neuStatus = status ?? vorher?.status ?? 'entwurf'
     const eintrag: AblageEintrag<P> = {
@@ -344,21 +467,24 @@ export function useAblage<P>(key: string): Ablage<P> {
       geaendert: new Date().toISOString(),
       status: neuStatus,
       freigegebenAm: neuStatus === 'freigegeben' ? (status ? new Date().toISOString() : vorher?.freigegebenAm) : undefined,
+      basis: vorher?.geaendert ?? '',
+      // Nur ein Plan, der in diesem Browser neu ist, bekommt eine Marke; ein vorhandener behält, was er hat.
+      marke: vorher ? vorher.marke : neueMarke(),
     }
     const neu = [eintrag, ...alt.filter((e) => e.nummer !== d.nummer)].slice(0, HOECHSTENS)
     listeRef.current = neu
     try { localStorage.setItem(key, JSON.stringify(neu)) } catch { /* Der Browser lässt gerade nichts mehr ablegen. */ }
     // Nur der eben abgelegte Plan: klein genug, um auch beim Verlassen des Planers (keepalive) noch anzukommen.
     // Die ganze Liste folgt mit dem Zeichnen; wird der Planer vorher geschlossen, bricht der Browser sie ab.
-    hubMelden(key, [eintrag])
+    hubMelden(key, [eintrag], beiVergeben)
     setListe(neu)
-  }, [key])
+  }, [key, beiVergeben])
 
   const eintrag = useCallback((nummer: string) => liste.find((e) => e.nummer === nummer), [liste])
   const speichern = useCallback((d: AblageDaten<P>) => ablegen(d), [ablegen])
   const freigeben = useCallback((d: AblageDaten<P>) => ablegen(d, 'freigegeben'), [ablegen])
   const zuruecknehmen = useCallback((nummer: string) => {
-    setListe((alt) => alt.map((e) => (e.nummer === nummer ? { ...e, status: 'entwurf', freigegebenAm: undefined, geaendert: new Date().toISOString() } : e)))
+    setListe((alt) => alt.map((e) => (e.nummer === nummer ? { ...e, status: 'entwurf', freigegebenAm: undefined, geaendert: new Date().toISOString(), basis: e.geaendert } : e)))
   }, [])
   const loeschen = useCallback((nummer: string) => setListe((alt) => {
     const weg = alt.find((e) => e.nummer === nummer)
@@ -375,7 +501,7 @@ export function useAblage<P>(key: string): Ablage<P> {
     if (anfrage?.bereit && !liste.some((e) => e.nummer === anfrage.nummer)) geoeffnet()
   }, [anfrage, liste, geoeffnet])
 
-  return { liste, eintrag, speichern, freigeben, zuruecknehmen, loeschen, zuOeffnen, geoeffnet }
+  return { liste, eintrag, speichern, freigeben, zuruecknehmen, loeschen, zuOeffnen, geoeffnet, freierLauf: freierLauf || undefined, umgezogen: umgezogen.length ? umgezogen : undefined }
 }
 
 /** Unterscheidet sich der offene Plan vom abgelegten Stand? */

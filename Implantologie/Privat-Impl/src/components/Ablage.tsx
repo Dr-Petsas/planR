@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ABLAGE_GEMELDET, datumZeit, type Ablage, type AblageDaten, type AblageEintrag } from '../ablage'
+import { ABLAGE_GEMELDET, datumZeit, laufVonNummer, leerOhneAblage, nummerMitLauf, type Ablage, type AblageDaten, type AblageEintrag, type Umzug } from '../ablage'
 
 const betragText = (n: number) => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })
 
@@ -12,6 +12,11 @@ interface KnoepfeProps<P> {
   neuText: string
   /** Öffnet einen gespeicherten Plan; ohne diese Angabe gibt es keinen Ablage-Knopf. */
   onLaden?: (plan: P) => void
+  /**
+   * Gibt dem offenen Plan eine andere Nummer, der Inhalt bleibt. PlanR nennt die nächste freie Nummer der Praxis,
+   * wenn der Zähler dieses Browsers eine schon vergebene getroffen hat.
+   */
+  onNummer?: (nummer: string) => void
   /** weitere Knöpfe vor „Neu“, z. B. Versenden */
   extra?: ReactNode
 }
@@ -26,7 +31,7 @@ const FENSTER_KOPF: CSSProperties = {
 }
 
 /** Speichern · Freigeben · Ablage · Neu – gleiche Knöpfe in allen Planern */
-export function AblageKnoepfe<P>({ ablage, daten, eintrag, offen, onNeu, neuText, onLaden, extra }: KnoepfeProps<P>) {
+export function AblageKnoepfe<P>({ ablage, daten, eintrag, offen, onNeu, neuText, onLaden, onNummer, extra }: KnoepfeProps<P>) {
   const frei = eintrag?.status === 'freigegeben'
   const fenster = useRef<HTMLDialogElement>(null)
   const ziel = ablage.zuOeffnen
@@ -35,6 +40,52 @@ export function AblageKnoepfe<P>({ ablage, daten, eintrag, offen, onNeu, neuText
   const anfang = useRef<string | null>(null)
   const merkmal = JSON.stringify(daten.plan)
   if (anfang.current === null) anfang.current = merkmal
+  // Der unberührte Startplan hat eben eine freie Nummer bekommen (siehe unten): Er bleibt der unberührte Startplan.
+  const startNeu = useRef(false)
+  if (startNeu.current && merkmal !== anfang.current) {
+    anfang.current = merkmal
+    startNeu.current = false
+  }
+  const unberuehrt = useRef(true)
+  unberuehrt.current = merkmal === anfang.current
+  // Startplan eines Browsers ohne Planer-Daten: Er trägt die Startnummer (A001). Von selbst gespeichert, ersetzte
+  // er in der PlanR-Übersicht den Plan der Praxis mit dieser Nummer. Abgelegt wird er erst, wenn jemand daran arbeitet.
+  const leererStart = leerOhneAblage(daten, eintrag, merkmal === anfang.current)
+  const nummerTun = useRef(onNummer)
+  nummerTun.current = onNummer
+  const eintragDa = useRef(false)
+  eintragDa.current = !!eintrag
+  // Der Plan, mit dem der Planer von selbst geöffnet hat, bekommt die nächste freie Nummer der Praxis, sobald PlanR
+  // sie nennt und solange er nie abgelegt wurde: Der Zähler dieses Browsers kann hinter den Plänen der anderen
+  // Arbeitsplätze liegen. Nur die Nummer ändert sich, der Inhalt bleibt.
+  const startNummer = useRef(daten.nummer)
+  useEffect(() => {
+    const frei = ablage.freierLauf ?? 0
+    const jetzt = stand.current
+    if (!frei || !nummerTun.current || eintragDa.current || jetzt.nummer !== startNummer.current) return
+    const lauf = laufVonNummer(jetzt.nummer)
+    const nach = lauf && lauf < frei ? nummerMitLauf(jetzt.nummer, frei) : ''
+    if (!nach) return
+    startNeu.current = unberuehrt.current
+    startNummer.current = nach
+    nummerTun.current(nach)
+  }, [ablage.freierLauf])
+  // PlanR hat den offenen Plan unter seiner Nummer nicht angenommen (dort liegt schon ein anderer Plan der Praxis):
+  // In der Ablage ist er auf die nächste freie Nummer umgezogen, der offene Plan zieht mit und wird nachgespeichert.
+  const [umzug, setUmzug] = useState<Umzug | null>(null)
+  const nachSpeichern = useRef('')
+  useEffect(() => {
+    const paar = ablage.umgezogen?.find((p) => p.von === stand.current.nummer)
+    if (!paar || !nummerTun.current) return
+    nachSpeichern.current = paar.nach
+    setUmzug(paar)
+    nummerTun.current(paar.nach)
+  }, [ablage.umgezogen])
+  useEffect(() => {
+    if (!nachSpeichern.current || daten.nummer !== nachSpeichern.current) return
+    nachSpeichern.current = ''
+    ablage.speichern(stand.current)
+  }, [daten.nummer])
   useEffect(() => {
     if (!ziel) return
     ablage.geoeffnet?.()
@@ -45,7 +96,7 @@ export function AblageKnoepfe<P>({ ablage, daten, eintrag, offen, onNeu, neuText
     onLaden?.(ziel.plan)
   }, [ziel])
   useEffect(() => {
-    if (!offen || eintrag?.status === 'freigegeben') return
+    if (!offen || leererStart || eintrag?.status === 'freigegeben') return
     const t = window.setTimeout(() => ablage.speichern(stand.current), 500)
     const weg = () => ablage.speichern(stand.current)
     window.addEventListener('pagehide', weg)
@@ -53,7 +104,7 @@ export function AblageKnoepfe<P>({ ablage, daten, eintrag, offen, onNeu, neuText
       window.clearTimeout(t)
       window.removeEventListener('pagehide', weg)
     }
-  }, [offen, merkmal, eintrag?.status])
+  }, [offen, merkmal, eintrag?.status, leererStart])
   // Der Betrag hängt auch an Preisen und Einstellungen, die nach dem Öffnen eintreffen.
   // Weicht er vom abgelegten ab, wird nachgespeichert: Die Übersicht zeigt dieselbe Summe wie der Planer.
   const abgelegt = eintrag?.betrag
@@ -167,6 +218,11 @@ export function AblageKnoepfe<P>({ ablage, daten, eintrag, offen, onNeu, neuText
       <span className={`ablage-stand ${frei ? 'frei' : offen || rueck === 'fehler' ? 'ungespeichert' : ''}`} role="status" aria-live="polite">
         {frei ? 'freigegeben' : rueck === 'fehler' ? 'nicht übertragen – keine Verbindung zu PlanR' : offen ? 'nicht gespeichert' : `gespeichert${uhr ? ` ${uhr} Uhr` : ''}`}
       </span>
+      {umzug && umzug.nach === daten.nummer && (
+        <span className="ablage-stand" role="status" aria-live="polite">
+          Nummer {umzug.von} war in der Praxis schon vergeben. Dieser Plan hat jetzt die Nummer {umzug.nach}.
+        </span>
+      )}
       {frei ? (
         <button className="sekundaer" onClick={() => confirm('Freigabe zurücknehmen? Der Plan kann danach wieder geändert werden.') && ablage.zuruecknehmen(daten.nummer)}>
           Freigabe zurücknehmen

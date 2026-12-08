@@ -117,7 +117,7 @@ export default function App() {
             <span>{plan.nummer} · {rechnung.privat7Summe ? 'Eigenanteil' : 'Mehrkosten'}</span>
             <b>{euro(rechnung.mehrkosten + rechnung.privat7Summe)}</b>
           </div>
-          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} neuText="Neuer Plan" onLaden={oeffnen} />
+          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} onNummer={(nummer) => setPlan((p) => ({ ...p, nummer }))} neuText="Neuer Plan" onLaden={oeffnen} />
         </header>
         <Seitenleiste>
           <Pruefmodul positionen={pruefZeilen} hinweise={rechnung.hinweise} begruendung />

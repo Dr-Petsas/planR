@@ -115,3 +115,40 @@ describe('Neuer Plan aus der PlanR-Übersicht (?neu=1&ab=…)', () => {
     expect(neuLauf(4)).toBe(4)
   })
 })
+
+describe('Nächster freier Lauf der Praxis, wie PlanR ihn dem Planer nennt (Abgleich und jede Meldung)', () => {
+  it('der Planer zählt hinter der höchsten Nummer der Praxis weiter, auch ohne Übersicht', async () => {
+    vi.resetModules()
+    const s = await import('./stammdaten')
+    expect(s.neuLauf(1)).toBe(1)
+    // Browser ohne Planer-Daten: eigener Zähler 1, in der Praxis sind 1 bis 4 vergeben
+    s.merkeLauf(5)
+    expect(s.neuLauf(1)).toBe(5)
+    // der eigene Zähler gilt, wenn er weiter ist
+    expect(s.neuLauf(6)).toBe(6)
+    s.merkeLauf(9)
+    expect(s.neuLauf(7)).toBe(9)
+    // Unlesbares ändert nichts
+    s.merkeLauf('abc')
+    s.merkeLauf(-3)
+    s.merkeLauf(undefined)
+    expect(s.neuLauf(2)).toBe(9)
+  })
+})
+
+describe('Planer mit Auftrag „Neuer Plan“ geöffnet (?neu=1)', () => {
+  it('ohne Auftrag öffnet der Planer von selbst; mit Auftrag hat der neue Plan seine Nummer aus PlanR', async () => {
+    vi.resetModules()
+    vi.stubGlobal('window', { location: { href: 'https://planr.test/planer/kb/' } })
+    vi.stubGlobal('history', { state: null, replaceState: () => {} })
+    const ohne = await import('./stammdaten')
+    expect(ohne.neuAusAdresse()).toBeUndefined()
+    expect(ohne.mitNeuAuftrag()).toBe(false)
+    vi.resetModules()
+    vi.stubGlobal('window', { location: { href: 'https://planr.test/planer/kb/?neu=1&ab=7' } })
+    const mit = await import('./stammdaten')
+    expect(mit.neuAusAdresse()).toBeNull()
+    expect(mit.mitNeuAuftrag()).toBe(true)
+    vi.unstubAllGlobals()
+  })
+})

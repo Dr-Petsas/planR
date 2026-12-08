@@ -39,6 +39,11 @@ export interface PlanKarte {
   fallTitel?: string
   /** Was das Praxisprogramm zum Kassenstand gespeichert hat, wenn es mehr sagt als die Ampel (Text an der Ampel) */
   hinweis?: string
+  /**
+   * Eigene Kennung des Plans, vom Planer beim ersten Speichern vergeben. Zwei Pläne mit derselben Nummer, aber
+   * verschiedener Marke sind verschiedene Pläne (Nummer doppelt vergeben). Pläne aus älteren Planern haben keine.
+   */
+  marke?: string
 }
 
 /** Lauf 1 ist A001, 934 ist A934, 1000 ist B001. Clara-Nummern wie C002 bleiben unverändert. */
@@ -120,6 +125,7 @@ export function behandlerAusPlan(plan: unknown): string {
 
 const MODUL = /^[a-z0-9-]{1,40}$/
 const OEFFNEN = /^[a-zA-Z0-9=&%._-]{1,200}$/
+const MARKE = /^[A-Za-z0-9-]{8,40}$/
 export const DATEI_ID = /^[\w-]{1,40}$/
 
 export function tagVon(iso: string): string {
@@ -169,6 +175,7 @@ export function kartePrüfen(roh: unknown): PlanKarte | null {
   }
   const bezeichnung = String(e.bezeichnung ?? '').trim().slice(0, 80)
   if (bezeichnung) karte.bezeichnung = bezeichnung
+  if (typeof e.marke === 'string' && MARKE.test(e.marke)) karte.marke = e.marke
   return karte
 }
 
@@ -255,6 +262,79 @@ export function grabAnlegen(graeber: Grab[], karte: PlanKarte, jetzt = new Date(
   const grenze = new Date(jetzt.getTime() - GRAB_TAGE * 864e5).toISOString()
   const neu: Grab = { modul: karte.modul, nummer: karte.nummer, geaendert: karte.geaendert, am: jetzt.toISOString(), karte }
   return [neu, ...graeber.filter((g) => !(g.modul === karte.modul && g.nummer === karte.nummer) && g.am >= grenze)].slice(0, GRAB_HOECHSTENS)
+}
+
+/** Karte ohne Patient: so meldet sich der Startplan eines Planers (der Betrag kann schon Grundleistungen enthalten) */
+export const ohnePatient = (k: { patient?: unknown }): boolean => !String(k.patient ?? '').trim()
+
+/** Karte ohne Patient und ohne Betrag: nichts, was sich aufzuheben lohnt */
+export const leereKarte = (k: { patient?: unknown; betrag?: unknown }): boolean => ohnePatient(k) && !(Number(k.betrag) > 0)
+
+/**
+ * Nennen zwei Karten denselben Patienten? Beim Tippen wächst der Name (»Er«, »Erna«, »Erna Frisch«), die Felder
+ * kommen in beliebiger Reihenfolge (»Frisch«, »Erna Frisch«): Jedes Wort der kürzeren Angabe muss in der längeren
+ * als Wortanfang vorkommen. Eine Karte ohne Namen passt zu jeder.
+ */
+export function gleicherPatient(a: string, b: string): boolean {
+  const worte = (s: string) => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+  const x = worte(a), y = worte(b)
+  const [kurz, lang] = x.length <= y.length ? [x, y] : [y, x]
+  return kurz.every((w) => lang.some((l) => l.startsWith(w) || w.startsWith(l)))
+}
+
+/**
+ * Ersetzt die Meldung einen Plan, auf dem sie nicht aufbaut? Der Planer nennt den Stand, den er vor dem Speichern
+ * kannte (basis; leer beim ersten Speichern eines neuen Plans). Passt er nicht zum abgelegten Stand, ist es ein
+ * fremder Plan: die Nummer doppelt vergeben oder zwei Arbeitsplätze am selben Plan. Ältere Planer nennen keine
+ * Basis, dort entscheidet der Name des Patienten.
+ */
+export function ersetztFremden(da: PlanKarte, neu: PlanKarte, basis: unknown): boolean {
+  if (da.geaendert === neu.geaendert) return false
+  if (typeof basis === 'string') return basis !== da.geaendert
+  return !gleicherPatient(da.patient, neu.patient)
+}
+
+/**
+ * Ist die Meldung ein anderer Plan als der, der unter dieser Nummer schon liegt (in der Übersicht oder im
+ * Papierkorb)? Dann bekommt sie die Nummer nicht; ihr Planer nimmt die nächste freie. Jeder neue Plan trägt eine
+ * eigene Marke: Bei verschiedener Marke sind es verschiedene Pläne, und ein Plan mit Marke ist nie die Fortsetzung
+ * eines Plans ohne. Ohne Marke (ältere Planer) gilt nur, wer sich selbst als neu meldet (Basis leer).
+ */
+export function andererPlan(belegt: PlanKarte, neu: PlanKarte, basis: unknown): boolean {
+  if (belegt.geaendert === neu.geaendert) return false
+  if (neu.marke) return belegt.marke !== neu.marke
+  return basis === '' && !leereKarte(belegt)
+}
+
+/**
+ * Meldet sich der Startplan eines Planers unter einer vergebenen Nummer? Ein Browser ohne Planer-Daten öffnet mit
+ * der Startnummer (A001) und einem Plan ohne Patient; ältere Planer speichern ihn von selbst. Er ersetzt den
+ * abgelegten Plan nicht. Baut die Meldung auf dem abgelegten Stand auf (der Patient wurde bewusst herausgenommen),
+ * gilt sie wie jede andere.
+ */
+export function startplanAbweisen(da: PlanKarte, neu: PlanKarte, basis: unknown): boolean {
+  if (da.geaendert === neu.geaendert || basis === da.geaendert) return false
+  return (ohnePatient(neu) && !ohnePatient(da)) || (leereKarte(neu) && !leereKarte(da))
+}
+
+/** Ein Plan, den eine Meldung unter derselben Nummer ersetzt hat, ohne auf ihm aufzubauen: aufgehoben zum Zurückholen */
+export interface Ersetzt {
+  am: string
+  modul: string
+  nummer: string
+  karte: PlanKarte
+  /** Inhalt, wie ihn der Planer gespeichert hatte */
+  inhalt?: unknown
+  /** Die Meldung, die ihn ersetzt hat */
+  durch: { geaendert: string; basis?: string }
+}
+
+const ERSETZT_HOECHSTENS = 300
+
+/** Neueste zuerst; so lange aufgehoben wie der Papierkorb. */
+export function ersetztMerken(liste: Ersetzt[], neu: Ersetzt[], jetzt = new Date()): Ersetzt[] {
+  const grenze = new Date(jetzt.getTime() - GRAB_TAGE * 864e5).toISOString()
+  return [...neu, ...liste.filter((e) => e && typeof e.am === 'string' && e.am >= grenze)].slice(0, ERSETZT_HOECHSTENS)
 }
 
 /** Export-/Importdatei eines Plans. `plan` ist der Planinhalt genau so, wie ihn der Planer speichert. */

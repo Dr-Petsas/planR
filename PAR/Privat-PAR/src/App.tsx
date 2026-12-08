@@ -86,7 +86,7 @@ export default function App() {
               <div className="sub">Parodontitistherapie nach GOZ mit Analogleistungen</div>
             </div>
           </div>
-          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} neuText="Neuer Plan" onLaden={oeffnen}
+          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} onNummer={(nummer) => setPlan({ ...plan, nummer })} neuText="Neuer Plan" onLaden={oeffnen}
             extra={<VersandKnopf anschreiben={{ patient: plan.patient, praxis: einst.praxis, nummer: plan.nummer, betrag: rechnung.gesamt, thema: 'Parodontitisbehandlung' }} vorher={sichern} />} />
         </header>
         <Summenkopf gesamt={rechnung.gesamt} honorar={rechnung.honorar} labor={rechnung.material} laborName="Material" euro={euro} />

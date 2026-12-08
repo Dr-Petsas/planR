@@ -189,7 +189,7 @@ export default function App() {
             </div>
           </div>
           {implantate.length > 0 && <button className="sekundaer" onClick={implantologieExport} title="Implantatpositionen als Datei für den Implantologie-Planer exportieren">Für Implantologie exportieren</button>}
-          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} neuText="Neuer Kostenvoranschlag" onLaden={oeffnen}
+          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} onNummer={(nummer) => setPlan((p) => ({ ...p, nummer }))} neuText="Neuer Kostenvoranschlag" onLaden={oeffnen}
             extra={<VersandKnopf anschreiben={{ patient: plan.patient, praxis: einst.praxis, nummer: plan.nummer, betrag: kalk.gesamt, thema: 'Zahnersatz' }} vorher={sichern} />} />
         </header>
         <Summenkopf gesamt={kalk.gesamt} honorar={kalk.summeHonorar} labor={kalk.summeLaborNetto + kalk.mwst + kalk.summeMaterial} euro={euro} />

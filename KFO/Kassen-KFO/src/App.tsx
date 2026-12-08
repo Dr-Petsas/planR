@@ -89,7 +89,7 @@ export default function App() {
             <span>{plan.nummer} · Gesamtkosten</span>
             <b>{euro(rechnung.gesamt)}</b>
           </div>
-          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} neuText="Neuer Plan" onLaden={oeffnen} />
+          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} onNummer={(nummer) => setPlan({ ...plan, nummer })} neuText="Neuer Plan" onLaden={oeffnen} />
         </header>
         <Seitenleiste>
           <Pruefmodul positionen={pruefZeilen} eigene={rechnung.warnungen.map((text) => ({ stufe: 'warnung' as const, text }))} hinweise={rechnung.hinweise} />

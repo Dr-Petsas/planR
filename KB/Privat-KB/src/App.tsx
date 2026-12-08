@@ -85,7 +85,7 @@ export default function App() {
               <div className="sub">Schienentherapie und Funktionsdiagnostik nach GOZ</div>
             </div>
           </div>
-          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} neuText="Neuer Plan" onLaden={oeffnen}
+          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} onNummer={(nummer) => setPlan({ ...plan, nummer })} neuText="Neuer Plan" onLaden={oeffnen}
             extra={<VersandKnopf anschreiben={{ patient: plan.patient, praxis: einst.praxis, nummer: plan.nummer, betrag: rechnung.gesamt, thema: istUkps(plan.positionen) ? 'Unterkieferprotrusionsschiene' : 'Schienentherapie' }} vorher={sichern} />} />
         </header>
         <Summenkopf gesamt={rechnung.gesamt} honorar={rechnung.summeHonorar} labor={rechnung.summeLabor + rechnung.mwst} euro={euro} />

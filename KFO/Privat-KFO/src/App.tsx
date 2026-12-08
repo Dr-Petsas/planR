@@ -85,7 +85,7 @@ export default function App() {
               <div className="sub">Kieferorthopädie nach GOZ Abschnitt G</div>
             </div>
           </div>
-          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} neuText="Neuer Plan" onLaden={oeffnen}
+          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} onNummer={(nummer) => setPlan({ ...plan, nummer })} neuText="Neuer Plan" onLaden={oeffnen}
             extra={<VersandKnopf anschreiben={{ patient: plan.patient, praxis: einst.praxis, nummer: plan.nummer, betrag: rechnung.gesamt, thema: 'Kieferorthopädie' }} vorher={sichern} />} />
         </header>
         <Summenkopf gesamt={rechnung.gesamt} honorar={rechnung.summeHonorar} labor={rechnung.summeLabor + rechnung.summeMehr} euro={euro} />

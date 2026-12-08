@@ -168,7 +168,7 @@ export default function App() {
               <div className="sub">Kostenvoranschlag Implantologie · GOZ, GOÄ &amp; Analog</div>
             </div>
           </div>
-          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} neuText="Neuer Kostenvoranschlag" onLaden={oeffnen}
+          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} onNummer={(nummer) => setPlan((p) => ({ ...p, nummer }))} neuText="Neuer Kostenvoranschlag" onLaden={oeffnen}
             extra={<VersandKnopf anschreiben={{ patient: plan.patient, praxis: einst.praxis, nummer: plan.nummer, betrag: kalk.gesamt, thema: 'Implantologie' }} vorher={sichern} />} />
         </header>
         <Summenkopf gesamt={kalk.gesamt} honorar={kalk.summeGoz + kalk.summeGoae} labor={kalk.summeLaborNetto + kalk.summeMaterialNetto + kalk.mwst} euro={euro} />

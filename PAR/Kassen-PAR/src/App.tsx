@@ -121,7 +121,7 @@ export default function App() {
             PW {punktwert.wert.toFixed(4).replace('.', ',')} €{punktwert.geprueft ? '' : ' (ungeprüft)'}
           </span>
           <span className="kopf-summe">{euro(summe)}</span>
-          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} neuText="Neuer Fall" onLaden={oeffnen} />
+          <AblageKnoepfe ablage={ablage} daten={daten} eintrag={eintrag} offen={offen} onNeu={() => neu()} onNummer={(nummer) => setFall((f) => ({ ...f, nummer }))} neuText="Neuer Fall" onLaden={oeffnen} />
         </div>
       </header>
 
