@@ -3,6 +3,7 @@ import { ZENTRALE_PRAXIS_KEY, merkeLauf, mitNeuAuftrag } from './stammdaten'
 import { arztUebernehmen } from './arzt'
 import { zentralAbgleich } from './zentral'
 import { KONTO_ID, MANDANT_ID, kontoWechsel } from './mandant'
+import { PDF_RAHMEN, abgleichMelden } from './abgleichStand'
 
 /**
  * Ablage gespeicherter Pläne mit Freigabe-Status (im Browser, localStorage).
@@ -194,19 +195,23 @@ const hubAdresse = () => (typeof location === 'undefined' ? 'http://127.0.0.1:51
 /** Praxiskopf vom Server holen; beim ersten neuen Stand einmal neu laden, damit die Planer-Einstellungen ihn übernehmen. */
 function praxisAbgleichen() {
   if (typeof fetch !== 'function' || typeof localStorage === 'undefined' || typeof location === 'undefined') return
+  // Das PDF im unsichtbaren Rahmen wartet, bis Praxiskopf und Unterschrift da sind (abgleichStand.ts).
+  abgleichMelden('praxis', 'offen')
   fetch(hubAdresse().replace(/\/plaene$/, '/praxisdaten'), { cache: 'no-store', credentials: 'include' })
     .then((r) => (r.ok ? r.json() : null))
     .then((d: { praxis?: Record<string, string>; arzt?: { name?: unknown; signatur?: unknown } } | null) => {
-      void arztUebernehmen(d?.arzt)
-      if (!d?.praxis || !Object.keys(d.praxis).length) return
+      const arzt = arztUebernehmen(d?.arzt).catch(() => undefined)
+      const durch = () => void arzt.then(() => abgleichMelden('praxis', d ? 'fertig' : 'fehler'))
+      if (!d?.praxis || !Object.keys(d.praxis).length) return durch()
       const neu = JSON.stringify(d.praxis)
-      if (localStorage.getItem(ZENTRALE_PRAXIS_KEY) === neu) return
+      if (localStorage.getItem(ZENTRALE_PRAXIS_KEY) === neu) return durch()
       localStorage.setItem(ZENTRALE_PRAXIS_KEY, neu)
-      if (sessionStorage.getItem(ZENTRALE_PRAXIS_KEY)) return
+      if (sessionStorage.getItem(ZENTRALE_PRAXIS_KEY)) return durch()
       sessionStorage.setItem(ZENTRALE_PRAXIS_KEY, '1')
+      // bleibt 'offen': die Seite lädt neu und gleicht dann noch einmal ab
       location.reload()
     })
-    .catch(() => {})
+    .catch(() => abgleichMelden('praxis', 'fehler'))
 }
 praxisAbgleichen()
 
@@ -256,6 +261,9 @@ async function abgleichHolen<P>(modul: string): Promise<{ geloescht: { nummer: s
 
 /** `?plan=<nummer>` aus der PlanR-Übersicht */
 const angefragt = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('plan') ?? '').trim().slice(0, 80)
+// Das PDF im unsichtbaren Rahmen wartet, bis der angefragte Plan aus der Übersicht offen ist: Ein Browser ohne
+// Planer-Daten zeigt bis dahin den leeren Startplan, und der kann dieselbe Nummer tragen (A001).
+if (angefragt) abgleichMelden('plan', 'offen')
 
 /** Gespeicherter Stand eines Plans aus der PlanR-Übersicht (gemeldet aus einem anderen Browser) */
 async function inhaltHolen<P>(modul: string, nummer: string): Promise<AblageEintrag<P> | null> {
@@ -285,6 +293,8 @@ export function angefragtUebernehmen<P>(liste: AblageEintrag<P>[], e: AblageEint
 }
 
 function anfrageErledigt() {
+  // Im unsichtbaren Rahmen fürs PDF bleibt `?plan=` stehen: Lädt ein Abgleich die Seite neu, öffnet sie denselben Plan wieder.
+  if (PDF_RAHMEN) return
   const u = new URL(location.href)
   u.searchParams.delete('plan')
   history.replaceState(history.state, '', u.toString())
@@ -496,9 +506,14 @@ export function useAblage<P>(key: string): Ablage<P> {
   const geoeffnet = useCallback(() => {
     setAnfrage(null)
     anfrageErledigt()
+    abgleichMelden('plan', 'fertig')
   }, [])
   useEffect(() => {
-    if (anfrage?.bereit && !liste.some((e) => e.nummer === anfrage.nummer)) geoeffnet()
+    if (anfrage?.bereit && !liste.some((e) => e.nummer === anfrage.nummer)) {
+      geoeffnet()
+      // Den angefragten Plan gibt es in der Übersicht nicht (oder sie war nicht erreichbar).
+      abgleichMelden('plan', 'fehler')
+    }
   }, [anfrage, liste, geoeffnet])
 
   return { liste, eintrag, speichern, freigeben, zuruecknehmen, loeschen, zuOeffnen, geoeffnet, freierLauf: freierLauf || undefined, umgezogen: umgezogen.length ? umgezogen : undefined }

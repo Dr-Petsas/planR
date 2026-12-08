@@ -37,6 +37,8 @@ const SAETZE = {
     'arbeitDialog.ts', 'arbeitFenster.ts', 'PlanrZurueck.tsx', 'components/Handy.tsx', 'components/Summenkopf.tsx',
     'planKi.ts', 'planKi.pruef.test.ts', 'pruefung.ts', 'kiProbe.ts', 'kiMatrix.ts', 'components/Pruefmodul.tsx', 'rechnungGliederung.ts',
     'arbeitClient.ts', 'arbeitClient.test.ts', 'components/KiZeile.tsx',
+    // Stand der Abgleiche beim Öffnen: darauf wartet das PDF im unsichtbaren Rahmen (Übersicht, PDF vom Server)
+    'abgleichStand.ts', 'abgleichStand.test.ts',
   ],
   ablage: ['ablage.ts', 'ablage.test.ts', 'zentral.ts', 'zentral.test.ts', 'components/Ablage.tsx', 'arzt.ts', 'components/Arztstempel.tsx'],
   befund: ['befund01.ts', 'befund01.test.ts', 'components/Befundleiste.tsx'],

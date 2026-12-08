@@ -63,6 +63,7 @@ import {
 import { funnelAuswerten, funnelBuchen, istFunnelSchritt, type FunnelDatei, type FunnelSchritt } from './funnel.ts'
 import { rahmenToken, sitzungsCookie } from './sitzungsCookie.ts'
 import { entwurfBetrag, rechnungLaden } from './entwurfBetrag.ts'
+import { PDF_ANLAUF_MS, PDF_COOKIE, PDF_FRIST_MS, PDF_GILT_MS, PdfAuftraege, browserStarten, pdfDarfLesen, pdfEinstellung, pdfPruefen, pdfSeite, planerAdresse, type PdfEinstellung, type PdfMeldung } from './pdfRender.ts'
 
 // Plan, HKP und Befund ins Praxisprogramm: die Bridge sichert und prüft dabei ganze Tabellen (große Praxis: über eine Minute).
 const SCHREIB_MS = 270_000
@@ -79,6 +80,17 @@ type PdfVermerk = { stand: string; dateiname: string; am: string; groesse: numbe
 const pdfVermerkeLesen = async (m: string) => {
   const roh = await jsonLesen<unknown>(`${PDF_ORDNER(m)}/vermerke.json`, {})
   return (roh && typeof roh === 'object' && !Array.isArray(roh) ? roh : {}) as Record<string, PdfVermerk>
+}
+/** PDF eines Plans ablegen und vermerken, für welchen Stand des Plans es gilt. Nur innerhalb von `exklusiv`. */
+async function pdfAblegen(m: string, modul: string, nummer: string, stand: string, dateiname: string, inhalt: Buffer) {
+  const datei = PDF_DATEI(m, modul, nummer)
+  await mkdir(PDF_ORDNER(m), { recursive: true })
+  await writeFile(`${datei}.tmp`, inhalt)
+  await rename(`${datei}.tmp`, datei)
+  await jsonSchreiben(`${PDF_ORDNER(m)}/vermerke.json`, {
+    ...await pdfVermerkeLesen(m),
+    [schluessel(modul, nummer)]: { stand, dateiname, am: new Date().toISOString(), groesse: inhalt.length },
+  })
 }
 /** Pickadoc-Praxis → Mandant, Benutzer → DS-Win-Praxen (anmeldung.ts) */
 const ZUGAENGE = `${ORDNER}/zugaenge.json`
@@ -207,7 +219,11 @@ const eingangLesen = async (m: string) => {
 // ---------- Anmeldung und Sitzung ----------
 
 /** Wer fragt: Pickadoc-Konto, sein PlanR-Mandant und die DS-Win-Praxen, die er sieht (null = alle) */
-interface Wer { konto: Konto; mandant: string; register: string; praxen: number[] | null; haupt: number; ort?: string; sudo?: string }
+interface Wer {
+  konto: Konto; mandant: string; register: string; praxen: number[] | null; haupt: number; ort?: string; sudo?: string
+  /** Browser ohne Fenster, der das PDF eines Plans baut (pdfRender.ts): kein Benutzer, liest nur für diesen einen Plan */
+  pdf?: true
+}
 
 /** Der Browser merkt sich hier die Bridge, die auf seinem PC läuft (Demo-PC, Einzelplatz) */
 const ORT_COOKIE = 'planr_ort'
@@ -261,7 +277,32 @@ function sitzungsToken(req: IncomingMessage): string {
   return rahmenToken(req.headers['x-planr-sitzung']) || cookieWert(req.headers.cookie, SITZUNG_COOKIE)
 }
 
+/** Laufende PDF-Aufträge an den Browser ohne Fenster (pdfRender.ts) */
+const pdfAuftraege = new PdfAuftraege()
+
+/**
+ * Anfrage des Browsers ohne Fenster, der gerade das PDF eines Plans baut: Sein Cookie ist ein Auftrag für genau
+ * einen Plan, kein Praxis-Zugang. undefined = kein (gültiger) Auftrag, es gilt die gewöhnliche Anmeldung;
+ * null = Auftrag da, aber diese Anfrage steht ihm nicht zu.
+ */
+async function pdfWer(req: IncomingMessage): Promise<Wer | null | undefined> {
+  const a = pdfAuftraege.finden(cookieWert(req.headers.cookie, PDF_COOKIE))
+  if (!a) return undefined
+  const [url, query = ''] = String(req.url ?? '').split('?')
+  if (!pdfDarfLesen(a, req.method ?? 'GET', url, new URLSearchParams(query))) return null
+  const w = await werFuerClient(a.clientId)
+  if (!w || w.mandant !== a.mandant) return null
+  return {
+    ...w, pdf: true,
+    konto: { uid: '', email: '', name: 'PDF', clientId: a.clientId, role: '', admin: false },
+    // Praxisverbund: Kopf und Sicht der Praxis, zu der der Plan gehört
+    praxen: a.praxis === undefined ? w.praxen : [a.praxis],
+  }
+}
+
 async function werIst(req: IncomingMessage): Promise<Wer | null> {
+  const pdf = await pdfWer(req)
+  if (pdf !== undefined) return pdf
   const sudoToken = cookieWert(req.headers.cookie, SUDO_COOKIE)
   const normal = sitzungsToken(req)
   const s = await sitzungExklusiv(async (liste) => (sudoToken && sitzungFinden(liste, sudoToken)) || (normal && sitzungFinden(liste, normal)) || null)
@@ -2666,16 +2707,8 @@ async function versandEndpunkt(req: IncomingMessage, res: ServerResponse, url: s
       const k = (await dateiLesen(w.mandant)).find((x) => MIT_VERSAND.has(x.modul) && x.nummer === nummer && sichtbar(w, x))
       if (!k) return json(res, 404, { ok: false })
       const stand = (await inhalteLesen(w.mandant))[schluessel(k.modul, k.nummer)]?.geaendert ?? k.geaendert
-      const datei = PDF_DATEI(w.mandant, k.modul, k.nummer)
-      const inhalt = Buffer.from(base64, 'base64')
-      await mkdir(PDF_ORDNER(w.mandant), { recursive: true })
-      await writeFile(`${datei}.tmp`, inhalt)
-      await rename(`${datei}.tmp`, datei)
       const dateiname = String(b.dateiname ?? '').replace(/[^\w .()-]/g, '_').slice(0, 120) || `${k.nummer}.pdf`
-      await jsonSchreiben(`${PDF_ORDNER(w.mandant)}/vermerke.json`, {
-        ...await pdfVermerkeLesen(w.mandant),
-        [schluessel(k.modul, k.nummer)]: { stand, dateiname: dateiname.endsWith('.pdf') ? dateiname : `${dateiname}.pdf`, am: new Date().toISOString(), groesse: inhalt.length },
-      })
+      await pdfAblegen(w.mandant, k.modul, k.nummer, stand, dateiname.endsWith('.pdf') ? dateiname : `${dateiname}.pdf`, Buffer.from(base64, 'base64'))
       json(res, 200, { ok: true, stand })
     })
   }
@@ -3026,6 +3059,106 @@ async function internPvs(req: IncomingMessage, res: ServerResponse, url: string,
  * POST /api/intern/plan?clientId= { modul, nummer, plan, betrag, pvs?, basis }   geänderter Plan; basis = Stand, auf dem die Änderung fußt
  * POST /api/intern/plan/loeschen · /api/intern/plan/zurueck { modul, nummer }
  */
+/** So lange wartet /api/intern/plan/pdf auf den Bau; MAS selbst wartet 20 Sekunden auf die Antwort. */
+const PDF_WARTEN_MS = Math.max(0, Number(process.env.PLANR_PDF_WARTEN_MS ?? '') || 15_000)
+type PdfErgebnis = { ok: true } | { ok: false; meldung: string }
+/** Je Plan läuft höchstens ein Browser; alle Läufe nacheinander, damit der Server nicht mehrere Browser zugleich trägt. */
+const pdfLaeufe = new Map<string, Promise<PdfErgebnis>>()
+let pdfKette: Promise<unknown> = Promise.resolve()
+
+/**
+ * PDF eines Plans auf dem Server bauen (pdfRender.ts) und ablegen. null = hier nicht eingerichtet oder kein Planer
+ * mit „Versenden“: dann bleibt alles wie bisher.
+ */
+function pdfErzeugen(w: Wer, modul: string, nummer: string): Promise<PdfErgebnis> | null {
+  const e = pdfEinstellung()
+  if (!e || !MIT_VERSAND.has(modul) || !planerAdresse(e, modul, nummer)) return null
+  const key = `${w.mandant}|${schluessel(modul, nummer)}`
+  const laeuft = pdfLaeufe.get(key)
+  if (laeuft) return laeuft
+  const lauf = pdfKette.then(() => pdfLauf(e, w, modul, nummer)).catch((err): PdfErgebnis => {
+    console.log(`[pdf] ${modul} ${nummer}: ${err instanceof Error ? err.message : String(err)}`)
+    return { ok: false, meldung: '' }
+  })
+  pdfKette = lauf
+  pdfLaeufe.set(key, lauf)
+  void lauf.finally(() => { if (pdfLaeufe.get(key) === lauf) pdfLaeufe.delete(key) })
+  return lauf
+}
+
+const planStand = async (m: string, k: PlanKarte) => (await inhalteLesen(m))[schluessel(k.modul, k.nummer)]?.geaendert ?? k.geaendert
+
+async function pdfLauf(e: PdfEinstellung, w: Wer, modul: string, nummer: string): Promise<PdfErgebnis> {
+  const m = w.mandant
+  const karte = (await dateiLesen(m)).find((k) => k.modul === modul && k.nummer === nummer && k.status !== 'verworfen')
+  if (!karte) return { ok: false, meldung: 'Plan nicht gefunden.' }
+  const stand = await planStand(m, karte)
+  // Inzwischen aktuell: ein früherer Lauf oder der Planer der Praxis war schneller.
+  if ((await pdfVermerkeLesen(m))[schluessel(modul, nummer)]?.stand === stand) return { ok: true }
+  const { auftrag, meldung } = pdfAuftraege.neu({ clientId: w.konto.clientId, mandant: m, modul, nummer, stand, betrag: Number(karte.betrag) || 0, ...(karte.praxis === undefined ? {} : { praxis: karte.praxis }) })
+  const beginn = Date.now()
+  let antwort: PdfMeldung | null = null
+  const browser = await browserStarten(e, `${e.adresse}/api/pdf-render?t=${auftrag.token}`)
+  try {
+    antwort = await Promise.race([
+      meldung,
+      new Promise<null>((r) => setTimeout(() => r(null), Math.min(PDF_FRIST_MS, PDF_GILT_MS))),
+      // Bricht der Browser ab, startet er nicht oder endet er, nachdem er die Seite geholt hat, kommt nichts mehr;
+      // eine eben abgeschickte Meldung hat noch einen Moment. Endet der gestartete Prozess ohne Fehler, BEVOR jemand
+      // die Seite geholt hat, kann ein zweiter übernommen haben (Edge unter Windows): Holt der die Seite bald, wird
+      // weiter auf das Blatt gewartet.
+      browser.ende.then((wie) => new Promise<null>((r) => {
+        if (wie === 'fehler' || auftrag.geoeffnet) return void setTimeout(() => r(null), 500)
+        setTimeout(() => { if (!auftrag.geoeffnet) r(null) }, PDF_ANLAUF_MS)
+      })),
+    ])
+  } finally {
+    pdfAuftraege.schliessen(auftrag.token)
+    // Aufräumen läuft nebenher: Das Blatt ist da, die Antwort wartet nicht auf das Ende des Browsers.
+    void browser.beenden().catch(() => undefined)
+  }
+  const p = pdfPruefen(auftrag, antwort)
+  if (!p.ok) {
+    console.log(`[pdf] ${modul} ${nummer}: nicht übernommen (${antwort ? p.grund : 'keine Meldung'}${antwort?.fehler ? `: ${String(antwort.fehler).slice(0, 200)}` : ''}${p.grund === 'abgleich' ? `: ${String(antwort?.abgleich)}` : ''}${p.grund === 'summe' ? `: ${String(antwort?.betrag)} statt ${auftrag.betrag}` : ''})`)
+    return { ok: false, meldung: p.meldung }
+  }
+  return exklusiv(async (): Promise<PdfErgebnis> => {
+    // Das Blatt gilt nur für den Stand, mit dem der Lauf begann.
+    const jetzt = (await dateiLesen(m)).find((k) => k.modul === modul && k.nummer === nummer && k.status !== 'verworfen')
+    if (!jetzt || await planStand(m, jetzt) !== stand) return { ok: false, meldung: 'Der Plan wurde eben noch geändert. Bitte gleich noch einmal.' }
+    await pdfAblegen(m, modul, nummer, stand, p.dateiname, p.inhalt)
+    console.log(`[pdf] ${modul} ${nummer}: auf dem Server erstellt (${Math.round(p.inhalt.length / 1024)} kB, ${((Date.now() - beginn) / 1000).toFixed(1)} s)`)
+    return { ok: true }
+  })
+}
+
+/**
+ * Für den Browser ohne Fenster. GET ?t=<Auftrag>: die Seite mit dem Planer im Rahmen (je Auftrag einmal), der
+ * Auftrag geht als Cookie mit. POST fertig: das Blatt aus dem Planer.
+ */
+async function pdfRenderEndpunkt(req: IncomingMessage, res: ServerResponse, url: string, query: string) {
+  res.setHeader('Cache-Control', 'no-store')
+  if (url === '/api/pdf-render') {
+    const a = req.method === 'GET' ? pdfAuftraege.oeffnen(new URLSearchParams(query).get('t') ?? '') : null
+    const e = pdfEinstellung()
+    const planer = a && e ? planerAdresse(e, a.modul, a.nummer) : null
+    if (!a || !planer) return json(res, 404, { ok: false })
+    res.statusCode = 200
+    res.setHeader('Content-Type', 'text/html; charset=utf-8')
+    res.setHeader('Referrer-Policy', 'no-referrer')
+    res.setHeader('Set-Cookie', `${PDF_COOKIE}=${a.token}; Path=/; Max-Age=${Math.ceil(PDF_GILT_MS / 1000)}; HttpOnly; SameSite=Lax${sicher(req)}`)
+    return void res.end(pdfSeite(planer))
+  }
+  if (req.method !== 'POST' || !eigeneSeite(req)) return json(res, 403, { ok: false })
+  const token = cookieWert(req.headers.cookie, PDF_COOKIE)
+  if (!pdfAuftraege.finden(token)) return json(res, 404, { ok: false })
+  let b: PdfMeldung
+  try { b = JSON.parse(await lesenBody(req, 25_000_000)) as PdfMeldung } catch { return json(res, 400, { ok: false }) }
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return json(res, 400, { ok: false })
+  const ok = pdfAuftraege.melden(token, b)
+  json(res, ok ? 200 : 409, { ok })
+}
+
 async function internPlaene(req: IncomingMessage, res: ServerResponse, url: string, query: string) {
   res.setHeader('Cache-Control', 'no-store')
   const soll = Buffer.from(masSchluessel())
@@ -3051,9 +3184,22 @@ async function internPlaene(req: IncomingMessage, res: ServerResponse, url: stri
     const nummer = q.get('nummer') ?? ''
     const karte = (await dateiLesen(m)).find((k) => k.modul === modul && k.nummer === nummer && k.status !== 'verworfen')
     if (!karte) return json(res, 404, { ok: false, meldung: 'Plan nicht gefunden.' })
-    const v = (await pdfVermerkeLesen(m))[schluessel(modul, nummer)]
+    let v = (await pdfVermerkeLesen(m))[schluessel(modul, nummer)]
+    let stand = await planStand(m, karte)
+    if (v?.stand !== stand) {
+      // Kein PDF oder älter als der Plan (Clara hat ihn geändert, kein Browser war offen): PlanR baut es selbst.
+      // MAS wartet 20 Sekunden auf die Antwort; dauert es länger, läuft der Bau weiter und die nächste Frage trifft das fertige PDF.
+      const lauf = pdfErzeugen(w, modul, nummer)
+      if (lauf) {
+        const r = await Promise.race([lauf, new Promise<null>((fertig) => setTimeout(() => fertig(null), PDF_WARTEN_MS))])
+        if (!r) return json(res, 409, { ok: false, laeuft: true, meldung: 'Das PDF wird gerade erstellt. Bitte in einem Moment noch einmal.' })
+        if (!r.ok && r.meldung) return json(res, 409, { ok: false, meldung: r.meldung })
+        v = (await pdfVermerkeLesen(m))[schluessel(modul, nummer)]
+        const jetzt = (await dateiLesen(m)).find((k) => k.modul === modul && k.nummer === nummer && k.status !== 'verworfen')
+        if (jetzt) stand = await planStand(m, jetzt)
+      }
+    }
     if (!v) return json(res, 409, { ok: false, meldung: 'Von diesem Plan liegt noch kein PDF vor. Bitte den Plan einmal in PlanR öffnen.' })
-    const stand = (await inhalteLesen(m))[schluessel(modul, nummer)]?.geaendert ?? karte.geaendert
     const aktuell = v.stand === stand
     if (q.get('nur') === 'stand' || !aktuell) return json(res, 200, { ok: true, dateiname: v.dateiname, stand: v.stand, aktuell })
     const inhalt = await readFile(PDF_DATEI(m, modul, nummer)).catch(() => null)
@@ -3098,6 +3244,8 @@ async function internPlaene(req: IncomingMessage, res: ServerResponse, url: stri
     }
     console.log(`[plaene] Clara hat ${modul} ${nummer} geändert`)
     json(res, 200, { ok: true, stand: jetzt })
+    // Das PDF ist jetzt älter als der Plan: gleich neu bauen, dann liegt es bereit, wenn Clara den Plan verschickt.
+    void pdfErzeugen(w, modul, nummer)?.catch(() => undefined)
   })
 }
 
@@ -4699,6 +4847,7 @@ export function plaeneMiddleware(req: IncomingMessage, res: ServerResponse, next
     return void internPlaene(req, res, url, query).catch(fehler500(res))
   }
   if (url === '/api/intern/kunden') return void internKunden(req, res).catch(fehler500(res))
+  if (url === '/api/pdf-render' || url === '/api/pdf-render/fertig') return void pdfRenderEndpunkt(req, res, url, query).catch(fehler500(res))
   if (url === '/api/befund/link' || url.startsWith('/api/befund/link/')) return void befundLinkEndpunkt(req, res, url, query).catch(fehler500(res))
   if (!url.startsWith('/api/')) return next()
   kopf(res, herkunft(req))
@@ -4850,7 +4999,8 @@ function angemeldetWeiter(req: IncomingMessage, res: ServerResponse, url: string
     // Abgleich für einen Planer: gelöschte Pläne und importierte Pläne seines Moduls
     const modul = q.get('modul') ?? ''
     exklusiv(async () => {
-      if (ENTWURF_PLANER[modul]) await entwuerfeAbholen(w)
+      // Der Browser ohne Fenster (PDF) liest nur: Entwürfe holt erst ein Arbeitsplatz der Praxis ab.
+      if (ENTWURF_PLANER[modul] && !w.pdf) await entwuerfeAbholen(w)
       const [graeber, eingang] = await Promise.all([graeberLesen(m), eingangLesen(m)])
       // Nächster freier Lauf der Praxis: Der Planer beginnt damit, statt mit dem Zähler seines Browsers.
       const lauf = MODUL_RE.test(modul) && modul !== 'hkp' ? (await freierLauf(m, modul, undefined, graeber, eingang)).lauf : undefined

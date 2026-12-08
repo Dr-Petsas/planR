@@ -5,6 +5,8 @@
  *
  * Der Praxiskopf (`praxis`) gehört nicht dazu – er kommt je Praxis-Nummer eigens vom Server.
  */
+import { OHNE_NUTZER, abgleichMelden } from './abgleichStand'
+
 export interface ZentralStand { mandant: string; v: number; einst: Record<string, unknown> | null; zeit?: string; von?: string }
 export interface ZentralMerker { mandant: string; v: number; kern: string }
 export type Schritt = 'nichts' | 'merken' | 'hoch' | 'runter' | 'fragen'
@@ -103,6 +105,8 @@ export function zentralAbgleich(modul: string, adresse: string, lesen: () => { k
   if (typeof fetch !== 'function' || typeof localStorage === 'undefined' || typeof document === 'undefined') return
   const hier = lesen()
   if (!hier) return
+  // Erster Takt: der Abgleich steht aus, das PDF im unsichtbaren Rahmen wartet darauf (abgleichStand.ts).
+  if (!laeufe.has(modul)) abgleichMelden('einstellungen', 'offen')
   const lauf = laeufe.get(modul) ?? { ersteRunde: true, laeuft: false, gefragt: '', zuletzt: 0, lokalZuletzt: '' }
   laeufe.set(modul, lauf)
   if (lauf.laeuft) return
@@ -125,10 +129,13 @@ export function zentralAbgleich(modul: string, adresse: string, lesen: () => { k
       merkerSetzen(modul, { mandant: d.mandant ?? mandant, v: d.v, kern: lokal }, speicher)
     } else lauf.zuletzt = 0 // Konflikt oder Netz: gleich noch einmal abgleichen
   }
+  // Was dieser Takt für das PDF im unsichtbaren Rahmen heißt: 'offen', solange die Seite neu lädt oder neu entscheidet.
+  let lage: 'fertig' | 'offen' | 'frage' | 'fehler' = 'fertig'
   const runter = (s: ZentralStand, neuLaden: boolean) => {
     if (!s.einst) return
     // Zwischenzeitlich hier weitergeändert? Dann nichts überschreiben – der nächste Takt entscheidet neu.
-    if (lesen()?.roh !== hier.roh) { lauf.zuletzt = 0; return }
+    if (lesen()?.roh !== hier.roh) { lauf.zuletzt = 0; lage = 'offen'; return }
+    if (neuLaden) lage = 'offen'
     try { localStorage.setItem(`${hier.key}.vor-zentral`, hier.roh) } catch { /* Sicherung ist Zugabe */ }
     localStorage.setItem(hier.key, JSON.stringify(uebernommen(lokalEinst, s.einst)))
     merkerSetzen(modul, { mandant: s.mandant, v: s.v, kern: kern(s.einst) }, speicher)
@@ -138,9 +145,9 @@ export function zentralAbgleich(modul: string, adresse: string, lesen: () => { k
 
   void (async () => {
     const r = await fetch(`${adresse}?modul=${encodeURIComponent(modul)}&pm=${encodeURIComponent(speicher)}`, { cache: 'no-store', credentials: 'include' })
-    if (!r.ok) return
+    if (!r.ok) { lage = 'fehler'; return }
     const s = await r.json() as ZentralStand
-    if (typeof s.mandant !== 'string' || !Number.isInteger(s.v)) return
+    if (typeof s.mandant !== 'string' || !Number.isInteger(s.v)) { lage = 'fehler'; return }
     const merker = merkerLesen(modul, speicher)
     // Erster Kontakt eines Konto-Speichers mit seiner Praxis: Deren Stand gilt, ohne Rückfrage.
     const neuHier = speicher !== 'standard' && speicher === s.mandant && merker?.mandant !== s.mandant
@@ -148,17 +155,32 @@ export function zentralAbgleich(modul: string, adresse: string, lesen: () => { k
     const ersteRunde = lauf.ersteRunde
     lauf.ersteRunde = false
     if (schritt === 'merken') merkerSetzen(modul, { mandant: s.mandant, v: s.v, kern: lokal }, speicher)
-    else if (schritt === 'hoch') await hoch(s.v, s.mandant)
+    else if (OHNE_NUTZER) {
+      // Browser ohne Fenster auf dem PlanR-Server (PDF für Clara): Es gilt der Stand der Praxis, ohne Rückfrage.
+      // Hochgeladen wird von dort nichts – was hier abweicht, sind nur die mitgelieferten Vorgaben.
+      if (schritt === 'runter' || schritt === 'fragen') {
+        if (bremse(modul)) runter(s, true)
+        else lage = 'fehler'
+      }
+    } else if (schritt === 'hoch') await hoch(s.v, s.mandant)
     else if (schritt === 'runter') {
       if ((ersteRunde || document.hidden) && bremse(modul)) runter(s, true)
-      else if (lauf.gefragt !== `r${s.v}`) {
-        lauf.gefragt = `r${s.v}`
-        hinweis(`Die Einstellungen der Praxis wurden an einem anderen Platz geändert${s.von ? ` (${s.von}${wann(s.zeit) ? `, ${wann(s.zeit)}` : ''})` : ''}.`,
-          [{ titel: 'Jetzt übernehmen', haupt: true, tun: () => runter(s, true) }])
+      else {
+        // Der Hinweis steht (oder stand schon) am Bildschirm: bis zur Übernahme gelten hier andere Zahlen als in der Praxis.
+        lage = 'frage'
+        if (lauf.gefragt !== `r${s.v}`) {
+          lauf.gefragt = `r${s.v}`
+          hinweis(`Die Einstellungen der Praxis wurden an einem anderen Platz geändert${s.von ? ` (${s.von}${wann(s.zeit) ? `, ${wann(s.zeit)}` : ''})` : ''}.`,
+            [{ titel: 'Jetzt übernehmen', haupt: true, tun: () => runter(s, true) }])
+        }
       }
     } else if (schritt === 'fragen' && neuHier) {
       if (bremse(modul)) runter(s, true)
-    } else if (schritt === 'fragen' && lauf.gefragt !== `f${s.v}:${lokal.length}`) {
+      else lage = 'frage'
+    } else if (schritt === 'fragen') {
+      // Die Rückfrage steht (oder stand schon) am Bildschirm: bis zur Antwort gelten hier andere Zahlen als in der Praxis.
+      lage = 'frage'
+      if (lauf.gefragt === `f${s.v}:${lokal.length}`) return
       lauf.gefragt = `f${s.v}:${lokal.length}`
       const stand = s.v > 0 && s.von ? ` (zuletzt geändert von ${s.von}${wann(s.zeit) ? ` am ${wann(s.zeit)}` : ''})` : ''
       hinweis(`Für diese Praxis sind andere Einstellungen hinterlegt${stand} als an diesem Platz. Welche sollen für die ganze Praxis gelten?`, [
@@ -166,5 +188,8 @@ export function zentralAbgleich(modul: string, adresse: string, lesen: () => { k
         { titel: 'Die von diesem Platz', tun: () => { void hoch(s.v, s.mandant).catch(() => undefined) } },
       ])
     }
-  })().catch(() => undefined).finally(() => { lauf.laeuft = false })
+  })().catch(() => { lage = 'fehler' }).finally(() => {
+    lauf.laeuft = false
+    abgleichMelden('einstellungen', lage)
+  })
 }

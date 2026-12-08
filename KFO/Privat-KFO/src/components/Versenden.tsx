@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { EMAIL, emlEntwurf, mailEntwurf, mailfensterOeffnen, pdfDateiname, versandAdresse, type Anschreiben } from '../versand'
 import { herunterladen, pdfAusVorschau } from '../pdf'
+import { abgleichLage } from '../abgleichStand'
 
 const FENSTER: CSSProperties = {
   width: 'min(480px, 94vw)', padding: 0, border: '1px solid #ddd', borderRadius: 12,
@@ -33,6 +34,8 @@ const nadinePraxis = () => (nadineWeg ??= fetch(versandAdresse(), { credentials:
   .then(async (r) => r.ok && ((await r.json()) as { weg?: string }).weg === 'nadine')
   .catch(() => false))
 const PDF_RUHE_MS = 6000
+/** So lange wartet das PDF im unsichtbaren Rahmen höchstens auf Praxiskopf, Einstellungen der Praxis und den Plan */
+const PDF_ABGLEICH_MS = 12_000
 
 async function vermerk(nummer: string, modul: string, an: string) {
   await fetch(versandAdresse('/vermerk'), {
@@ -75,12 +78,17 @@ export function VersandKnopf({ anschreiben, vorher, seiten }: {
 
   const blaetterHolen = () => seiten ? seiten() : [...document.querySelectorAll<HTMLElement>('.vorschau .kv-blatt')]
 
-  /** Aus der Übersicht (verstecktes Fenster in PlanR): PDF bauen und an PlanR geben, PlanR lädt es herunter */
+  /**
+   * Aus der Übersicht (verstecktes Fenster in PlanR): PDF bauen und an PlanR geben, PlanR lädt es herunter.
+   * Summe und Stand der Abgleiche gehen mit: Der PlanR-Server (PDF für Clara) nimmt das Blatt nur an, wenn es mit
+   * den Zahlen der Praxis gerechnet ist und die Summe zum Plan passt.
+   */
   const pdfFuerUebersicht = async () => {
     try {
+      const abgleich = abgleichLage()
       vorher?.()
       const { blob } = await pdfAusVorschau(blaetterHolen())
-      window.parent.postMessage({ type: 'planr-pdf-datei', nummer: anschreiben.nummer, name: datei, blob }, '*')
+      window.parent.postMessage({ type: 'planr-pdf-datei', nummer: anschreiben.nummer, name: datei, blob, betrag: anschreiben.betrag, abgleich }, '*')
     } catch (e) {
       window.parent.postMessage({ type: 'planr-pdf-datei', nummer: anschreiben.nummer, fehler: e instanceof Error ? e.message : String(e) }, '*')
     }
@@ -159,12 +167,27 @@ export function VersandKnopf({ anschreiben, vorher, seiten }: {
   uebersichtAktuell.current = pdfFuerUebersicht
   useEffect(() => {
     if (pdfWunsch === null || (pdfWunsch && anschreiben.nummer !== pdfWunsch)) return
-    // Preise und Einstellungen treffen nach dem Öffnen ein: kurz warten, damit das PDF den fertigen Stand zeigt
-    const t = window.setTimeout(() => {
+    // Preise und Einstellungen treffen nach dem Öffnen ein: kurz warten, damit das PDF den fertigen Stand zeigt.
+    // Im Rahmen zusätzlich, bis Praxiskopf, Einstellungen der Praxis und der Plan selbst da sind (abgleichStand.ts).
+    const seit = Date.now()
+    let t = 0
+    let ruhig = false
+    const los = () => {
+      if (window.parent !== window && Date.now() - seit < PDF_ABGLEICH_MS) {
+        // Ein eben fertiger Abgleich setzt oft noch Werte (Einstellungen, Laborpreise): erst bauen, wenn die Lage
+        // zweimal nacheinander ruhig ist – dann sind sie auch gezeichnet.
+        const jetztRuhig = abgleichLage() !== 'offen'
+        if (!jetztRuhig || !ruhig) {
+          ruhig = jetztRuhig
+          t = window.setTimeout(los, 250)
+          return
+        }
+      }
       pdfWunsch = null
       if (window.parent !== window) void uebersichtAktuell.current()
       else void pdfAktuell.current()
-    }, 1500)
+    }
+    t = window.setTimeout(los, 1500)
     return () => window.clearTimeout(t)
   }, [anschreiben.nummer])
 
