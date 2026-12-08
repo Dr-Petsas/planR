@@ -443,7 +443,7 @@ function zeile(p: PlanKarte, i: number, imFall = false): string {
       ? `<span class="aktion aus" title="Kein Praxisprogramm mit Bridge eingestellt (Einstellungen)">${EXPORT}</span>`
       : `<button type="button" class="aktion" data-export="${i}" title="Als JSON exportieren" aria-label="Exportieren: ${name}">${EXPORT}</button>`
   const versand = url && MIT_VERSAND.has(p.modul)
-    ? `<a class="aktion versand${p.versendet ? ' versendet' : ''}" href="${esc(versandUrl(url))}" title="${esc(p.versendet ? `${p.versendet} – erneut senden` : 'Kostenvoranschlag per E-Mail an den Patienten')}" aria-label="Per E-Mail versenden: ${name}">${p.versendet ? BRIEF_GESENDET : BRIEF}</a>`
+    ? `<a class="aktion versand${p.versendet ? ' versendet' : ''}" href="${esc(versandUrl(url))}" data-versand-zeile data-nummer="${esc(p.nummer)}" data-modul="${esc(p.modul)}" data-titel="${name}" title="${esc(p.versendet ? `${p.versendet} – erneut senden` : 'Kostenvoranschlag per E-Mail an den Patienten')}" aria-label="Per E-Mail versenden: ${name}">${p.versendet ? BRIEF_GESENDET : BRIEF}</a>`
     : ''
   const pdf = url && MIT_VERSAND.has(p.modul)
     ? `<button type="button" class="aktion zeile-pdf" data-pdf-zeile="${i}" title="Kostenvoranschlag als PDF speichern" aria-label="Als PDF speichern: ${name}">PDF</button>`
@@ -566,6 +566,9 @@ function planrPlaene(vorname: string, nachname: string): PlanTreffer[] {
       titel: `${p.kuerzel} ${p.art}`,
       unter: [STATUS[p.status] ?? p.status, p.betrag ? euro(p.betrag) : '', p.geaendert ? zeit(p.geaendert) : ''].filter(Boolean).join(' · '),
       url: planUrl(p),
+      nummer: p.nummer,
+      modul: p.modul,
+      patient: p.patient,
     }))
 }
 
@@ -615,13 +618,28 @@ function befundOeffnen(kennung: PatientKennung, titel: string) {
   befundZeigen(kennung, titel, { neuerPlan: neuerPlanFuer, geaendert: () => void laden(), assistentin })
 }
 
+/**
+ * Plan im Rahmen der Übersicht öffnen. Nur dort hat er Kopfzeile, Reiter und Speichern: Als ganze Seite
+ * hält sich der Planer in einem fremden Rahmen (PlanR bei Sophie) für eingebettet und blendet seinen Kopf aus.
+ */
+function planImRahmen(blick: { url: string; titel: string; nummer: string; modul: string }, verlauf: 'push' | 'replace' = 'push') {
+  auswahl = false
+  neuFuer = null
+  planGespraechVergessen()
+  planLeisteLeeren()
+  planBlick = blick
+  planBezeichnung = plaene.find((p) => p.modul === blick.modul && p.nummer === blick.nummer)?.bezeichnung || ''
+  urlSetzen(verlauf)
+  zeichnen()
+}
+
 /** Aus dem PVS übernommener HKP: Liste neu laden, dann den Planer mit dem Plan öffnen */
 async function ausPvsOeffnen(nummer: string, hinweise: string[]) {
   await laden()
   const k = plaene.find((p) => p.modul === 'hkp' && p.nummer === nummer)
   const url = k && planUrl(k)
   if (hinweise.length) alert(`Übernommen mit Hinweisen:\n\n${hinweise.join('\n')}`)
-  if (url) location.href = url
+  if (k && url) planImRahmen({ url, titel: k.patient, nummer: k.nummer, modul: k.modul })
   else melden('HKP übernommen – er steht jetzt in der Liste.')
 }
 
@@ -2096,6 +2114,7 @@ function zeichnen() {
         ? `Die PlanR-Bridge auf dem Praxisserver ist gerade nicht verbunden – die Suche in ${ziel} geht so nur direkt am Praxis-PC.`
         : `Die Suche in ${ziel} über das Internet braucht die PlanR-Bridge auf dem Praxisserver (Einrichtung → Bridge).`,
       planrPlaene,
+      planOeffnen: (t) => { if (t.url) planImRahmen({ url: t.url, titel: t.patient, nummer: t.nummer, modul: t.modul }) },
       neuerPlan: neuerPlanFuer,
       befundOeffnen: befundPvs() ? (nr, titel) => befundOeffnen({ patient: nr }, titel) : undefined,
       dateiWaehlen: () => { if (!testaboStoppt()) importWaehlen(null) },
@@ -2305,13 +2324,21 @@ function zeichnen() {
   app.querySelectorAll<HTMLAnchorElement>('a[data-neu-plan]').forEach((a) => a.addEventListener('click', (ev) => {
     if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || !a.dataset.modul) return
     ev.preventDefault()
-    auswahl = false
-    neuFuer = null
-    planGespraechVergessen()
-    planLeisteLeeren()
-    planBlick = { url: a.href, titel: a.dataset.titel || 'Neuer Plan', nummer: '', modul: a.dataset.modul }
-    urlSetzen('replace')
-    zeichnen()
+    planImRahmen({ url: a.href, titel: a.dataset.titel || 'Neuer Plan', nummer: '', modul: a.dataset.modul }, 'replace')
+  }))
+  // Mail-Knopf einer Zeile: Plan im Rahmen öffnen, der Planer fängt mit dem Versand an (?versand=1).
+  app.querySelectorAll<HTMLAnchorElement>('a[data-versand-zeile]').forEach((a) => a.addEventListener('click', (ev) => {
+    if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || !a.dataset.modul) return
+    ev.preventDefault()
+    planImRahmen({ url: a.href, titel: a.dataset.titel || 'Plan', nummer: a.dataset.nummer || '', modul: a.dataset.modul })
+    // Der Versand gehört nur zu diesem Öffnen: Lädt die Übersicht den Plan später neu, sendet er nicht noch einmal.
+    const rahmen = document.querySelector<HTMLIFrameElement>('.plan-rahmen')
+    const ohne = new URL(a.href)
+    ohne.searchParams.delete('versand')
+    if (planBlick && rahmen) {
+      planBlick = { ...planBlick, url: ohne.toString() }
+      rahmen.dataset.url = planBlick.url
+    }
   }))
   app.querySelectorAll<HTMLButtonElement>('[data-abo-zu]').forEach((b) => b.addEventListener('click', () => { aboAuf = false; zeichnen() }))
   app.querySelector<HTMLFormElement>('[data-abo]')?.addEventListener('input', (ev) => {

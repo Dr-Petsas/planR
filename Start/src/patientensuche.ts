@@ -11,7 +11,7 @@ interface Patient { id: string; vorname: string; name: string; geburtsdatum: str
 interface Hkp { nummer: number; datum: string; planart: string; bezeichnung: string; status: string; betrag: number }
 /** Anmeldedaten für den Planer (Teil von _gemeinsam/stammdaten.ts Patient) */
 export type Stammdaten = Partial<Record<'anrede' | 'vorname' | 'name' | 'geburtsdatum' | 'strasse' | 'plz' | 'ort' | 'kasse' | 'kassenNr' | 'versichertenNr' | 'pvsNr', string>>
-export interface PlanTreffer { titel: string; unter: string; url: string | null }
+export interface PlanTreffer { titel: string; unter: string; url: string | null; nummer: string; modul: string; patient: string }
 
 export interface SucheUmgebung {
   /** Name des PVS mit Patientensuche; '' = ohne PVS (nur PlanR) */
@@ -20,6 +20,8 @@ export interface SucheUmgebung {
   pvsHinweis?: string
   /** PlanR-Pläne zu einem Patientennamen */
   planrPlaene: (vorname: string, name: string) => PlanTreffer[]
+  /** Öffnet einen Plan aus „Schon in PlanR“ im Rahmen der Übersicht (mit Kopfzeile und Speichern) */
+  planOeffnen?: (plan: PlanTreffer) => void
   /** Neuen Plan mit diesen Anmeldedaten anfangen (Planauswahl) */
   neuerPlan: (p: Stammdaten) => void
   /** Aktuellen 01-Befund des PVS-Patienten (Nummer) zeigen */
@@ -98,11 +100,18 @@ export function patientensucheOeffnen(u: SucheUmgebung) {
         </span>
       </div>
       ${plaene.length ? `<p class="pvs-titel">Schon in PlanR</p>
-        <div class="ps-liste">${plaene.map((p) => p.url
-          ? `<a href="${esc(p.url)}"><b>${esc(p.titel)}</b><span>${esc(p.unter)}</span><i>Öffnen</i></a>`
+        <div class="ps-liste">${plaene.map((p, i) => p.url
+          ? `<a href="${esc(p.url)}" data-plan-treffer="${i}"><b>${esc(p.titel)}</b><span>${esc(p.unter)}</span><i>Öffnen</i></a>`
           : `<div><b>${esc(p.titel)}</b><span>${esc(p.unter)}</span></div>`).join('')}</div>` : ''}
       <div data-hkps></div>`
     karte.querySelector('[data-neuer-hkp]')!.addEventListener('click', neu)
+    karte.querySelectorAll<HTMLAnchorElement>('a[data-plan-treffer]').forEach((a) => a.addEventListener('click', (ev) => {
+      const plan = plaene[Number(a.dataset.planTreffer)]
+      if (!u.planOeffnen || !plan || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return
+      ev.preventDefault()
+      zu()
+      u.planOeffnen(plan)
+    }))
     karte.querySelector('[data-befund]')?.addEventListener('click', () => { zu(); u.befundOeffnen?.(pvsPatient!.id, wer) })
     if (pvsPatient) void hkpsZeigen(pvsPatient)
   }
