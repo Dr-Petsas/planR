@@ -61,6 +61,7 @@ import {
 } from './verbund.ts'
 import { funnelAuswerten, funnelBuchen, istFunnelSchritt, type FunnelDatei, type FunnelSchritt } from './funnel.ts'
 import { rahmenToken, sitzungsCookie } from './sitzungsCookie.ts'
+import { entwurfBetrag, rechnungLaden } from './entwurfBetrag.ts'
 
 // Plan, HKP und Befund ins Praxisprogramm: die Bridge sichert und prüft dabei ganze Tabellen (große Praxis: über eine Minute).
 const SCHREIB_MS = 270_000
@@ -1590,8 +1591,11 @@ async function entwuerfeAbholen(w: Wer): Promise<void> {
     const belegt = [...(await dateiLesen(m)), ...(await graeberLesen(m))].filter((k) => k.modul === modul).map((k) => k.nummer)
     const nummer = entwurfNummer(belegt, meta.praefix, new Date().getFullYear())
     const geaendert = new Date().toISOString()
+    const plan = { ...(e.plan as Record<string, unknown>), nummer }
+    // MAS rechnet nur vorläufig; die Übersicht soll gleich die Summe des Planers mit den Praxispreisen zeigen.
+    const betrag = entwurfBetrag(await rechnungLaden(), modul, plan, (await einstLesen(m))[modul], Number(e.betrag) || 0)
     const karte = kartePrüfen({
-      modul, kuerzel: meta.kuerzel, art: meta.art, nummer, patient: String(e.patient ?? ''), betrag: Number(e.betrag) || 0,
+      modul, kuerzel: meta.kuerzel, art: meta.art, nummer, patient: String(e.patient ?? ''), betrag,
       status: 'entwurf', geaendert, praxis: stempel(w), fall: e.fallId, fallTitel: e.fallTitel,
     })
     if (!karte) continue
@@ -1601,7 +1605,7 @@ async function entwuerfeAbholen(w: Wer): Promise<void> {
     } catch {
       continue
     }
-    await inDenEingang(m, karte, { ...(e.plan as Record<string, unknown>), nummer })
+    await inDenEingang(m, karte, plan)
     console.log(`[plaene] Sprach-Entwurf ${id} als ${modul} ${nummer} abgeholt`)
   }
 }

@@ -15,6 +15,7 @@ export default defineConfig({
   build: {
     outDir: 'dist-sprache',
     emptyOutDir: true,
+    copyPublicDir: false,
     target: 'node20',
     minify: false,
     sourcemap: false,

@@ -52,6 +52,8 @@ beforeAll(async () => {
   process.env.PLANR_DATEN = ordner
   process.env.PLANR_MAS = `http://127.0.0.1:${port}`
   process.env.PLANR_HKP_KEY = 'k'
+  // Ohne Rechen-Bundle: hier zählt der Weg durch die Übersicht, die Summe bleibt die aus MAS (Nachrechnen: entwurfBetrag.test.ts).
+  process.env.PLANR_ENGINE = join(ordner, 'kein-bundle.mjs')
   const jetzt = Date.now()
   writeFileSync(join(ordner, 'sitzungen.json'), JSON.stringify([{
     hash: sitzungHash(TOKEN), erneuern: '', seit: new Date(jetzt).toISOString(), geprueft: jetzt, zuletzt: jetzt,

@@ -68,6 +68,9 @@ npm run build --silent
 $buildRc = $LASTEXITCODE
 foreach ($k in $werbungKeys) { [Environment]::SetEnvironmentVariable($k, $null, 'Process') }
 if ($buildRc) { Pop-Location; throw 'Startseite ließ sich nicht bauen.' }
+# Rechenweg der Planer für den Server (dist-sprache): Sprach-Entwürfe bekommen beim Abholen die Summe mit Praxispreisen.
+npx vite build -c vite.sprache.config.ts --logLevel error
+if ($LASTEXITCODE) { Pop-Location; throw 'Rechen-Bundle (dist-sprache) ließ sich nicht bauen.' }
 robocopy . "$bau\start" /E /XD node_modules (Join-Path $wurzel 'Start\data') logs tools .vite /XF tsconfig.tsbuildinfo *.test.ts /NFL /NDL /NJH /NJS /NP | Out-Null
 Pop-Location
 
