@@ -85,6 +85,9 @@ if ($Daten) {
 $key = ((Get-Content F:\MAS-2\backend\.env) -match '^\s*PLANR_HKP_KEY\s*=' | Select-Object -First 1) -replace '^\s*PLANR_HKP_KEY\s*=\s*["'']?([^"''#]*).*', '$1'
 if (-not $key.Trim()) { throw 'PLANR_HKP_KEY fehlt in F:\MAS-2\backend\.env' }
 $umgebung = "PLANR_HKP_KEY=$($key.Trim())`nPLANR_MAS=https://mas.pickadoc-tunnel.com`nPLANR_DATEN=/srv/planr/data`nPLANR_RECHNUNGEN=1`nNODE_ENV=production`n"
+# PDF eines Plans auf dem Server (08.12.2026): Chrome liegt auf dem Server, /usr/local/bin/planr-chrome gibt ihm ein
+# beschreibbares Zuhause in /tmp (der Dienst darf sonst nichts schreiben). Fehlt das Programm, baut nur die Praxis PDFs.
+$umgebung += "PLANR_PDF_BROWSER=/usr/local/bin/planr-chrome`nPLANR_PDF_ADRESSE=https://planr.pickadoc.de`n"
 # Mailversand der Online-Buchung (SMTP, Gläubiger-ID) - liegt nur lokal in data\, nie im Repo
 $mail = Join-Path $wurzel 'Start\data\planr-mail.env'
 if (Test-Path $mail) {
