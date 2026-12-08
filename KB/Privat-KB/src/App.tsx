@@ -6,7 +6,7 @@ import { Pruefmodul } from './components/Pruefmodul'
 import { euro, istUkps, rechnen } from './engine/kb'
 import { pvsPlaene } from './engine/pvs'
 import { neuerPlan, nummerFormat, planMigrieren, useEinstellungen, usePlan, usePlanAblage } from './store'
-import { mitPatient, neuAusAdresse, patientName, type Patient as Anmeldung } from './stammdaten'
+import { mitPatient, neuAusAdresse, neuLauf, patientName, type Patient as Anmeldung } from './stammdaten'
 import { useDatenVersion } from './components/Listen'
 import { ungespeichert } from './ablage'
 import type { Plan } from './types'
@@ -55,8 +55,9 @@ export default function App() {
   const sichern = () => { if (offen && !gesperrt && hatInhalt(plan)) ablage.speichern(daten) }
   const neu = (patient?: Partial<Anmeldung> | null) => {
     sichern()
-    setPlan(mitPatient(neuerPlan(nummerFormat(einst.naechsteNummer), einst), patient))
-    setEinst({ ...einst, naechsteNummer: einst.naechsteNummer + 1 })
+    const lauf = neuLauf(einst.naechsteNummer)
+    setPlan(mitPatient(neuerPlan(nummerFormat(lauf), einst), patient))
+    setEinst({ ...einst, naechsteNummer: lauf + 1 })
     setReiter('patient')
   }
   useEffect(() => {

@@ -28,7 +28,7 @@ import { planKiHoeren } from './arbeitFenster'
 import { Pruefmodul } from './components/Pruefmodul'
 import { PatientFelder } from './components/Stammdaten'
 import { REGIONEN, type Plan, type Region } from './types'
-import { mitPatient, neuAusAdresse, patientName, type Patient } from './stammdaten'
+import { mitPatient, neuAusAdresse, neuLauf, patientName, type Patient } from './stammdaten'
 import { Befundleiste, useBefundMitPlan } from './components/Befundleiste'
 import { befundZeile } from './befund01'
 import { eigenlaborMischen, praxiskatalogHolen } from './praxiskatalog'
@@ -123,7 +123,7 @@ export default function App() {
   useBefundMitPlan(!gesperrt)
   const neu = (patient?: Partial<Patient> | null) => {
     sichern()
-    const nr = einst.naechsteNummer + 1
+    const nr = neuLauf(einst.naechsteNummer + 1)
     setEinst({ ...einst, naechsteNummer: nr })
     setPlan(mitPatient(neuerPlan(nr), patient))
     setReiter(patient?.name && patient.geburtsdatum ? 'planung' : 'patient')

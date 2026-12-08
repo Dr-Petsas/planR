@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { parKi } from './kiPlan'
 import { planKiHoeren } from './arbeitFenster'
 import { ermittlePunktwert } from './punktwerte'
-import { mitPatient, neuAusAdresse, patientName, type Patient } from './stammdaten'
+import { mitPatient, neuAusAdresse, neuLauf, patientName, type Patient } from './stammdaten'
 import { useDatenVersion } from './components/Listen'
 import { diagnostizieren } from './engine/diagnose'
 import { preiseAus, streckeRechnen } from './engine/leistungen'
@@ -85,8 +85,9 @@ export default function App() {
   }
   const neu = (patient?: Partial<Patient> | null) => {
     if (!sichern()) return
-    setFall(mitPatient(neuerFall(einst.naechsteNummer), patient))
-    setEinst({ ...einst, naechsteNummer: einst.naechsteNummer + 1 })
+    const lauf = neuLauf(einst.naechsteNummer)
+    setFall(mitPatient(neuerFall(lauf), patient))
+    setEinst({ ...einst, naechsteNummer: lauf + 1 })
     setReiter('antrag')
   }
   useEffect(() => {

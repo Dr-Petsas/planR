@@ -272,8 +272,11 @@ export function patientAusFragment(hash: string): Partial<Patient> | null {
   }
 }
 
+/** Nächster freier Lauf der Praxis aus `?ab=` (PlanR-Übersicht); gilt für den einen neuen Plan dieses Aufrufs. */
+let neuAb = 0
+
 /**
- * „Neuer Plan für …“ aus PlanR (?neu=1#patient=…): einmal je Seitenaufruf lesen und die Adresse aufräumen.
+ * „Neuer Plan für …“ aus PlanR (?neu=1&ab=…#patient=…): einmal je Seitenaufruf lesen und die Adresse aufräumen.
  * undefined = kein Auftrag, null = Auftrag ohne lesbaren Patienten.
  */
 export function neuAusAdresse(): Partial<Patient> | null | undefined {
@@ -281,9 +284,23 @@ export function neuAusAdresse(): Partial<Patient> | null | undefined {
   const u = new URL(window.location.href)
   if (u.searchParams.get('neu') !== '1') return undefined
   const patient = patientAusFragment(u.hash)
+  const ab = Number(u.searchParams.get('ab'))
+  neuAb = Number.isInteger(ab) && ab > 0 && ab < 26 * 999 ? ab : 0
   u.searchParams.delete('neu')
+  u.searchParams.delete('ab')
   history.replaceState(history.state, '', u.pathname + u.search)
   return patient
+}
+
+/**
+ * Lauf für den neuen Plan aus der Übersicht: der eigene Zähler, aber nie unter dem nächsten freien Lauf der Praxis.
+ * Der Zähler liegt im Browser. Ohne Planer-Daten (neuer Arbeitsplatz, geleerter Browser) fing er bei 1 an,
+ * der neue Plan traf die Nummer eines vorhandenen und ersetzte ihn beim Speichern in der Übersicht.
+ */
+export function neuLauf(zaehler: number): number {
+  const lauf = Math.max(Math.floor(zaehler) || 1, neuAb)
+  neuAb = 0
+  return lauf
 }
 
 /** Neuer Plan mit den übergebenen Anmeldedaten */

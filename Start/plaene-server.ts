@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import {
-  befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, KASSE_HOECHSTENS, kassenListeGekuerzt, kassenplanZahlen, kassenZeileAusBridge, kassenZeileZeigen, kennungVon, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planNummer, uebersichtPruefen,
+  befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, KASSE_HOECHSTENS, kassenListeGekuerzt, kassenplanZahlen, kassenZeileAusBridge, kassenZeileZeigen, kennungVon, modulErsetzen, naechsterLauf, nummerMitReihe, planDateiAus, planDateiLesen, planNummer, uebersichtPruefen,
   type Eingang, type Grab, type PlanKarte,
 } from './src/plaene.ts'
 import { planerZuModul } from './src/planer.ts'
@@ -67,7 +67,7 @@ import { entwurfBetrag, rechnungLaden } from './entwurfBetrag.ts'
 const SCHREIB_MS = 270_000
 const ORDNER = process.env.PLANR_DATEN?.trim() || 'F:/PlanR/Start/data'
 /** Ablage eines Mandanten: Pläne, Papierkorb, Inhalte, Eingang, Behandler – jede Praxis für sich */
-const ABLAGE = (mandant: string, name: 'plaene' | 'geloescht' | 'inhalte' | 'eingang' | 'behandler' | 'befunde' | 'versendet' | 'termine' | 'einstellungen' | 'einst-stand') => `${ORDNER}/mandanten/${mandant}/${name}.json`
+const ABLAGE = (mandant: string, name: 'plaene' | 'geloescht' | 'inhalte' | 'eingang' | 'behandler' | 'befunde' | 'versendet' | 'termine' | 'einstellungen' | 'einst-stand' | 'nummern') => `${ORDNER}/mandanten/${mandant}/${name}.json`
 /**
  * PDF je Plan, wie der Planer es beim Versenden baut (Michael 04.12.2026: Clara schickt jeden Plan über Nadine).
  * Der Planer legt es nach dem Speichern ab; Stand = Änderungszeit des Inhalts beim Ablegen.
@@ -1772,8 +1772,29 @@ function lesenBody(req: IncomingMessage, hoechstens = 5_000_000): Promise<string
   })
 }
 
-const AKTIONEN = ['loeschen', 'zurueck', 'export', 'import', 'befund', 'pvs', 'pvs-import'] as const
+const AKTIONEN = ['loeschen', 'zurueck', 'export', 'import', 'befund', 'pvs', 'pvs-import', 'nummer'] as const
 type Aktion = (typeof AKTIONEN)[number]
+
+/**
+ * Nächster freier Lauf für einen neuen Plan (die Übersicht reicht ihn dem Planer als ?ab= mit).
+ * Der Zähler eines Planers liegt im Browser: Ohne Planer-Daten (neuer Arbeitsplatz, geleerter Browser) fing er
+ * bei 1 an, der neue Plan traf die Nummer eines vorhandenen und ersetzte ihn beim Speichern. Vergebene Läufe
+ * werden gemerkt, damit zwei Plätze zur selben Zeit nie denselben bekommen. Läuft in der Warteschlange (exklusiv).
+ */
+async function nummerVergeben(w: Wer, modul: string, res: ServerResponse) {
+  const m = w.mandant
+  const jahr = new Date().getFullYear()
+  const [karten, graeber, eingang, vergeben] = await Promise.all([
+    dateiLesen(m), graeberLesen(m), eingangLesen(m), jsonLesen<Record<string, { jahr?: unknown; lauf?: unknown }>>(ABLAGE(m, 'nummern'), {}),
+  ])
+  // Alle Pläne des Planers zählen, auch die einer anderen Praxis im selben Konto: Eine Meldung fasst deren Nummern nicht an.
+  const belegt = [...karten, ...graeber, ...eingang].filter((k) => k.modul === modul).map((k) => k.nummer)
+  const alt = vergeben && typeof vergeben === 'object' && !Array.isArray(vergeben) ? vergeben : {}
+  const bisher = alt[modul]?.jahr === jahr ? Number(alt[modul].lauf) || 0 : 0
+  const lauf = naechsterLauf(belegt, bisher, jahr)
+  await jsonSchreiben(ABLAGE(m, 'nummern'), { ...alt, [modul]: { jahr, lauf } })
+  json(res, 200, { ok: true, lauf })
+}
 
 const eigeneSeite = (req: IncomingMessage) =>
   !req.headers.origin || String(req.headers.origin) === `${req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.headers.host}`
@@ -4656,6 +4677,10 @@ function angemeldetWeiter(req: IncomingMessage, res: ServerResponse, url: string
         return importieren(w, b.datei, ziel, res)
       }
       const modul = String(b.modul ?? '')
+      if (aktion === 'nummer') {
+        if (!MODUL_RE.test(modul) || modul === 'hkp') return json(res, 400, { ok: false })
+        return nummerVergeben(w, modul, res)
+      }
       const nummer = String(b.nummer ?? '')
       if (!MODUL_RE.test(modul) || !nummer || nummer.length > 80) return json(res, 400, { ok: false })
       if (aktion === 'loeschen') return loeschen(w, modul, nummer, res)

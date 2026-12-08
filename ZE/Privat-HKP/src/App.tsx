@@ -32,7 +32,7 @@ import { eigenlaborMischen, praxiskatalogHolen } from './praxiskatalog'
 import { fremdlaborSpeichern, useFremdlabor } from './fremdlaborListe'
 import type { Einstellungen, Laborwahl, Plan } from './types'
 import type { EigenPosition } from './engine/eigenlabor'
-import { mitPatient, neuAusAdresse, patientName, type Patient } from './stammdaten'
+import { mitPatient, neuAusAdresse, neuLauf, patientName, type Patient } from './stammdaten'
 
 const hatInhalt = (p: Plan) => Boolean(patientName(p.patient).trim() || Object.values(p.zaehne).some((z) => z.B || z.TP) || p.manuell.length)
 
@@ -135,7 +135,7 @@ export default function App() {
   useBefundMitPlan(!gesperrt)
   const neu = (patient?: Partial<Patient> | null) => {
     sichern()
-    const nr = einst.naechsteNummer + 1
+    const nr = neuLauf(einst.naechsteNummer + 1)
     setEinst({ ...gespeichert, naechsteNummer: nr })
     setPlan(mitPatient({ ...neuerPlan(nr), ...(einst.labor ? { labor: einst.labor } : {}) }, patient))
     setReiter(patient?.name && patient.geburtsdatum ? 'planung' : 'patient')

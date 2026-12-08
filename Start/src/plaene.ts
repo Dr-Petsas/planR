@@ -59,6 +59,27 @@ export function nummerMitReihe(nummer: string): string {
   return alt ? `${alt[1]}-${alt[2]}-A${alt[3]}` : nummer
 }
 
+const NUMMER_TEILE = /^[A-Za-z]{2,8}-(\d{4})-([A-Z])(\d{3})$/
+/** Kreis C gehört den Sprach-Entwürfen von Clara (entwurfNummer): Läufe 1999 bis 2997. */
+const CLARA_KREIS = 2
+
+/** Lauf einer Planer-Nummer dieses Jahres (A001 = 1, B001 = 1000). 0 für Clara-Nummern, andere Jahre und Fremdes. */
+export function laufVon(nummer: string, jahr: number): number {
+  const t = nummerMitReihe(String(nummer ?? '')).match(NUMMER_TEILE)
+  if (!t || Number(t[1]) !== jahr) return 0
+  const kreis = t[2].charCodeAt(0) - 65
+  return kreis === CLARA_KREIS ? 0 : kreis * 999 + Number(t[3])
+}
+
+/**
+ * Nächster freier Lauf für einen neuen Plan: hinter allen Nummern, die die Praxis in diesem Jahr kennt
+ * (auch gelöschte), und hinter schon vergebenen Läufen. Der Kreis von Clara wird übersprungen.
+ */
+export function naechsterLauf(belegt: string[], vergeben: number, jahr: number): number {
+  const lauf = belegt.reduce((hoch, n) => Math.max(hoch, laufVon(n, jahr)), Math.max(0, Math.floor(vergeben) || 0)) + 1
+  return lauf > CLARA_KREIS * 999 && lauf <= (CLARA_KREIS + 1) * 999 ? (CLARA_KREIS + 1) * 999 + 1 : lauf
+}
+
 /** Patient im Praxisprogramm: Patientennummer oder Name mit Geburtsdatum */
 export interface PatientKennung { patient?: string; vorname?: string; name?: string; geburt?: string }
 

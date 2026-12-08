@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kassenAusschnitt, kassenListeGekuerzt, kassenplanZahlen, kassenStand, kassenZeileAusBridge, kassenZeileZeigen, KASSE_ERLEDIGT_FRIST_TAGE, KASSE_HOECHSTENS, KASSE_ZEILEN_SCHRITT, kennungVon, loeschbar, modulErsetzen, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, tagVon, wnaStand, WNA_MIT_ZUSCHUSS, WNA_OHNE_ZUSCHUSS, WNA_UNBEKANNT,
+  ampelStand, begraben, betraegeUebernehmen, eingangOffen, entwurfNummer, entwurfStatus, ersetzbar, faelleZusammen, freigabeText, genehmigungText, grabAnlegen, hkpKarten, hkpOffenKarten, kartePrüfen, kassenAusschnitt, kassenListeGekuerzt, kassenplanZahlen, kassenStand, kassenZeileAusBridge, kassenZeileZeigen, KASSE_ERLEDIGT_FRIST_TAGE, KASSE_HOECHSTENS, KASSE_ZEILEN_SCHRITT, kennungVon, laufVon, loeschbar, modulErsetzen, naechsterLauf, nummerMitReihe, planDateiAus, planDateiLesen, planFiltern, planNummer, planSortieren, tagVon, wnaStand, WNA_MIT_ZUSCHUSS, WNA_OHNE_ZUSCHUSS, WNA_UNBEKANNT,
   spaltenFilterAlsText, spaltenFilterAusText, spaltenFilterLesen, spaltenFiltern, spaltenFilterWorte, spaltenVon, uebersichtPruefen, uebersichtZaehlen,
   type Eingang, type PlanKarte, type SpaltenFilter,
 } from './plaene'
@@ -64,6 +64,30 @@ describe('planNummer', () => {
     expect(planNummer('IMPL', 2000, 2026)).toBe('IMPL-2026-C002')
     expect(nummerMitReihe('IMPL-2026-001')).toBe('IMPL-2026-A001')
     expect(nummerMitReihe('IMPL-2026-C001')).toBe('IMPL-2026-C001')
+  })
+})
+
+describe('naechsterLauf (Nummer für einen neuen Plan)', () => {
+  it('Lauf einer Nummer: nur Planer-Nummern dieses Jahres', () => {
+    expect(laufVon('KV-2026-A001', 2026)).toBe(1)
+    expect(laufVon('KV-2026-A934', 2026)).toBe(934)
+    expect(laufVon('IMPL-2026-B001', 2026)).toBe(1000)
+    expect(laufVon('KV-2026-007', 2026)).toBe(7)
+    expect(laufVon('KV-2026-C002', 2026)).toBe(0)
+    expect(laufVon('KV-2025-A050', 2026)).toBe(0)
+    expect(laufVon('irgendwas', 2026)).toBe(0)
+  })
+
+  it('hinter allen belegten Nummern und hinter schon vergebenen Läufen', () => {
+    expect(naechsterLauf([], 0, 2026)).toBe(1)
+    expect(naechsterLauf(['KV-2026-A001', 'KV-2026-A004', 'KV-2026-C031', 'KV-2025-A250'], 0, 2026)).toBe(5)
+    expect(naechsterLauf(['KV-2026-A001'], 6, 2026)).toBe(7)
+    expect(planNummer('KV', naechsterLauf(['KV-2026-A999'], 0, 2026), 2026)).toBe('KV-2026-B001')
+  })
+
+  it('überspringt den Kreis C, der Clara gehört', () => {
+    expect(naechsterLauf(['KV-2026-B999'], 0, 2026)).toBe(2998)
+    expect(planNummer('KV', 2998, 2026)).toBe('KV-2026-D001')
   })
 })
 

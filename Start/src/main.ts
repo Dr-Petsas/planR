@@ -251,7 +251,7 @@ function auswahlSchliessen() {
 /** Wechseln, wenn die Planer neu gebaut wurden, damit der Browser nicht die alte Seite behält. */
 const PLANER_STAND = '20261123a'
 
-function planUrl(p: PlanKarte): string | null {
+function planUrl(p: Pick<PlanKarte, 'modul' | 'nummer' | 'oeffnen'>): string | null {
   const planer = planerZuModul(p.modul)
   if (!planer) return null
   const basis = adresse(planer, location)
@@ -581,6 +581,28 @@ function neuUrl(basis: string, p: Stammdaten): string {
   return url.toString()
 }
 
+/**
+ * Hängt den nächsten freien Lauf der Praxis an (?ab=). Der Zähler eines Planers liegt im Browser; ohne Planer-Daten
+ * (neuer Arbeitsplatz, geleerter Browser) träfe der neue Plan sonst die Nummer eines vorhandenen und ersetzte ihn.
+ * Ohne Antwort des Servers (auch nach vier Sekunden Warten) zählt der Planer wie bisher selbst.
+ */
+async function mitFreierNummer(adresse: string, modul: string): Promise<string> {
+  if (modul === 'hkp') return adresse
+  try {
+    const r = await fetch('/api/plaene/nummer', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modul }),
+      signal: AbortSignal.timeout(4000),
+    })
+    const lauf = r.ok ? Number((await r.json() as { lauf?: unknown }).lauf) : 0
+    if (!Number.isInteger(lauf) || lauf < 1) return adresse
+    const u = new URL(adresse, location.href)
+    u.searchParams.set('ab', String(lauf))
+    return u.toString()
+  } catch {
+    return adresse
+  }
+}
+
 /** Neuer Plan für einen Patienten: erst die Planart wählen */
 /** Probe-Zugang: Was zum Abo gehört, öffnet statt der Funktion das Abo. */
 function probeStoppt(was: string): boolean {
@@ -631,6 +653,20 @@ function planImRahmen(blick: { url: string; titel: string; nummer: string; modul
   planBezeichnung = plaene.find((p) => p.modul === blick.modul && p.nummer === blick.nummer)?.bezeichnung || ''
   urlSetzen(verlauf)
   zeichnen()
+}
+
+/**
+ * Ein Auftrag in der Adresse (neu, versand) gilt nur für dieses eine Öffnen: Lädt die Übersicht den Rahmen
+ * später neu, legt der Planer nicht noch einen Plan an und sendet nicht noch einmal.
+ */
+function auftragVerbraucht(...weg: string[]) {
+  const rahmen = document.querySelector<HTMLIFrameElement>('.plan-rahmen')
+  if (!planBlick || !rahmen || rahmen.dataset.url !== planBlick.url) return
+  const u = new URL(planBlick.url, location.href)
+  weg.forEach((k) => u.searchParams.delete(k))
+  u.hash = ''
+  planBlick = { ...planBlick, url: u.toString() }
+  rahmen.dataset.url = planBlick.url
 }
 
 /** Aus dem PVS übernommener HKP: Liste neu laden, dann den Planer mit dem Plan öffnen */
@@ -2324,21 +2360,21 @@ function zeichnen() {
   app.querySelectorAll<HTMLAnchorElement>('a[data-neu-plan]').forEach((a) => a.addEventListener('click', (ev) => {
     if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || !a.dataset.modul) return
     ev.preventDefault()
-    planImRahmen({ url: a.href, titel: a.dataset.titel || 'Neuer Plan', nummer: '', modul: a.dataset.modul }, 'replace')
+    if (a.dataset.laeuft) return
+    a.dataset.laeuft = '1'
+    const modul = a.dataset.modul
+    const titel = a.dataset.titel || 'Neuer Plan'
+    void mitFreierNummer(a.href, modul).then((url) => {
+      planImRahmen({ url, titel, nummer: '', modul }, 'replace')
+      auftragVerbraucht('neu', 'ab')
+    })
   }))
   // Mail-Knopf einer Zeile: Plan im Rahmen öffnen, der Planer fängt mit dem Versand an (?versand=1).
   app.querySelectorAll<HTMLAnchorElement>('a[data-versand-zeile]').forEach((a) => a.addEventListener('click', (ev) => {
     if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || !a.dataset.modul) return
     ev.preventDefault()
     planImRahmen({ url: a.href, titel: a.dataset.titel || 'Plan', nummer: a.dataset.nummer || '', modul: a.dataset.modul })
-    // Der Versand gehört nur zu diesem Öffnen: Lädt die Übersicht den Plan später neu, sendet er nicht noch einmal.
-    const rahmen = document.querySelector<HTMLIFrameElement>('.plan-rahmen')
-    const ohne = new URL(a.href)
-    ohne.searchParams.delete('versand')
-    if (planBlick && rahmen) {
-      planBlick = { ...planBlick, url: ohne.toString() }
-      rahmen.dataset.url = planBlick.url
-    }
+    auftragVerbraucht('versand')
   }))
   app.querySelectorAll<HTMLButtonElement>('[data-abo-zu]').forEach((b) => b.addEventListener('click', () => { aboAuf = false; zeichnen() }))
   app.querySelector<HTMLFormElement>('[data-abo]')?.addEventListener('input', (ev) => {
@@ -2769,7 +2805,13 @@ window.addEventListener('message', (ev) => {
       ? gemeldet.find((g) => g.modul === planBlick!.modul && g.nummer && !plaene.some((p) => p.modul === g.modul && p.nummer === g.nummer))
       : undefined
     if (planBlick && erster?.nummer) {
-      planBlick = { ...planBlick, nummer: String(erster.nummer) }
+      const nummer = String(erster.nummer)
+      // Ab jetzt ein Plan wie jeder andere: Lädt die Übersicht den Rahmen neu (Clara hat den Plan geändert),
+      // öffnet sie diesen Plan. Mit der Adresse „neuer Plan“ legte der Planer sonst noch einen an.
+      const url = planUrl({ modul: planBlick.modul, nummer }) ?? planBlick.url
+      const rahmen = document.querySelector<HTMLIFrameElement>('.plan-rahmen')
+      if (rahmen && rahmen.dataset.url === planBlick.url) rahmen.dataset.url = url
+      planBlick = { ...planBlick, url, nummer }
       urlSetzen('replace')
     }
     const neu = betraegeUebernehmen(plaene, Array.isArray(gemeldet) ? gemeldet : [])

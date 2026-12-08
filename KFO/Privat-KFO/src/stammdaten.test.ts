@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  anschrift, anschriftLesen, leererPatient, mitPatient, mitZentralerPraxis, nameTrennen, patientAusFragment, patientMigrieren, patientName, praxisMigrieren,
+  anschrift, anschriftLesen, leererPatient, mitPatient, mitZentralerPraxis, nameTrennen, neuAusAdresse, neuLauf, patientAusFragment, patientMigrieren, patientName, praxisMigrieren,
   standardPraxis,
 } from './stammdaten'
 
@@ -77,5 +77,41 @@ describe('Anmeldedaten', () => {
     expect(anschrift({ strasse: 'Weg 2', plz: '10115', ort: 'Berlin' })).toBe('Weg 2, 10115 Berlin')
     expect(anschriftLesen('Weg 2\n10115 Berlin')).toEqual({ strasse: 'Weg 2', plz: '10115', ort: 'Berlin' })
     expect(nameTrennen('Meier')).toEqual({ vorname: '', name: 'Meier' })
+  })
+})
+
+describe('Neuer Plan aus der PlanR-Übersicht (?neu=1&ab=…)', () => {
+  const adresse = (suche: string) => {
+    const ersetzt = vi.fn()
+    vi.stubGlobal('window', { location: { href: `https://planr.example/planer/kons/${suche}${fragment({ vorname: 'Nora', name: 'Neu' })}` } })
+    vi.stubGlobal('history', { state: null, replaceState: ersetzt })
+    return ersetzt
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('nimmt den nächsten freien Lauf der Praxis, wenn der eigene Zähler dahinter liegt (Browser ohne Planer-Daten)', () => {
+    const ersetzt = adresse('?v=1&neu=1&ab=7')
+    expect(neuAusAdresse()).toMatchObject({ vorname: 'Nora', name: 'Neu' })
+    expect(ersetzt).toHaveBeenCalledWith(null, '', '/planer/kons/?v=1')
+    // Vorher zählte der Planer hier mit 1 und traf die Nummer eines vorhandenen Plans.
+    expect(neuLauf(1)).toBe(7)
+    // gilt nur für diesen einen neuen Plan: der nächste zählt wieder mit dem eigenen Zähler
+    expect(neuLauf(8)).toBe(8)
+    expect(neuLauf(2)).toBe(2)
+  })
+
+  it('der eigene Zähler gilt, wenn er weiter ist; ohne oder mit unlesbarem ab zählt der Planer wie bisher', () => {
+    adresse('?neu=1&ab=3')
+    neuAusAdresse()
+    expect(neuLauf(12)).toBe(12)
+    adresse('?neu=1')
+    neuAusAdresse()
+    expect(neuLauf(4)).toBe(4)
+    adresse('?neu=1&ab=abc')
+    neuAusAdresse()
+    expect(neuLauf(4)).toBe(4)
+    adresse('?ab=9')
+    expect(neuAusAdresse()).toBeUndefined()
+    expect(neuLauf(4)).toBe(4)
   })
 })
