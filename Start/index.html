@@ -62,7 +62,17 @@
     <!-- Eingebettet (Pickadoc/Sophie) oder mit #pickadoc: die vorgerenderte Startseite nicht zeigen,
          sonst blitzt sie beim Öffnen kurz auf (Michael 06.12.). ohneAnmeldung() nimmt die Klasse wieder weg. -->
     <script>if (window.top !== window || location.hash === '#pickadoc' || /[?&]thema=/.test(location.search)) document.documentElement.classList.add('app-start')</script>
-    <style>html.app-start #app[data-ssr] { visibility: hidden; }</style>
+    <!-- Beim Start der App nicht den dunklen Homepage-Grund zeigen, sondern den hellen Grund der App mit einem
+         schmalen Ladebalken oben (Michael 08.12.: „schwarze Seite“ vor der Planliste, „professionelles Feeling“). -->
+    <style>
+      html.app-start #app[data-ssr] { visibility: hidden; }
+      html.app-start, html.app-start body.hp-body { background: #f7fbfb; color: #1f2a30; }
+      html.app-start body.hp-body::before { content: ''; position: fixed; top: 0; left: 0; height: 3px; width: 35%; z-index: 99;
+        background: #0c7a6e; animation: planr-startbalken 1.1s ease-in-out infinite; }
+      html.app-start[data-thema='sophie'] body.hp-body::before { background: #2b6fd6; }
+      @keyframes planr-startbalken { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+    </style>
+    <script>if (/[?&]thema=sophie/.test(location.search)) document.documentElement.dataset.thema = 'sophie'</script>
   </head>
   <body>
     <div id="app"></div>

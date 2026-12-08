@@ -12,7 +12,7 @@ import { nummerAusSuche } from '../pvsPatient'
 import { verbundBlock, verbundLaden, verbundVerdrahten } from './verbund'
 import { logo } from './logo'
 import { aboText, fotoZuschneiden, kontoMenu, persoenlichKarte } from './konto'
-import { abmelden, anmeldePopup, anmeldePopupEntfernen, ausPickadoc, benutzerBlock, benutzerLaden, benutzerZuordnen, ichLaden, sitzungBewachen, sitzungHinweis, sitzungHinweisLoeschen, type BenutzerZeile, type Ich, type PraxisZeile } from './anmeldung'
+import { abmelden, anmeldePopup, anmeldePopupEntfernen, anmeldungUebersprungen, ausPickadoc, rahmenSitzungVergessen, benutzerBlock, benutzerLaden, benutzerZuordnen, ichLaden, sitzungBewachen, sitzungHinweis, sitzungHinweisLoeschen, type BenutzerZeile, type Ich, type PraxisZeile } from './anmeldung'
 import { planArbeit, planGespraechVergessen, planKiZug, planNameGesucht } from './arbeitClient'
 import { zuordnungOeffnen } from './zuordnungSeite'
 import { kastenSatz, OK, schemaVon, UK, type Kasten, type KastenGruppe } from './kasten'
@@ -2915,8 +2915,19 @@ function planerSpeicher(mandant: string, name?: string) {
   } catch { /* privater Modus: der Planer klärt es selbst (409 der Übersicht) */ }
 }
 
-ausPickadoc().then(ichLaden).then(async (wer) => {
-  if (!wer) return ohneAnmeldung()
+/** Meldet dem Pickadoc-Rahmen, dass PlanR fertig gezeichnet ist: erst dann blendet Sophie PlanR ein. */
+function rahmenFertig() {
+  if (window.parent !== window) window.parent.postMessage({ art: 'planr-fertig' }, '*')
+}
+
+ausPickadoc().then(ichLaden).then(async (erst) => {
+  let wer = erst
+  // Gemerkte Rahmen-Sitzung abgelaufen: Anmeldung über Pickadoc doch noch holen.
+  if (!wer && anmeldungUebersprungen()) {
+    rahmenSitzungVergessen()
+    wer = await ausPickadoc(true).then(ichLaden)
+  }
+  if (!wer) { ohneAnmeldung(); rahmenFertig(); return }
   document.body.classList.remove('hp-body')
   document.documentElement.classList.remove('hp-html')
   if (app.dataset.ssr) {
@@ -2931,13 +2942,14 @@ ausPickadoc().then(ichLaden).then(async (wer) => {
   })
   if (location.hash === '#probe' || location.hash.startsWith('#fall/')) return probeOeffnen()
   if (location.hash === '#probe-eingang') return probeEingangOeffnen()
-  if (superuserZuHause(wer)) return
+  if (superuserZuHause(wer)) { rahmenFertig(); return }
   ich = wer
   sitzungBewachen()
   // Erst klären, welche Bridge zu diesem Browser gehört – davon hängen Einstellungen und Katalog ab.
   await ortStarten(() => void einstellungenLaden().then(zeichnen)).catch(() => undefined)
   await einstellungenLaden()
   await laden()
+  rahmenFertig()
   // Nicht im geöffneten Kundenkonto: Dessen Pläne gehören nicht von selbst auf den PC des Supports.
   if (ich.praxen?.length !== 0 && !ich.sudo) sicherungPruefen()
   if (ich.praxen?.length !== 0) vorgaengeLive()
@@ -2956,4 +2968,4 @@ ausPickadoc().then(ichLaden).then(async (wer) => {
     sessionStorage.setItem('planr-einrichtung', '1')
     void einrichtungZeigen(location.hash === '#bridge')
   }
-}).catch(() => { app.innerHTML = '<p class="leer">Die Planliste ist gerade nicht erreichbar.</p>' })
+}).catch(() => { app.innerHTML = '<p class="leer">Die Planliste ist gerade nicht erreichbar.</p>'; rahmenFertig() })

@@ -70,8 +70,17 @@ function rahmenKopf() {
   }
 }
 
+/** Kennung des Pickadoc-Kontos aus der Adresse (`?k=`, nur ein Prüfwert, kein Name). Eine Rahmen-Sitzung gilt nur für dasselbe Konto. */
+function rahmenKonto(): string {
+  const k = new URLSearchParams(location.search).get('k') || ''
+  return /^[a-z0-9]{1,16}$/.test(k) ? k : ''
+}
+
 function rahmenMerken(token: string) {
-  try { sessionStorage.setItem(RAHMEN_MERK, token) } catch { /* privater Modus: die Sitzung gilt für diesen Seitenaufbau */ }
+  try {
+    sessionStorage.setItem(RAHMEN_MERK, token)
+    sessionStorage.setItem(`${RAHMEN_MERK}.konto`, rahmenKonto())
+  } catch { /* privater Modus: die Sitzung gilt für diesen Seitenaufbau */ }
   if (location.protocol !== 'https:') return
   // Dieselbe Sitzung als Cookie, damit die Planer sie mitschicken, ohne den Kopf zu kennen.
   document.cookie = `${RAHMEN_COOKIE}=${token}; Path=/; Max-Age=${RAHMEN_TAGE * 86400}; Secure; SameSite=None; Partitioned`
@@ -79,9 +88,34 @@ function rahmenMerken(token: string) {
 
 rahmenKopf()
 
-export function ausPickadoc(): Promise<boolean> {
-  if (location.hash !== '#pickadoc') return Promise.resolve(false)
-  history.replaceState(null, '', location.pathname + location.search)
+/**
+ * Liegt im Rahmen schon eine Sitzung für dasselbe Pickadoc-Konto, meldet sich PlanR beim erneuten Öffnen nicht noch
+ * einmal bei Pickadoc an (spart den Umweg über Pickadoc und Google bei jedem Öffnen, Michael 08.12.2026).
+ * Ist sie abgelaufen, holt `ausPickadoc(true)` die Anmeldung nach.
+ */
+let uebersprungen = false
+export const anmeldungUebersprungen = () => uebersprungen
+
+function rahmenSitzungGilt(): boolean {
+  if (window.parent === window) return false
+  const konto = rahmenKonto()
+  if (!konto) return false
+  try {
+    return !!sessionStorage.getItem(RAHMEN_MERK) && sessionStorage.getItem(`${RAHMEN_MERK}.konto`) === konto
+  } catch { return false }
+}
+
+export function rahmenSitzungVergessen() {
+  uebersprungen = false
+  try { sessionStorage.removeItem(RAHMEN_MERK); sessionStorage.removeItem(`${RAHMEN_MERK}.konto`) } catch { /* nichts gemerkt */ }
+}
+
+export function ausPickadoc(nachholen = false): Promise<boolean> {
+  if (!nachholen) {
+    if (location.hash !== '#pickadoc') return Promise.resolve(false)
+    history.replaceState(null, '', location.pathname + location.search)
+    if (rahmenSitzungGilt()) { uebersprungen = true; return Promise.resolve(true) }
+  }
   const opener = (window.opener as Window | null) ?? (window.parent !== window ? window.parent : null)
   if (!opener) return Promise.resolve(false)
   return new Promise((fertig) => {
