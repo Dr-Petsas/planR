@@ -61,7 +61,7 @@ export function planMigrieren(roh: unknown, einst: Einstellungen): Plan {
 }
 
 export function einstMigrieren(roh: unknown): Einstellungen {
-  if (!roh || typeof roh !== 'object') return { ...STANDARD_EINSTELLUNGEN, praxis: standardPraxis() }
+  if (!roh || typeof roh !== 'object') return { ...STANDARD_EINSTELLUNGEN, praxis: praxisMigrieren(null) }
   const e = roh as Partial<Einstellungen>
   // Bis 11/2026 war 5220 voreingestellt – einmalig auf die BZÄK-Empfehlung umstellen, eigene Wahl bleibt danach.
   const ukps = e.ukpsStand === UKPS_STAND ? {} : { ukpsAnalog: !e.ukpsAnalog || e.ukpsAnalog === '5220' ? UKPS_BEMESSUNG_STANDARD : e.ukpsAnalog, ukpsStand: UKPS_STAND }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { abformungAnwenden, istUkps, laborXmlUebernehmen, rechnen, umfangAnwenden, vorlageAnwenden, vorlageEinfuegen, vorlageEnthalten, vorlageEntfernen } from './kb'
 import { laborXmlLesen } from '../laborxml'
 import { gozPunkte, GOZ_PUNKTWERT } from './listen'
@@ -177,6 +177,18 @@ describe('Privat-KB-Rechnung', () => {
     expect(einstMigrieren({ ukpsAnalog: '5220' }).ukpsAnalog).toBe('6070')
     expect(einstMigrieren({ ukpsAnalog: '7010' }).ukpsAnalog).toBe('7010')
     expect(einstMigrieren({ ukpsAnalog: '5220', ukpsStand: 'bzaek-2026-07' }).ukpsAnalog).toBe('5220')
+  })
+
+  it('Erster Start ohne gespeicherte Einstellungen: Briefkopf kommt gleich aus dem zentralen Praxiskopf', () => {
+    const zentral = { name: 'Testpraxis Dr. Muster', strasse: 'Musterweg 1', plz: '12345', ort: 'Musterstadt' }
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'planr.praxis.zentral.v1' ? JSON.stringify(zentral) : null) })
+    try {
+      // Vorher stand beim ersten Plan nur „Zahnarztpraxis“ im Briefkopf, erst nach erneutem Öffnen die Praxis.
+      expect(einstMigrieren(null).praxis).toMatchObject(zentral)
+      expect(einstMigrieren({ praxis: { name: 'Eigene Praxis' } }).praxis.name).toBe('Eigene Praxis')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('Praxispreis für das Fremdlabor ersetzt den Platzhalter', () => {

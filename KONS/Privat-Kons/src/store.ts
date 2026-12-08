@@ -28,7 +28,7 @@ export function planMigrieren(roh: unknown, einst: Einstellungen): Plan {
 }
 
 function einstMigrieren(roh: unknown): Einstellungen {
-  if (!roh || typeof roh !== 'object') return { ...STANDARD_EINSTELLUNGEN }
+  if (!roh || typeof roh !== 'object') return { ...STANDARD_EINSTELLUNGEN, praxis: praxisMigrieren(null) }
   const e = roh as Partial<Einstellungen>
   return {
     ...STANDARD_EINSTELLUNGEN,
