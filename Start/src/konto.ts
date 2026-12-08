@@ -44,6 +44,7 @@ export function kontoMenu(o: { name: string; email: string; admin: boolean; abo:
         <div class="konto-abo"><span>Abo</span><b>${esc(o.abo)}</b></div>
         ${o.rechnungen ? '<button type="button" class="konto-zeile" data-rechnungen role="menuitem">Rechnungen</button>' : ''}
         <button type="button" class="konto-zeile" data-einstellungen role="menuitem">Praxis-Einstellungen</button>
+        <button type="button" class="konto-zeile" data-sicherung role="menuitem">Sicherung der Pläne</button>
         <div class="konto-trenn"></div>
         <button type="button" class="konto-zeile gefahr" data-abmelden role="menuitem">Abmelden</button>
       </div>

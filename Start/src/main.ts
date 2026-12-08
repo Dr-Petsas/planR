@@ -19,6 +19,7 @@ import { kastenSatz, OK, schemaVon, UK, type Kasten, type KastenGruppe } from '.
 import { claraDa, dauerStufen, dauerText, geschlecht, kalenderErlaubt, motivFuerPlan, motivPasst, slotBadge, terminKurz, uhrZeiger, type TerminGrund, type TerminMotiv } from './termin'
 import { trainingOeffnen } from './training'
 import { schritteOeffnen } from './schritteSeite'
+import { merkAus, sicherungFaellig, sicherungOrt } from './sicherung'
 import { PAKETE, PRO_PLAN } from './paket'
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
@@ -782,6 +783,18 @@ dateiFeld.addEventListener('change', async () => {
     ? (ziel ? 'HKP ersetzt.' : 'HKP im Register angelegt – er wartet auf Freigabe.')
     : `Plan ${datei.kuerzel} ${r.nummer ?? ''} importiert – der Planer übernimmt ihn beim nächsten Öffnen.`)
 })
+
+/** Was das Fenster „Sicherung der Pläne“ (sicherungSeite.ts) von der Übersicht braucht */
+const sicherungUmfeld = (): import('./sicherungSeite').SicherungUmfeld => ({
+  mandant: ich.mandant, plaene: () => plaene, laden, melden: (text) => melden(text), testaboVoll: testaboVollOeffnen,
+})
+
+/** Einmal am Tag von selbst sichern, wenn es an diesem PC eingeschaltet ist. Sonst wird das Fenster gar nicht erst geladen. */
+function sicherungPruefen() {
+  let faellig = false
+  try { faellig = sicherungFaellig(merkAus(localStorage.getItem(sicherungOrt(ich.mandant)))) } catch { /* Browser ohne Speicher */ }
+  if (faellig) void import('./sicherungSeite').then((s) => s.sicherungVonSelbst(sicherungUmfeld()))
+}
 
 async function loeschenFragen(p: PlanKarte) {
   const wer = `${p.patient || 'Ohne Namen'} (${p.kuerzel} ${planSchein(p)})`
@@ -2199,6 +2212,11 @@ function zeichnen() {
   })
   app.querySelector<HTMLButtonElement>('[data-training]')?.addEventListener('click', () => { if (!probeStoppt('Das KI-Training')) trainingOeffnen({ admin: !!ich.konto.admin }) })
   app.querySelector<HTMLButtonElement>('[data-rechnungen]')?.addEventListener('click', () => void rechnungenZeigen())
+  app.querySelector<HTMLButtonElement>('[data-sicherung]')?.addEventListener('click', () => {
+    app.querySelector<HTMLElement>('.konto-menu')?.setAttribute('hidden', '')
+    app.querySelector('[data-konto]')?.setAttribute('aria-expanded', 'false')
+    void import('./sicherungSeite').then((s) => s.sicherungOeffnen(sicherungUmfeld()))
+  })
   app.querySelector<HTMLButtonElement>('[data-sudo-ende]')?.addEventListener('click', () => {
     void fetch('/api/probe/sudo', { method: 'DELETE' }).then(() => { location.href = '/#probe-eingang' })
   })
@@ -2920,6 +2938,8 @@ ausPickadoc().then(ichLaden).then(async (wer) => {
   await ortStarten(() => void einstellungenLaden().then(zeichnen)).catch(() => undefined)
   await einstellungenLaden()
   await laden()
+  // Nicht im geöffneten Kundenkonto: Dessen Pläne gehören nicht von selbst auf den PC des Supports.
+  if (ich.praxen?.length !== 0 && !ich.sudo) sicherungPruefen()
   if (ich.praxen?.length !== 0) vorgaengeLive()
   if (claraDa(ich.clara)) {
     void import('./clara').then((c) => c.claraLaden()).then((s) => {

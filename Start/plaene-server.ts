@@ -3,10 +3,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import {
-  andererPlan, befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, ersetztFremden, ersetztMerken, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, KASSE_HOECHSTENS, kassenListeGekuerzt, kassenplanZahlen, kassenZeileAusBridge, kassenZeileZeigen, kennungVon, leereKarte, modulErsetzen, naechsterLauf, nummerMitReihe, planDateiAus, planDateiLesen, planNummer, startplanAbweisen, uebersichtPruefen,
+  andererPlan, befundDateiVon, begraben, eingangOffen, entwurfNummer, ersetzbar, ersetztFremden, ersetztMerken, gleicherPatient, grabAnlegen, hkpKarten, HKP_VERWERFBAR, kartePrüfen, KASSE_HOECHSTENS, kassenListeGekuerzt, kassenplanZahlen, kassenZeileAusBridge, kassenZeileZeigen, kennungVon, leereKarte, modulErsetzen, naechsterLauf, nummerMitReihe, planDateiAus, planDateiLesen, planNummer, startplanAbweisen, uebersichtPruefen,
   type Eingang, type Ersetzt, type Grab, type PlanKarte,
 } from './src/plaene.ts'
 import { planerZuModul } from './src/planer.ts'
+import { sicherungAus, type SicherungTeil } from './src/sicherung.ts'
 import { behandlungsschritte, positionenAusFassung, positionenAusHkp, schritteAnzahl, type Schritte } from './src/schritte.ts'
 import { nachSchritten } from './src/rechnungGliederung.ts'
 import { dsWinPlanText } from './pvsText.ts'
@@ -782,6 +783,58 @@ async function exportieren(w: Wer, modul: string, nummer: string, res: ServerRes
   json(res, 200, { ok: true, datei: planDateiAus(karte, inhalt.plan) })
 }
 
+/** Wenige Anfragen zugleich, Ergebnisse in der Reihenfolge der Liste */
+async function nacheinander<T, R>(liste: T[], zugleich: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const aus = new Array<R>(liste.length)
+  let i = 0
+  await Promise.all(Array.from({ length: Math.min(zugleich, liste.length) }, async () => {
+    while (i < liste.length) {
+      const n = i++
+      aus[n] = await fn(liste[n])
+    }
+  }))
+  return aus
+}
+
+/**
+ * Sicherung für den PC des Nutzers: alle Pläne, die er sieht, mit Inhalt als eine Datei (src/sicherung.ts) – dazu
+ * der Papierkorb und Pläne, die unter ihrer Nummer ersetzt wurden. HKPs liegen im Register (MAS) und werden einzeln
+ * geholt, außerhalb der Warteschlange; ist das Register nicht erreichbar oder dauert es zu lange, stehen sie ohne
+ * Inhalt als Zeile in der Sicherung. Hier wird nur gelesen.
+ */
+async function sichern(w: Wer, res: ServerResponse) {
+  const m = w.mandant
+  const stand = await exklusiv(async () => ({
+    karten: (await dateiLesen(m)).filter((k) => k.modul !== 'hkp' && sichtbar(w, k)),
+    inhalte: await inhalteLesen(m), graeber: await graeberLesen(m), ersetzt: await ersetztLesen(m),
+    hkps: (await hkpsAusMas(w)) ?? [],
+  }))
+  const da = new Set(stand.karten.map((k) => schluessel(k.modul, k.nummer)))
+  const plaene: SicherungTeil[] = stand.karten.map((karte) => ({ karte, plan: stand.inhalte[schluessel(karte.modul, karte.nummer)]?.plan }))
+  // Der Inhalt unter dem Schlüssel gehört zum gelöschten Plan nur, solange kein neuer Plan die Nummer trägt.
+  const papierkorb: SicherungTeil[] = stand.graeber.filter((g) => g.modul !== 'hkp' && sichtbar(w, g.karte) && !da.has(schluessel(g.modul, g.nummer)))
+    .flatMap((g) => {
+      const karte = kartePrüfen(g.karte)
+      return karte ? [{ karte, plan: stand.inhalte[schluessel(g.modul, g.nummer)]?.plan, am: g.am }] : []
+    })
+  const ersetzt: SicherungTeil[] = stand.ersetzt.filter((e) => e && e.modul !== 'hkp' && e.karte && sichtbar(w, e.karte))
+    .flatMap((e) => {
+      const karte = kartePrüfen(e.karte)
+      return karte ? [{ karte, plan: (e.inhalt as { plan?: unknown } | undefined)?.plan, am: e.am }] : []
+    })
+  const ende = Date.now() + 40_000
+  const hkps = await nacheinander(stand.hkps, 5, async (karte): Promise<SicherungTeil> => {
+    if (Date.now() > ende) return { karte }
+    try {
+      const h = await hkpHolen(w, karte.nummer)
+      return { karte, plan: h?.planJson ? JSON.parse(h.planJson) : undefined }
+    } catch {
+      return { karte }
+    }
+  })
+  json(res, 200, { ok: true, sicherung: sicherungAus({ plaene: [...plaene, ...hkps], papierkorb, ersetzt }) })
+}
+
 /** Befund-Datei (KZBV-Kürzel), die Clara beim Anlegen an den HKP gehängt hat */
 async function befundLaden(w: Wer, modul: string, nummer: string, res: ServerResponse) {
   if (modul !== 'hkp') return json(res, 404, { ok: false, meldung: 'Nur HKPs haben eine Befund-Datei.' })
@@ -1496,9 +1549,10 @@ function praxiskatalog(req: IncomingMessage, res: ServerResponse, query: string,
 /**
  * Plandatei übernehmen. Mit `ziel` ersetzt sie den Plan dieser Zeile (gleicher Planer Pflicht), ohne `ziel`
  * kommt sie unter ihrer eigenen Nummer dazu. HKPs gehen direkt ins MAS-Register, alles andere in den Eingang
- * des Planers.
+ * des Planers. Als `kopie` (Zurückholen aus einer Sicherung) ersetzt der Plan nichts: Ist seine Nummer inzwischen
+ * vergeben, bekommt er die nächste freie Nummer der Praxis.
  */
-async function importieren(w: Wer, roh: unknown, ziel: PlanKarte | null, res: ServerResponse) {
+async function importieren(w: Wer, roh: unknown, ziel: PlanKarte | null, res: ServerResponse, kopie = false) {
   const m = w.mandant
   const { datei, fehler } = planDateiLesen(roh)
   if (!datei) return json(res, 400, { ok: false, meldung: fehler })
@@ -1525,8 +1579,18 @@ async function importieren(w: Wer, roh: unknown, ziel: PlanKarte | null, res: Se
     return r.ok ? json(res, 200, { ok: true, nummer: neu?.id }) : json(res, 400, { ok: false, meldung: String(r.daten.message ?? 'Der HKP konnte nicht angelegt werden.') })
   }
 
-  const nummer = ziel?.nummer ?? datei.nummer
+  let nummer = ziel?.nummer ?? datei.nummer
   if (!nummer) return json(res, 400, { ok: false, meldung: 'Die Plandatei hat keine Plan-Nummer.' })
+  let vergabe: { alt: Record<string, { jahr?: unknown; lauf?: unknown }>; jahr: number; lauf: number } | undefined
+  // Zurückholen ersetzt nie: Ist die Nummer frei (oder liegt nur derselbe Plan im Papierkorb), behält der Plan sie.
+  const vergeben = kopie && ((await dateiLesen(m)).some((k) => k.modul === datei.modul && k.nummer === nummer)
+    || (await graeberLesen(m)).some((g) => g.modul === datei.modul && g.nummer === nummer && !gleicherPatient(g.karte.patient, datei.patient)))
+  if (vergeben) {
+    const praefix = nummerMitReihe(nummer).match(/^([A-Za-z]{2,8})-\d{4}-[A-Z]\d{3}$/)?.[1]
+    if (!praefix) return json(res, 400, { ok: false, meldung: `Aus der Plan-Nummer ${nummer} lässt sich keine neue bilden.` })
+    vergabe = await freierLauf(m, datei.modul)
+    nummer = planNummer(praefix, vergabe.lauf, vergabe.jahr)
+  }
   const schonDa = (await dateiLesen(m)).some((k) => k.modul === datei.modul && k.nummer === nummer)
   const geaendert = new Date().toISOString()
   const plan = typeof datei.plan.nummer === 'string' ? { ...datei.plan, nummer } : datei.plan
@@ -1540,6 +1604,8 @@ async function importieren(w: Wer, roh: unknown, ziel: PlanKarte | null, res: Se
     return json(res, 409, { ok: false, meldung: `Die Plan-Nummer ${nummer} gehört schon zu einer anderen Praxis.` })
   }
   if (!ziel && !schonDa && !await testaboMerken(w.konto.clientId, 1)) return json(res, 409, { ok: false, testaboVoll: true, meldung: TESTABO_VOLL })
+  // Die Nummer der Kopie ist vergeben: Der nächste neue Plan bekommt die folgende.
+  if (vergabe) await jsonSchreiben(ABLAGE(m, 'nummern'), { ...vergabe.alt, [datei.modul]: { jahr: vergabe.jahr, lauf: vergabe.lauf } })
   await inDenEingang(m, karte, plan)
   json(res, 200, { ok: true, nummer })
 }
@@ -1807,7 +1873,7 @@ function lesenBody(req: IncomingMessage, hoechstens = 5_000_000): Promise<string
   })
 }
 
-const AKTIONEN = ['loeschen', 'zurueck', 'export', 'import', 'befund', 'pvs', 'pvs-import', 'nummer'] as const
+const AKTIONEN = ['loeschen', 'zurueck', 'export', 'import', 'befund', 'pvs', 'pvs-import', 'nummer', 'sicherung'] as const
 type Aktion = (typeof AKTIONEN)[number]
 
 /**
@@ -4714,8 +4780,13 @@ function angemeldetWeiter(req: IncomingMessage, res: ServerResponse, url: string
       }).catch(fehler500(res))
       return
     }
+    if (aktion === 'sicherung') {
+      // Die HKPs aus dem Register dauern – nicht in der Warteschlange, sonst hängt die Liste so lange
+      sichern(w, res).catch(fehler500(res))
+      return
+    }
     lesenBody(req).then((text) => exklusiv(async () => {
-      const b = JSON.parse(text) as { modul?: unknown; nummer?: unknown; datei?: unknown; ziel?: { modul?: unknown; nummer?: unknown } }
+      const b = JSON.parse(text) as { modul?: unknown; nummer?: unknown; datei?: unknown; kopie?: unknown; ziel?: { modul?: unknown; nummer?: unknown } }
       if (aktion === 'import') {
         let ziel: PlanKarte | null = null
         if (b.ziel) {
@@ -4725,7 +4796,7 @@ function angemeldetWeiter(req: IncomingMessage, res: ServerResponse, url: string
           ziel = liste.find((k) => k.modul === zm && k.nummer === zn) ?? null
           if (!ziel) return json(res, 404, { ok: false, meldung: 'Der Plan dieser Zeile ist nicht mehr da – Seite neu laden.' })
         }
-        return importieren(w, b.datei, ziel, res)
+        return importieren(w, b.datei, ziel, res, b.kopie === true && !ziel)
       }
       const modul = String(b.modul ?? '')
       if (aktion === 'nummer') {

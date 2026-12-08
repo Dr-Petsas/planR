@@ -236,6 +236,28 @@ body.planr-app .aktion.pvs-knopf.aus:hover {
 .aktion.schritte-knopf:hover { background: #d97706; color: #fff; }
 .aktion.schritte-knopf:hover b { color: #1f1400; }
 .bs-popup .sb-fenster { max-width: 760px; }
+/* Fenster „Sicherung der Pläne“ (sicherungSeite.ts) */
+.si-popup .sb-fenster { max-width: 940px; }
+.si-leiste { flex-wrap: wrap; }
+.si-text { margin: 0 0 12px; color: var(--grau); font-size: 13.5px; }
+.si-auto { display: flex; align-items: center; gap: 9px; margin: 0 0 12px; font-size: 14.5px; cursor: pointer; }
+.si-auto input { width: 17px; height: 17px; accent-color: var(--akzent); }
+.si-meldung { margin: 0 0 12px; padding: 9px 12px; border-radius: 9px; background: var(--akzent-hell); color: var(--akzent-dunkel); font-size: 14px; font-weight: 600; }
+.si-meldung:empty { display: none; }
+.si-datei { margin: 14px 0 10px; padding-top: 14px; border-top: 1px solid var(--linie); font-size: 14px; }
+.si-block { margin: 0 0 16px; }
+.si-block h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 14px; font-weight: 800; }
+.si-block h3 span { padding: 1px 8px; border-radius: 999px; background: var(--akzent-hell); color: var(--akzent-dunkel); font-size: 12px; }
+.si-hinweis { margin: 0 0 8px; color: var(--grau); font-size: 13px; }
+.si-tabelle { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.si-tabelle th { padding: 6px 10px; text-align: left; font-size: 11px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--grau); border-bottom: 1px solid var(--linie); }
+.si-tabelle td { padding: 7px 10px; border-bottom: 1px solid var(--linie); vertical-align: middle; }
+.si-tabelle .si-zahl { text-align: right; white-space: nowrap; }
+.si-tabelle .si-stand { color: var(--grau); }
+.si-tabelle tr.si-fehlt .si-stand, .si-tabelle tr.si-anderer .si-stand { color: #9a5b00; font-weight: 600; }
+.si-tabelle .si-tun { text-align: right; white-space: nowrap; }
+.si-tabelle .si-tun .sb-knopf { padding: 5px 10px; font-size: 13px; }
+.si-fertig { color: var(--akzent-dunkel); font-weight: 600; }
 .bs-hinweis { margin: 0 0 14px; color: var(--grau); font-size: 13px; }
 .bs-leer { margin: 6px 0; color: var(--grau); font-size: 13.5px; }
 .bs-abschnitt { margin: 0 0 18px; }
