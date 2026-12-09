@@ -3061,7 +3061,13 @@ async function internPvs(req: IncomingMessage, res: ServerResponse, url: string,
  */
 /** So lange wartet /api/intern/plan/pdf auf den Bau; MAS selbst wartet 20 Sekunden auf die Antwort. */
 const PDF_WARTEN_MS = Math.max(0, Number(process.env.PLANR_PDF_WARTEN_MS ?? '') || 15_000)
-type PdfErgebnis = { ok: true } | { ok: false; meldung: string }
+type PdfErgebnis = { ok: true } | { ok: false; meldung: string; summe?: { pdf: number; plan: number; stand: string } }
+/**
+ * Zuletzt gebaute Blätter, deren Summe nicht zum Plan passte (je Mandant und Plan): das Blatt rechnet mit den heutigen
+ * Preisen der Praxis, der Plan steht noch mit den alten. Auf das Ja des Arztes setzt Clara den Plan genau auf diese
+ * Summe (/api/intern/plan/preise) – auf keine andere.
+ */
+const pdfSummeAnders = new Map<string, { stand: string; pdf: number }>()
 /** Je Plan läuft höchstens ein Browser; alle Läufe nacheinander, damit der Server nicht mehrere Browser zugleich trägt. */
 const pdfLaeufe = new Map<string, Promise<PdfErgebnis>>()
 let pdfKette: Promise<unknown> = Promise.resolve()
@@ -3120,6 +3126,11 @@ async function pdfLauf(e: PdfEinstellung, w: Wer, modul: string, nummer: string)
   const p = pdfPruefen(auftrag, antwort)
   if (!p.ok) {
     console.log(`[pdf] ${modul} ${nummer}: nicht übernommen (${antwort ? p.grund : 'keine Meldung'}${antwort?.fehler ? `: ${String(antwort.fehler).slice(0, 200)}` : ''}${p.grund === 'abgleich' ? `: ${String(antwort?.abgleich)}` : ''}${p.grund === 'summe' ? `: ${String(antwort?.betrag)} statt ${auftrag.betrag}` : ''})`)
+    if (p.grund === 'summe' && Number.isFinite(Number(antwort?.betrag))) {
+      const pdf = Math.round(Number(antwort?.betrag) * 100) / 100
+      pdfSummeAnders.set(`${m}|${schluessel(modul, nummer)}`, { stand, pdf })
+      return { ok: false, meldung: p.meldung, summe: { pdf, plan: auftrag.betrag, stand } }
+    }
     return { ok: false, meldung: p.meldung }
   }
   return exklusiv(async (): Promise<PdfErgebnis> => {
@@ -3193,7 +3204,7 @@ async function internPlaene(req: IncomingMessage, res: ServerResponse, url: stri
       if (lauf) {
         const r = await Promise.race([lauf, new Promise<null>((fertig) => setTimeout(() => fertig(null), PDF_WARTEN_MS))])
         if (!r) return json(res, 409, { ok: false, laeuft: true, meldung: 'Das PDF wird gerade erstellt. Bitte in einem Moment noch einmal.' })
-        if (!r.ok && r.meldung) return json(res, 409, { ok: false, meldung: r.meldung })
+        if (!r.ok && r.meldung) return json(res, 409, { ok: false, meldung: r.meldung, ...(r.summe ? { summe: r.summe } : {}) })
         v = (await pdfVermerkeLesen(m))[schluessel(modul, nummer)]
         const jetzt = (await dateiLesen(m)).find((k) => k.modul === modul && k.nummer === nummer && k.status !== 'verworfen')
         if (jetzt) stand = await planStand(m, jetzt)
@@ -3223,6 +3234,7 @@ async function internPlaene(req: IncomingMessage, res: ServerResponse, url: stri
   if (!MODUL_RE.test(modul) || modul === 'hkp' || !nummer) return json(res, 400, { ok: false })
   if (url === '/api/intern/plan/loeschen') return exklusiv(() => loeschen(w, modul, nummer, res))
   if (url === '/api/intern/plan/zurueck') return exklusiv(() => zurueckholen(w, modul, nummer, res))
+  if (url === '/api/intern/plan/preise') return exklusiv(() => preiseVonHeute(w, modul, nummer, body, res))
   if (url !== '/api/intern/plan') return json(res, 404, { ok: false })
   const plan = body.plan
   if (!plan || typeof plan !== 'object' || Array.isArray(plan) || JSON.stringify(plan).length > 2_000_000) return json(res, 400, { ok: false })
@@ -3247,6 +3259,38 @@ async function internPlaene(req: IncomingMessage, res: ServerResponse, url: stri
     // Das PDF ist jetzt älter als der Plan: gleich neu bauen, dann liegt es bereit, wenn Clara den Plan verschickt.
     void pdfErzeugen(w, modul, nummer)?.catch(() => undefined)
   })
+}
+
+/**
+ * Plan auf die heutigen Preise der Praxis setzen (Michael 09.12.2026, Variante A): Das Blatt vom Server rechnete mit
+ * den heutigen Preisen eine andere Summe als der Plan. Clara nennt beide Beträge; auf das Ja des Arztes bekommt der
+ * Plan genau die Summe dieses Blatts. Der Inhalt des Plans und sein Status bleiben, auch bei einem freigegebenen
+ * Plan; nur die Summe und der Stand ändern sich, danach baut PlanR das PDF neu. Andere Beträge lehnt PlanR ab.
+ */
+async function preiseVonHeute(w: Wer, modul: string, nummer: string, body: { betrag?: unknown; basis?: unknown }, res: ServerResponse) {
+  const m = w.mandant
+  const datei = await dateiLesen(m)
+  const karte = datei.find((k) => k.modul === modul && k.nummer === nummer && k.status !== 'verworfen')
+  if (!karte) return json(res, 404, { ok: false, meldung: 'Plan nicht gefunden.' })
+  const inhalte = await inhalteLesen(m)
+  const stand = inhalte[schluessel(modul, nummer)]?.geaendert ?? karte.geaendert
+  if (String(body.basis ?? '') !== stand) return json(res, 409, { ok: false, veraltet: true, meldung: 'Der Plan wurde inzwischen an anderer Stelle geändert.' })
+  const anders = pdfSummeAnders.get(`${m}|${schluessel(modul, nummer)}`)
+  const betrag = Number(body.betrag)
+  if (!anders || anders.stand !== stand || !Number.isFinite(betrag) || Math.round(betrag * 100) !== Math.round(anders.pdf * 100)) {
+    return json(res, 409, { ok: false, meldung: 'Die Summe mit den heutigen Preisen ist nicht mehr aktuell. Bitte den Plan einmal in PlanR öffnen.' })
+  }
+  const jetzt = new Date(Math.max(Date.now(), new Date(stand).getTime() + 1000)).toISOString()
+  await dateiSchreiben(m, datei.map((k) => (k === karte ? { ...k, betrag: anders.pdf, geaendert: jetzt } : k)))
+  const eintrag = inhalte[schluessel(modul, nummer)]
+  if (eintrag) {
+    inhalte[schluessel(modul, nummer)] = { ...eintrag, geaendert: jetzt }
+    await jsonSchreiben(ABLAGE(m, 'inhalte'), inhalte)
+  }
+  pdfSummeAnders.delete(`${m}|${schluessel(modul, nummer)}`)
+  console.log(`[plaene] Clara hat ${modul} ${nummer} auf die heutigen Preise gesetzt: ${karte.betrag} -> ${anders.pdf}`)
+  json(res, 200, { ok: true, stand: jetzt, betrag: anders.pdf, vorher: karte.betrag })
+  void pdfErzeugen(w, modul, nummer)?.catch(() => undefined)
 }
 
 /** Praxis, die nicht per Sitzung kommt (MAS-Schlüssel, Handy-Link) – null, wenn PlanR sie nicht kennt */
@@ -4843,7 +4887,7 @@ export function plaeneMiddleware(req: IncomingMessage, res: ServerResponse, next
     || url === '/api/intern/pvs/dokumente' || url === '/api/intern/pvs/dokument' || url === '/api/intern/befund/aenderung' || url === '/api/intern/befund/verwerfen' || url === '/api/intern/befund/vorgang') {
     return void internPvs(req, res, url, query).catch(fehler500(res))
   }
-  if (url === '/api/intern/plaene' || url === '/api/intern/plan' || url === '/api/intern/plan/pdf' || url === '/api/intern/plan/loeschen' || url === '/api/intern/plan/zurueck') {
+  if (url === '/api/intern/plaene' || url === '/api/intern/plan' || url === '/api/intern/plan/pdf' || url === '/api/intern/plan/loeschen' || url === '/api/intern/plan/zurueck' || url === '/api/intern/plan/preise') {
     return void internPlaene(req, res, url, query).catch(fehler500(res))
   }
   if (url === '/api/intern/kunden') return void internKunden(req, res).catch(fehler500(res))

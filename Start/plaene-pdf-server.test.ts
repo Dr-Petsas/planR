@@ -247,6 +247,36 @@ describe('PDF eines Plans vom Server', () => {
     expect(r.d.stand).toBe(standJetzt())
   }, 30_000)
 
+  it('Variante A (Michael 09.12.2026): auf das Ja setzt Clara den Plan auf die Summe des Blatts, auch freigegeben; dann gibt es das PDF', async () => {
+    einschalten('summe', 'heutige Preise')
+    await claraAendert(1900)
+    const r = await pdfHolen()
+    expect(r.status).toBe(409)
+    const summe = (r.d as { summe?: { pdf: number; plan: number; stand: string } }).summe
+    expect(summe).toEqual({ pdf: 1910, plan: 1900, stand: standJetzt() })
+    // freigegeben: ändern ist gesperrt, die heutigen Preise auf Ja gehen trotzdem
+    const datei = join(ordner, 'mandanten', MANDANT, 'plaene.json')
+    writeFileSync(datei, JSON.stringify((JSON.parse(readFileSync(datei, 'utf8')) as { nummer: string; status: string }[]).map((k) => (k.nummer === NUMMER ? { ...k, status: 'freigegeben' } : k))))
+    const preise = (betrag: number, basisStand = standJetzt()) => intern(`/api/intern/plan/preise?clientId=${CLIENT}`, { method: 'POST', body: JSON.stringify({ modul: MODUL, nummer: NUMMER, basis: basisStand, betrag }) })
+    // nur genau die Summe des Blatts, und nur auf dem Stand, für den es gebaut wurde
+    expect((await preise(1500)).status).toBe(409)
+    expect((await preise(1910, '2020-01-01T00:00:00.000Z')).d).toMatchObject({ ok: false, veraltet: true })
+    expect(karteJetzt().betrag).toBe(1900)
+    einschalten('gut', 'neues Blatt')
+    const ok = await preise(1910)
+    expect(ok.status).toBe(200)
+    expect(ok.d).toMatchObject({ ok: true, betrag: 1910, vorher: 1900 })
+    const k = karteJetzt() as unknown as { betrag: number; status: string }
+    expect(k).toMatchObject({ betrag: 1910, status: 'freigegeben' })
+    const pdf = await pdfHolen()
+    expect(pdf.status).toBe(200)
+    expect(pdf.d).toMatchObject({ ok: true, aktuell: true, stand: standJetzt() })
+    expect(Buffer.from(pdf.d.base64 ?? '', 'base64').toString('latin1')).toContain('neues Blatt')
+    // dieselbe Freigabe gilt kein zweites Mal
+    expect((await preise(1910)).status).toBe(409)
+    writeFileSync(datei, JSON.stringify((JSON.parse(readFileSync(datei, 'utf8')) as { nummer: string; status: string }[]).map((x) => (x.nummer === NUMMER ? { ...x, status: 'entwurf' } : x))))
+  }, 60_000)
+
   it('übergibt der gestartete Browser an einen zweiten Prozess und endet selbst, wartet PlanR auf dessen Blatt – und beendet ihn danach', async () => {
     einschalten('uebergabe', 'Blatt vom zweiten Prozess')
     await claraAendert(1900)
