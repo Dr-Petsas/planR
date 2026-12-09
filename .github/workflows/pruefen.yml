@@ -9,13 +9,31 @@ jobs:
   pruefen:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
 
       - name: Gemeinsame Bausteine & Preislisten synchron
         run: node tools/gemeinsam.mjs --pruefen
+
+      # Start bindet Code aus den Planern ein (z. B. Start/sprache -> ZE/HKP),
+      # der deren Pakete (react usw.) braucht. Deshalb zuerst alle Planer
+      # installieren, dann erst Start pruefen.
+      - name: Abhängigkeiten aller 12 Planer installieren
+        run: |
+          set -euo pipefail
+          for dir in \
+            ZE/HKP ZE/HKP-Probe ZE/Privat-HKP \
+            Implantologie/Privat-Impl \
+            KONS/MKV KONS/Privat-Kons \
+            PAR/Kassen-PAR PAR/Privat-PAR \
+            KB/Kassen-KB KB/Privat-KB \
+            KFO/Kassen-KFO KFO/Privat-KFO
+          do
+            echo "=== $dir ==="
+            (cd "$dir" && npm ci --no-audit --no-fund)
+          done
 
       - name: Start (Typecheck, Tests, Build)
         working-directory: Start
@@ -39,7 +57,6 @@ jobs:
             echo "=== $dir ==="
             (
               cd "$dir"
-              npm ci --no-audit --no-fund
               npx tsc -b --noEmit
               npx vitest run
             )
