@@ -123,10 +123,12 @@ export default function App() {
   const sichern = () => { if (!gesperrt && hatInhalt(plan)) ablage.speichern(daten) }
   // Per Sprache angelegt und freigegeben, nie im Planer offen (Bronckhorst 10.12.2026): DS-Win meldete „noch keine
   // Fassung fürs Praxisprogramm“, und speichern ging nicht, weil der Plan gesperrt ist. Beim Öffnen wird die Fassung
-  // aus dem unveränderten Plan nachgetragen; Inhalt und Status bleiben.
+  // aus dem unveränderten Plan nachgetragen; Inhalt und Status bleiben. Derselbe Weg läuft beim Freigeben per Sprache
+  // im unsichtbaren Planer des Servers (plaene-server pvsNachtragen), so dass die Fassung wie am PC entsteht.
   const nachgetragen = useRef('')
   useEffect(() => {
-    if (!gesperrt || !ohneFassung || PDF_RAHMEN || nachgetragen.current === plan.nummer) return
+    // Im unsichtbaren Rahmen des Servers (Freigabe per Sprache) auch beim Entwurf: der Server nimmt davon nur die Fassung.
+    if (!(gesperrt || PDF_RAHMEN) || !ohneFassung || nachgetragen.current === plan.nummer) return
     nachgetragen.current = plan.nummer
     ablage.speichern(daten)
   })

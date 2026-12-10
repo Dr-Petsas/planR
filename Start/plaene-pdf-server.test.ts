@@ -188,8 +188,8 @@ describe('PDF eines Plans vom Server', () => {
     expect({ inhalt: l.inhalt, abgleich: l.abgleich, einst: l.einst, katalog: l.katalog, falscherMandant: l.falscherMandant }).toEqual({ inhalt: 200, abgleich: 200, einst: 200, katalog: 200, falscherMandant: 409 })
     // alles andere nicht: anderer Plan, Planliste, Praxis-Einstellungen, Anmeldung
     expect({ andererPlan: l.andererPlan, liste: l.liste, praxis: l.praxis, anmeldung: l.anmeldung }).toEqual({ andererPlan: 401, liste: 401, praxis: 401, anmeldung: 401 })
-    // und nichts schreiben: Pläne melden, Einstellungen hochladen, ein PDF über den Weg des Planers ablegen
-    expect({ melden: l.melden, einstHoch: l.einstHoch, versand: l.versand }).toEqual({ melden: 401, einstHoch: 401, versand: 401 })
+    // und nichts schreiben ausser der DS-Win-Fassung dieses Plans (PUT ohne Fassung: nichts): Einstellungen hochladen, ein PDF ueber den Weg des Planers ablegen
+    expect({ melden: l.melden, einstHoch: l.einstHoch, versand: l.versand }).toEqual({ melden: 200, einstHoch: 401, versand: 401 })
     // die Seite gibt es je Auftrag nur einmal
     expect(l.seiteNochmal).toBe(404)
     // die Einstellungen der Praxis sind unverändert
@@ -283,10 +283,15 @@ describe('PDF eines Plans vom Server', () => {
     expect((karteJetzt() as unknown as { status: string }).status).toBe('entwurf')
     expect((await frei('2020-01-01T00:00:00.000Z')).d).toMatchObject({ ok: false, veraltet: true })
     expect((karteJetzt() as unknown as { status: string }).status).toBe('entwurf')
+    const vorherLaeufe = laeufe().length
     const ok = await frei(standJetzt())
     expect(ok.status).toBe(200)
     expect((karteJetzt() as unknown as { status: string }).status).toBe('freigegeben')
     expect((await frei(standJetzt())).d).toMatchObject({ ok: true, schon: true })
+    // Wie am PC laeuft der Planer nach der Freigabe einmal (DS-Win-Fassung, Blatt): auf diesen Lauf warten
+    for (let i = 0; i < 100 && laeufe().length === vorherLaeufe; i++) await new Promise((r) => setTimeout(r, 100))
+    expect(laeufe().length).toBe(vorherLaeufe + 1)
+    await new Promise((r) => setTimeout(r, 500))
     const datei = join(ordner, 'mandanten', MANDANT, 'plaene.json')
     writeFileSync(datei, JSON.stringify((JSON.parse(readFileSync(datei, 'utf8')) as { nummer: string; status: string }[]).map((x) => (x.nummer === NUMMER ? { ...x, status: 'entwurf' } : x))))
   }, 30_000)

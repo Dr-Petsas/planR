@@ -64,7 +64,7 @@ import {
 import { funnelAuswerten, funnelBuchen, istFunnelSchritt, type FunnelDatei, type FunnelSchritt } from './funnel.ts'
 import { rahmenToken, sitzungsCookie } from './sitzungsCookie.ts'
 import { entwurfBetrag, rechnungLaden } from './entwurfBetrag.ts'
-import { PDF_ANLAUF_MS, PDF_COOKIE, PDF_FRIST_MS, PDF_GILT_MS, PdfAuftraege, browserStarten, pdfDarfLesen, pdfEinstellung, pdfPruefen, pdfSeite, planerAdresse, type PdfEinstellung, type PdfMeldung } from './pdfRender.ts'
+import { PDF_ANLAUF_MS, PDF_COOKIE, PDF_FRIST_MS, PDF_GILT_MS, PdfAuftraege, browserStarten, pdfDarfLesen, pdfEinstellung, pdfFassung, pdfPruefen, pdfSeite, planerAdresse, type PdfEinstellung, type PdfMeldung } from './pdfRender.ts'
 
 // Plan, HKP und Befund ins Praxisprogramm: die Bridge sichert und prüft dabei ganze Tabellen (große Praxis: über eine Minute).
 const SCHREIB_MS = 270_000
@@ -224,6 +224,8 @@ interface Wer {
   konto: Konto; mandant: string; register: string; praxen: number[] | null; haupt: number; ort?: string; sudo?: string
   /** Browser ohne Fenster, der das PDF eines Plans baut (pdfRender.ts): kein Benutzer, liest nur für diesen einen Plan */
   pdf?: true
+  /** Der Plan, für den der Browser ohne Fenster das PDF baut */
+  pdfPlan?: { modul: string; nummer: string }
   /** Privatplan mit Reglern in der Clara-App (planHandy.ts): kein Benutzer, nur dieser eine Plan */
   handy?: PlanHandy
 }
@@ -296,7 +298,7 @@ async function pdfWer(req: IncomingMessage): Promise<Wer | null | undefined> {
   const w = await werFuerClient(a.clientId)
   if (!w || w.mandant !== a.mandant) return null
   return {
-    ...w, pdf: true,
+    ...w, pdf: true, pdfPlan: { modul: a.modul, nummer: a.nummer },
     konto: { uid: '', email: '', name: 'PDF', clientId: a.clientId, role: '', admin: false },
     // Praxisverbund: Kopf und Sicht der Praxis, zu der der Plan gehört
     praxen: a.praxis === undefined ? w.praxen : [a.praxis],
@@ -1116,8 +1118,15 @@ async function planInsPvs(req: IncomingMessage, w: Wer, modul: string, nummer: s
   if (!karte.status || karte.status === 'entwurf' || karte.status === 'wartet_auf_freigabe') {
     return json(res, 409, { ok: false, meldung: 'Ein Entwurf kann nicht ins Praxisprogramm übertragen werden. Bitte zuerst freigeben.' })
   }
-  const inhalt = (await inhalteLesen(w.mandant))[schluessel(modul, nummer)]
-  const plaene = pvsFassung(inhalt?.pvs)
+  let inhalt = (await inhalteLesen(w.mandant))[schluessel(modul, nummer)]
+  let plaene = pvsFassung(inhalt?.pvs)
+  // Per Sprache freigegeben, Fassung fehlt: der unsichtbare Planer rechnet sie jetzt (wie am PC beim Speichern).
+  const lauf = inhalt && !plaene ? pdfErzeugen(w, modul, nummer) : null
+  if (lauf) {
+    await Promise.race([lauf, new Promise((r) => setTimeout(r, PDF_WARTEN_MS))]).catch(() => undefined)
+    inhalt = (await inhalteLesen(w.mandant))[schluessel(modul, nummer)]
+    plaene = pvsFassung(inhalt?.pvs)
+  }
   if (!inhalt || !plaene) {
     return json(res, 409, { ok: false, meldung: `Für diesen ${art} liegt noch keine Fassung fürs Praxisprogramm vor – den Plan im Planer öffnen und einmal speichern.` })
   }
@@ -3140,7 +3149,9 @@ async function pdfLauf(e: PdfEinstellung, w: Wer, modul: string, nummer: string)
   if (!karte) return { ok: false, meldung: 'Plan nicht gefunden.' }
   const stand = await planStand(m, karte)
   // Inzwischen aktuell: ein früherer Lauf oder der Planer der Praxis war schneller.
-  if ((await pdfVermerkeLesen(m))[schluessel(modul, nummer)]?.stand === stand) return { ok: true }
+  // Fehlt noch die DS-Win-Fassung (per Sprache angelegt, nie im Planer offen), läuft der Planer trotzdem: er rechnet sie.
+  const ohneFassung = karte.status === 'freigegeben' && !!PVS_PLANER[modul] && !pvsFassung((await inhalteLesen(m))[schluessel(modul, nummer)]?.pvs)
+  if (!ohneFassung && (await pdfVermerkeLesen(m))[schluessel(modul, nummer)]?.stand === stand) return { ok: true }
   const { auftrag, meldung } = pdfAuftraege.neu({ clientId: w.konto.clientId, mandant: m, modul, nummer, stand, betrag: Number(karte.betrag) || 0, ...(karte.praxis === undefined ? {} : { praxis: karte.praxis }) })
   const beginn = Date.now()
   let antwort: PdfMeldung | null = null
@@ -3335,6 +3346,23 @@ async function preiseVonHeute(w: Wer, modul: string, nummer: string, body: { bet
 }
 
 /**
+ * DS-Win-Fassung aus dem unsichtbaren Planer (pdfFassung): derselbe Planer-Code wie am PC rechnet sie, hier wird nur sie
+ * an den gespeicherten Inhalt gehängt. Plan, Betrag, Status bleiben; ohne gespeicherten Inhalt geschieht nichts.
+ */
+async function pvsNachtragen(w: Wer, body: unknown, res: ServerResponse) {
+  const fassung = w.pdfPlan ? pdfFassung(w.pdfPlan, body) : null
+  if (!w.pdfPlan || !fassung) return json(res, 200, { ok: true, nichts: true })
+  const m = w.mandant
+  const key = schluessel(w.pdfPlan.modul, w.pdfPlan.nummer)
+  const inhalte = await inhalteLesen(m)
+  if (!inhalte[key] || JSON.stringify(inhalte[key].pvs ?? null) === JSON.stringify(fassung)) return json(res, 200, { ok: true, nichts: true })
+  inhalte[key] = { ...inhalte[key], pvs: fassung }
+  await jsonSchreiben(ABLAGE(m, 'inhalte'), inhalte)
+  console.log(`[plaene] DS-Win-Fassung fuer ${w.pdfPlan.modul} ${w.pdfPlan.nummer} vom Server-Planer nachgetragen`)
+  json(res, 200, { ok: true })
+}
+
+/**
  * Entwurf freigeben (Michael 10.12.2026: "Clara muss hinweisen, dass das nur Entwürfe sind, und ob sie sie zum Versand
  * freigeben soll; dann gibt sie sie an Nadine zum Versand"). Nur aus dem Status entwurf und nur auf dem Stand, den
  * Clara vorgelesen hat (basis); der Inhalt bleibt, wie er ist. Freigegeben ist der Plan danach gesperrt wie im Planer.
@@ -3350,6 +3378,8 @@ async function freigebenIntern(w: Wer, modul: string, nummer: string, body: { ba
   await dateiSchreiben(m, datei.map((k) => (k === karte ? { ...k, status: 'freigegeben' as const } : k)))
   console.log(`[plaene] Clara hat ${modul} ${nummer} auf Anweisung freigegeben`)
   json(res, 200, { ok: true, stand })
+  // Wie am PC: der Planer rechnet die DS-Win-Fassung (im unsichtbaren Rahmen, zusammen mit dem PDF).
+  void pdfErzeugen(w, modul, nummer)?.catch(() => undefined)
 }
 
 /** Praxis, die nicht per Sitzung kommt (MAS-Schlüssel, Handy-Link) – null, wenn PlanR sie nicht kennt */
@@ -5171,6 +5201,7 @@ function angemeldetWeiter(req: IncomingMessage, res: ServerResponse, url: string
   }
   if (req.method === 'PUT') {
     lesenBody(req, 20_000_000).then((text) => exklusiv(async () => {
+      if (w.pdf) return pvsNachtragen(w, JSON.parse(text), res)
       if (!w.handy) return melden(w, JSON.parse(text), res, !q.has('pm'))
       // Handy-Schlüssel: nur dieser eine Plan, kein Löschen, keine Einstellungen (planHandy.ts)
       const nur = planHandyMeldung(w.handy, JSON.parse(text))

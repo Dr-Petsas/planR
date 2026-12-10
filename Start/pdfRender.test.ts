@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PDF_GILT_MS, PdfAuftraege, browserArgumente, pdfDarfLesen, pdfEinstellung, pdfPruefen, pdfSeite, planerAdresse } from './pdfRender'
+import { PDF_GILT_MS, PdfAuftraege, browserArgumente, pdfDarfLesen, pdfFassung, pdfEinstellung, pdfPruefen, pdfSeite, planerAdresse } from './pdfRender'
 
 const EIN = { PLANR_PDF_BROWSER: '/usr/bin/chromium', PLANR_PDF_ADRESSE: 'https://planr.pickadoc.de/' }
 const PDF = Buffer.from(`%PDF-1.4\n${'x'.repeat(200)}`).toString('base64')
@@ -103,7 +103,7 @@ describe('PDF vom Server: was der Browser ohne Fenster lesen darf', () => {
   })
 
   it('nichts schreiben und nichts anderes holen', () => {
-    expect(pdfDarfLesen(a, 'PUT', '/api/plaene', q('pm=p-c1'))).toBe(false)
+    expect(pdfDarfLesen(a, 'PUT', '/api/plaene', q('pm=p-c1'))).toBe(true)  // nur die DS-Win-Fassung dieses Plans (pdfFassung)
     expect(pdfDarfLesen(a, 'PUT', '/api/planer-einstellungen', q('pm=p-c1'))).toBe(false)
     expect(pdfDarfLesen(a, 'POST', '/api/versand/pdf', q(''))).toBe(false)
     expect(pdfDarfLesen(a, 'POST', '/api/praxisdaten', q(''))).toBe(false)
@@ -170,5 +170,17 @@ describe('PDF vom Server: die Seite für den Browser ohne Fenster', () => {
     const html = pdfSeite('/planer/x/?plan=</script><script>alert(1)</script>')
     expect(html).not.toContain('</script><script>alert(1)')
     expect(html).toContain('\\u003c/script>')
+  })
+})
+
+describe('DS-Win-Fassung aus dem unsichtbaren Planer (Freigabe per Sprache wie am PC)', () => {
+  const a = { modul: 'privat-impl', nummer: 'IMPL-1' }
+  it('nimmt nur die Fassung genau dieses Plans', () => {
+    const pvs = [{ art: 'impl', zeilen: [] }]
+    expect(pdfFassung(a, { modul: 'privat-impl', plaene: [{ nummer: 'IMPL-1', pvs, betrag: 1 }] })).toEqual(pvs)
+    expect(pdfFassung(a, { modul: 'privat-impl', plaene: [{ nummer: 'IMPL-2', pvs }] })).toBeNull()
+    expect(pdfFassung(a, { modul: 'privat-kv', plaene: [{ nummer: 'IMPL-1', pvs }] })).toBeNull()
+    expect(pdfFassung(a, { modul: 'privat-impl', plaene: [{ nummer: 'IMPL-1' }] })).toBeNull()
+    expect(pdfFassung(a, { modul: 'privat-impl', plaene: [{ nummer: 'IMPL-1', pvs: ['x'] }] })).toBeNull()
   })
 })

@@ -151,6 +151,8 @@ export class PdfAuftraege {
  * Abgleich der Ablage. Alles andere bleibt ihm verschlossen, auch jedes Schreiben.
  */
 export function pdfDarfLesen(a: Pick<PdfAuftrag, 'modul' | 'nummer'>, method: string, url: string, q: URLSearchParams): boolean {
+  // Die DS-Win-Fassung dieses Plans nachtragen (pdfFassung): sonst schreibt er nichts.
+  if (method === 'PUT') return url === '/api/plaene'
   if (method !== 'GET') return false
   // Praxiskopf und die Laborpreise der Praxis: nichts über Patienten
   if (url === '/api/praxisdaten' || url === '/api/praxiskatalog') return true
@@ -292,4 +294,16 @@ export async function browserStarten(e: PdfEinstellung, url: string): Promise<Pd
       await Promise.race([rm(profil, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 }).catch(() => undefined), warte(8000)])
     },
   }
+}
+
+/**
+ * Was der Planer im unsichtbaren Rahmen ablegen darf: nur die DS-Win-Fassung genau dieses Plans (Michael 10.12.2026:
+ * "Freigaben per Sprache sollten nicht anders als Freigaben am PC laufen"). Plan, Betrag und Status bleiben.
+ */
+export function pdfFassung(a: Pick<PdfAuftrag, 'modul' | 'nummer'>, body: unknown): Record<string, unknown>[] | null {
+  const b = body as { modul?: unknown; plaene?: unknown } | null
+  if (!b || b.modul !== a.modul || !Array.isArray(b.plaene)) return null
+  const p = b.plaene.find((x) => (x as { nummer?: unknown } | null)?.nummer === a.nummer) as { pvs?: unknown } | undefined
+  const pvs = p?.pvs
+  return Array.isArray(pvs) && pvs.length && pvs.every((x) => x && typeof x === 'object' && !Array.isArray(x)) ? pvs as Record<string, unknown>[] : null
 }
