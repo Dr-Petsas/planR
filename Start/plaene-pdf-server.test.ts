@@ -277,6 +277,19 @@ describe('PDF eines Plans vom Server', () => {
     writeFileSync(datei, JSON.stringify((JSON.parse(readFileSync(datei, 'utf8')) as { nummer: string; status: string }[]).map((x) => (x.nummer === NUMMER ? { ...x, status: 'entwurf' } : x))))
   }, 60_000)
 
+  it('Freigabe durch Clara (Michael 10.12.2026): nur auf dem vorgelesenen Stand, danach freigegeben; ein zweites Mal ok', async () => {
+    const frei = (basisStand: string) => intern(`/api/intern/plan/freigeben?clientId=${CLIENT}`, { method: 'POST', body: JSON.stringify({ modul: MODUL, nummer: NUMMER, basis: basisStand }) })
+    expect((karteJetzt() as unknown as { status: string }).status).toBe('entwurf')
+    expect((await frei('2020-01-01T00:00:00.000Z')).d).toMatchObject({ ok: false, veraltet: true })
+    expect((karteJetzt() as unknown as { status: string }).status).toBe('entwurf')
+    const ok = await frei(standJetzt())
+    expect(ok.status).toBe(200)
+    expect((karteJetzt() as unknown as { status: string }).status).toBe('freigegeben')
+    expect((await frei(standJetzt())).d).toMatchObject({ ok: true, schon: true })
+    const datei = join(ordner, 'mandanten', MANDANT, 'plaene.json')
+    writeFileSync(datei, JSON.stringify((JSON.parse(readFileSync(datei, 'utf8')) as { nummer: string; status: string }[]).map((x) => (x.nummer === NUMMER ? { ...x, status: 'entwurf' } : x))))
+  }, 30_000)
+
   it('übergibt der gestartete Browser an einen zweiten Prozess und endet selbst, wartet PlanR auf dessen Blatt – und beendet ihn danach', async () => {
     einschalten('uebergabe', 'Blatt vom zweiten Prozess')
     await claraAendert(1900)

@@ -3058,6 +3058,7 @@ async function internPvs(req: IncomingMessage, res: ServerResponse, url: string,
  * GET  /api/intern/plan?clientId=&modul=&nummer=    Kopf, Inhalt und Einstellungen des Planers
  * POST /api/intern/plan?clientId= { modul, nummer, plan, betrag, pvs?, basis }   geänderter Plan; basis = Stand, auf dem die Änderung fußt
  * POST /api/intern/plan/loeschen · /api/intern/plan/zurueck { modul, nummer }
+ * POST /api/intern/plan/freigeben { modul, nummer, basis }   Entwurf freigeben (Clara, auf das Ja des Arztes)
  */
 /** So lange wartet /api/intern/plan/pdf auf den Bau; MAS selbst wartet 20 Sekunden auf die Antwort. */
 const PDF_WARTEN_MS = Math.max(0, Number(process.env.PLANR_PDF_WARTEN_MS ?? '') || 15_000)
@@ -3235,6 +3236,7 @@ async function internPlaene(req: IncomingMessage, res: ServerResponse, url: stri
   if (url === '/api/intern/plan/loeschen') return exklusiv(() => loeschen(w, modul, nummer, res))
   if (url === '/api/intern/plan/zurueck') return exklusiv(() => zurueckholen(w, modul, nummer, res))
   if (url === '/api/intern/plan/preise') return exklusiv(() => preiseVonHeute(w, modul, nummer, body, res))
+  if (url === '/api/intern/plan/freigeben') return exklusiv(() => freigebenIntern(w, modul, nummer, body, res))
   if (url !== '/api/intern/plan') return json(res, 404, { ok: false })
   const plan = body.plan
   if (!plan || typeof plan !== 'object' || Array.isArray(plan) || JSON.stringify(plan).length > 2_000_000) return json(res, 400, { ok: false })
@@ -3291,6 +3293,24 @@ async function preiseVonHeute(w: Wer, modul: string, nummer: string, body: { bet
   console.log(`[plaene] Clara hat ${modul} ${nummer} auf die heutigen Preise gesetzt: ${karte.betrag} -> ${anders.pdf}`)
   json(res, 200, { ok: true, stand: jetzt, betrag: anders.pdf, vorher: karte.betrag })
   void pdfErzeugen(w, modul, nummer)?.catch(() => undefined)
+}
+
+/**
+ * Entwurf freigeben (Michael 10.12.2026: "Clara muss hinweisen, dass das nur Entwürfe sind, und ob sie sie zum Versand
+ * freigeben soll; dann gibt sie sie an Nadine zum Versand"). Nur aus dem Status entwurf und nur auf dem Stand, den
+ * Clara vorgelesen hat (basis); der Inhalt bleibt, wie er ist. Freigegeben ist der Plan danach gesperrt wie im Planer.
+ */
+async function freigebenIntern(w: Wer, modul: string, nummer: string, body: { basis?: unknown }, res: ServerResponse) {
+  const m = w.mandant
+  const datei = await dateiLesen(m)
+  const karte = datei.find((k) => k.modul === modul && k.nummer === nummer && k.status !== 'verworfen')
+  if (!karte) return json(res, 404, { ok: false, meldung: 'Plan nicht gefunden.' })
+  if (karte.status === 'freigegeben') return json(res, 200, { ok: true, schon: true })
+  const stand = await planStand(m, karte)
+  if (String(body.basis ?? '') !== stand) return json(res, 409, { ok: false, veraltet: true, meldung: 'Der Plan wurde inzwischen an anderer Stelle geändert.' })
+  await dateiSchreiben(m, datei.map((k) => (k === karte ? { ...k, status: 'freigegeben' as const } : k)))
+  console.log(`[plaene] Clara hat ${modul} ${nummer} auf Anweisung freigegeben`)
+  json(res, 200, { ok: true, stand })
 }
 
 /** Praxis, die nicht per Sitzung kommt (MAS-Schlüssel, Handy-Link) – null, wenn PlanR sie nicht kennt */
@@ -4887,7 +4907,7 @@ export function plaeneMiddleware(req: IncomingMessage, res: ServerResponse, next
     || url === '/api/intern/pvs/dokumente' || url === '/api/intern/pvs/dokument' || url === '/api/intern/befund/aenderung' || url === '/api/intern/befund/verwerfen' || url === '/api/intern/befund/vorgang') {
     return void internPvs(req, res, url, query).catch(fehler500(res))
   }
-  if (url === '/api/intern/plaene' || url === '/api/intern/plan' || url === '/api/intern/plan/pdf' || url === '/api/intern/plan/loeschen' || url === '/api/intern/plan/zurueck' || url === '/api/intern/plan/preise') {
+  if (url === '/api/intern/plaene' || url === '/api/intern/plan' || url === '/api/intern/plan/pdf' || url === '/api/intern/plan/loeschen' || url === '/api/intern/plan/zurueck' || url === '/api/intern/plan/preise' || url === '/api/intern/plan/freigeben') {
     return void internPlaene(req, res, url, query).catch(fehler500(res))
   }
   if (url === '/api/intern/kunden') return void internKunden(req, res).catch(fehler500(res))
