@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ZENTRALE_PRAXIS_KEY, merkeLauf, mitNeuAuftrag } from './stammdaten'
 import { arztUebernehmen } from './arzt'
 import { zentralAbgleich } from './zentral'
-import { KONTO_ID, MANDANT_ID, kontoWechsel } from './mandant'
+import { HANDY_SCHLUESSEL, KONTO_ID, MANDANT_ID, kontoWechsel } from './mandant'
 import { PDF_RAHMEN, abgleichMelden } from './abgleichStand'
 
 /**
@@ -294,7 +294,8 @@ export function angefragtUebernehmen<P>(liste: AblageEintrag<P>[], e: AblageEint
 
 function anfrageErledigt() {
   // Im unsichtbaren Rahmen fürs PDF bleibt `?plan=` stehen: Lädt ein Abgleich die Seite neu, öffnet sie denselben Plan wieder.
-  if (PDF_RAHMEN) return
+  // In der Clara-App (Handy-Schlüssel) ebenso: Übernimmt der Planer die Einstellungen der Praxis, lädt er neu.
+  if (PDF_RAHMEN || HANDY_SCHLUESSEL) return
   const u = new URL(location.href)
   u.searchParams.delete('plan')
   history.replaceState(history.state, '', u.toString())

@@ -6,6 +6,7 @@
  * Der Praxiskopf (`praxis`) gehört nicht dazu – er kommt je Praxis-Nummer eigens vom Server.
  */
 import { OHNE_NUTZER, abgleichMelden } from './abgleichStand'
+import { HANDY_SCHLUESSEL } from './mandant'
 
 export interface ZentralStand { mandant: string; v: number; einst: Record<string, unknown> | null; zeit?: string; von?: string }
 export interface ZentralMerker { mandant: string; v: number; kern: string }
@@ -155,8 +156,9 @@ export function zentralAbgleich(modul: string, adresse: string, lesen: () => { k
     const ersteRunde = lauf.ersteRunde
     lauf.ersteRunde = false
     if (schritt === 'merken') merkerSetzen(modul, { mandant: s.mandant, v: s.v, kern: lokal }, speicher)
-    else if (OHNE_NUTZER) {
-      // Browser ohne Fenster auf dem PlanR-Server (PDF für Clara): Es gilt der Stand der Praxis, ohne Rückfrage.
+    else if (OHNE_NUTZER || HANDY_SCHLUESSEL) {
+      // Browser ohne Fenster auf dem PlanR-Server (PDF für Clara) und Planer in der Clara-App (Handy-Schlüssel, nur ein
+      // Plan): Es gilt der Stand der Praxis, ohne Rückfrage.
       // Hochgeladen wird von dort nichts – was hier abweicht, sind nur die mitgelieferten Vorgaben.
       if (schritt === 'runter' || schritt === 'fragen') {
         if (bremse(modul)) runter(s, true)
