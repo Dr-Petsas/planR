@@ -17,6 +17,7 @@ import { regionVon } from './engine/zahnschema'
 import { importAusZe } from './engine/bruecke'
 import { neuerPlan, planMigrieren, useEinstellungen, useImplAblage, usePlan } from './store'
 import { ungespeichert } from './ablage'
+import { PDF_RAHMEN } from './abgleichStand'
 import { AblageKnoepfe, Sperrhinweis } from './components/Ablage'
 import { VersandKnopf } from './components/Versenden'
 import { MandantKarte, MandantName } from './components/Mandant'
@@ -120,6 +121,15 @@ export default function App() {
   )), [setPlan])
   const pruefZeilen = useMemo(() => kiZeilen(kalk), [kalk])
   const sichern = () => { if (!gesperrt && hatInhalt(plan)) ablage.speichern(daten) }
+  // Per Sprache angelegt und freigegeben, nie im Planer offen (Bronckhorst 10.12.2026): DS-Win meldete „noch keine
+  // Fassung fürs Praxisprogramm“, und speichern ging nicht, weil der Plan gesperrt ist. Beim Öffnen wird die Fassung
+  // aus dem unveränderten Plan nachgetragen; Inhalt und Status bleiben.
+  const nachgetragen = useRef('')
+  useEffect(() => {
+    if (!gesperrt || !ohneFassung || PDF_RAHMEN || nachgetragen.current === plan.nummer) return
+    nachgetragen.current = plan.nummer
+    ablage.speichern(daten)
+  })
   useBefundMitPlan(!gesperrt)
   const neu = (patient?: Partial<Patient> | null) => {
     sichern()
