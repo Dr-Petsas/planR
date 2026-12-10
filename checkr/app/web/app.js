@@ -1350,6 +1350,32 @@ async function pvsPatient() {
       }
     } catch (e) { toast(e.message, true) }
   }
+  // Ohne Fall aus Sophie: der Patient, den das Modell im Schreiben erkannt hat. Gibt es in DS-Win genau einen mit diesem
+  // Namen (und passendem Geburtsdatum, wenn bekannt), wird er ohne Rückfrage genommen.
+  if (!sp && !S.akte.patient?.name && S.akte.text) {
+    // Noch kein Name: das Modell liest ihn aus dem Schreiben (nur wörtlich Vorhandenes, siehe /api/patient)
+    try {
+      const r = await api('/api/patient', { json: { schreiben: S.akte.text.slice(0, 12000), dokumente: [] } })
+      const neu = Object.fromEntries(Object.entries(r.patient || {}).filter(([, v]) => v))
+      if (neu.name) S.akte.patient = { ...(S.akte.patient || {}), ...neu }
+    } catch { /* dann die Suche */ }
+  }
+  const erkannt = S.akte.patient?.name
+  if (!sp && erkannt) {
+    try {
+      const d = await api(`/api/kontext/pvs/patienten?q=${encodeURIComponent(erkannt)}`)
+      const geb = S.akte.patient?.geburtsdatum
+      const passend = (d.patienten || []).filter((x) => !geb || !x.geburtsdatum || datumDe(x.geburtsdatum) === geb || x.geburtsdatum === geb)
+      if (passend.length === 1) {
+        const p = passend[0]
+        S.akte.pvsPatient = p
+        S.akte.patient = { ...(S.akte.patient || {}), name: `${p.vorname} ${p.name}`.trim(), geburtsdatum: p.geburtsdatum || geb }
+        geaendert()
+        toast(`Patient aus dem Schreiben: ${p.vorname} ${p.name}`)
+        return p
+      }
+    } catch (e) { toast(e.message, true) }
+  }
   return new Promise((fertig) => {
     const feld = h('input', { type: 'search', placeholder: 'Name oder Patientennummer', value: sp ? [sp.name, sp.vorname].filter(Boolean).join(' ') : S.akte.patient?.name || '' })
     const liste = h('div.dok-liste', null, h('p.klein-grau', null, 'Name eingeben und suchen.'))
