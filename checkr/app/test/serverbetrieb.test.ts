@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { bremseZuruecksetzen, passwortHash, sitzungGueltig } from '../src/api/anmeldung.ts'
+import { bremseZuruecksetzen, passwortHash, sitzungAusstellen, sitzungGueltig, sitzungLesen } from '../src/api/anmeldung.ts'
 import { serverBauen } from '../src/api/server.ts'
 import { BasisMock } from '../src/modell/mock.ts'
 
@@ -37,8 +37,8 @@ describe('Serverbetrieb', () => {
   it('von 127.0.0.1 ohne Sitzung gesperrt, auch mit Entwicklerkopfzeile', async () => {
     const r = await fetch(`${basis}/api/status`, { headers: { 'x-replyr-mandant': 'praxis' } })
     expect(r.status).toBe(401)
-    const d = (await r.json()) as { passwort: boolean }
-    expect(d.passwort).toBe(true)
+    const d = (await r.json()) as { anmelden: boolean }
+    expect(d.anmelden).toBe(true)
     expect((await fetch(`${basis}/api/akten`)).status).toBe(401)
   })
 
@@ -100,13 +100,29 @@ describe('Serverbetrieb', () => {
     expect((await fetch(`${basis}/api/briefkopf`, { headers: kopf })).status).toBe(404)
   })
 
-  it('PVS-Daten nur mit Anmeldung, auch im offenen Entwicklungsbetrieb', async () => {
+  it('PVS-Daten nur mit Pickadoc-Anmeldung (Praxis aus dem Konto), auch im offenen Entwicklungsbetrieb', async () => {
     vi.stubEnv('REPLYR_DEV_OFFEN', '1')
     expect((await fetch(`${basis}/api/status`)).status).toBe(200)
     expect((await fetch(`${basis}/api/kontext/pvs/patienten?q=x`)).status).toBe(401)
+    // Die alte Passwort-Sitzung kennt keine Praxis: keine Daten aus dem PVS
     const c = (await anmelden('richtig-langes-passwort')).headers.get('set-cookie')!.split(';')[0]
-    expect((await fetch(`${basis}/api/kontext/pvs/patienten?q=x`, { headers: { cookie: c } })).status).toBe(501)
+    const ohne = await fetch(`${basis}/api/kontext/pvs/patienten?q=x`, { headers: { cookie: c } })
+    expect(ohne.status).toBe(401)
+    expect(((await ohne.json()) as { anmelden: boolean }).anmelden).toBe(true)
+    const s = sitzungAusstellen(Date.now(), 1, 'C1')
+    const mit = await fetch(`${basis}/api/kontext/pvs/patienten?q=x`, { headers: { cookie: `replyr_sitzung=${s.wert}` } })
+    expect(mit.status).toBe(501) // im Test ist kein PlanR eingetragen
+    const st = (await (await fetch(`${basis}/api/status`, { headers: { cookie: `replyr_sitzung=${s.wert}` } })).json()) as { angemeldet: boolean; mandant: string }
+    expect(st).toMatchObject({ angemeldet: true, mandant: 'p-c1' })
     vi.stubEnv('REPLYR_DEV_OFFEN', '')
+  })
+
+  it('Sitzung mit Praxis: gefaelschte oder fremde Praxis gilt nicht', () => {
+    const s = sitzungAusstellen(Date.now(), 1, 'C1')
+    expect(sitzungLesen(s.wert)).toEqual({ praxis: 'C1' })
+    const [bis, , sig] = s.wert.split('.')
+    expect(sitzungLesen(`${bis}.C2.${sig}`)).toBeNull()
+    expect(sitzungLesen(`${bis}.${sig}`)).toBeNull()
   })
 
   it('Suchmaschinen ausgesperrt', async () => {

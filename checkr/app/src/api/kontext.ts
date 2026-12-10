@@ -10,11 +10,12 @@ export const pvsEingerichtet = () => Boolean(process.env.REPLYR_PLANR_URL?.trim(
 
 const ERLAUBT = new Set(['patienten', 'patient', 'hkps', 'leistungen', 'kartei', 'dokumente', 'dokument'])
 
-export async function planrPvs(art: string, params: Record<string, string>, holen: typeof fetch = fetch): Promise<PvsAntwort> {
+/** `praxis`: clientId aus der Pickadoc-Anmeldung; ohne sie die fest eingetragene Praxis (Betrieb auf dem Praxis-PC). */
+export async function planrPvs(art: string, params: Record<string, string>, holen: typeof fetch = fetch, praxis = ''): Promise<PvsAntwort> {
   if (!ERLAUBT.has(art)) return { status: 400, daten: { ok: false, meldung: 'Unbekannte Abfrage.' } }
   if (!pvsEingerichtet()) return { status: 501, daten: { ok: false, meldung: 'Noch keine Verbindung zum PVS eingerichtet.' } }
   const basis = process.env.REPLYR_PLANR_URL!.trim().replace(/\/+$/, '')
-  const q = new URLSearchParams({ clientId: process.env.REPLYR_PLANR_CLIENT!.trim(), ...params })
+  const q = new URLSearchParams({ clientId: praxis || process.env.REPLYR_PLANR_CLIENT!.trim(), ...params })
   try {
     const r = await holen(`${basis}/api/intern/pvs/${art}?${q}`, {
       headers: { 'x-planr-key': process.env.REPLYR_PLANR_KEY!.trim() },

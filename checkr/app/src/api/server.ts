@@ -30,8 +30,9 @@ import {
 import { planrWissenLaden } from '../wissen/planr.ts'
 import { chatAntworten, einfuegen, kontern, planrQuelle, quelleAus, tonAnpassen, umschreiben } from './chat.ts'
 import {
-  besucherAdresse, devTokenPruefen, fehlversuch, gebremst, passwortPruefen, serverBereit, serverBetrieb, SITZUNG_COOKIE, sitzungAusstellen, sitzungGueltig,
+  besucherAdresse, devTokenPruefen, fehlversuch, gebremst, passwortPruefen, serverBereit, serverBetrieb, SITZUNG_COOKIE, sitzungAusstellen, sitzungLesen,
 } from './anmeldung.ts'
+import { einloggen, mandantZurPraxis, uebernehmen } from './pickadoc.ts'
 import { briefkopfEntfernen, briefkopfLesen, briefkopfSchreiben, layoutLesen, layoutSchreiben } from './briefkopf.ts'
 import { karteiGesamtText, karteiText, planrPvs, pvsEingerichtet } from './kontext.ts'
 import { ocrSeite } from './ocr.ts'
@@ -57,6 +58,8 @@ function beispielPdfListe(): { datei: string; titel: string; id: string; nr: num
 
 export interface Zugang {
   mandant: string
+  /** Praxis (clientId) aus der Pickadoc-Anmeldung; nur damit gibt es Daten aus dem PVS. */
+  praxis?: string
 }
 
 const lokalAdresse = (a: string | undefined) => a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1'
@@ -93,9 +96,16 @@ export async function zugang(req: IncomingMessage): Promise<Zugang | null> {
   if (serverBetrieb()) {
     const mandant = process.env.REPLYR_MANDANT?.trim() || 'praxis'
     if (!sichereId(mandant)) return null
+    // Pickadoc-Anmeldung (Michael 10.12.2026): die Praxis kommt aus dem Konto, Ablage und PVS gehören ihr.
+    const s = sitzungLesen(cookie(req, SITZUNG_COOKIE))
+    if (s?.praxis) {
+      const eigene = mandantZurPraxis(s.praxis)
+      return sichereId(eigene) ? { mandant: eigene, praxis: s.praxis } : null
+    }
+    if (s) return { mandant }
     // DEV-SCHALTER (Michael 01.12.2026: Passwortabfrage für die Entwicklungszeit weg). Vor echten Nutzern entfernen!
     if (process.env.REPLYR_DEV_OFFEN === '1') return { mandant }
-    return sitzungGueltig(cookie(req, SITZUNG_COOKIE)) ? { mandant } : null
+    return null
   }
   if (process.env.REPLYR_DEV_ZUGANG === '1') {
     const m = req.headers['x-replyr-mandant']
@@ -268,6 +278,24 @@ export function serverBauen(opt: { modell?: () => Modell | null } = {}): Server 
         })
         return res.end()
       }
+      // Anmeldung mit dem Pickadoc-Konto: aus Sophie per Übergabe (Refresh-Token), eigenständig mit E-Mail und Passwort.
+      if (p === '/api/anmelden' && req.method === 'POST' && serverBetrieb()) {
+        const wer = besucherAdresse(req)
+        if (gebremst(wer)) return json(res, 429, { ok: false, message: 'Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.' })
+        const b = await koerper(req, 10_000)
+        const uebergabe = typeof b.uebergabe === 'string' && /^[A-Za-z0-9_-]{20,4000}$/.test(b.uebergabe) ? b.uebergabe : ''
+        const email = String(b.email ?? '').trim().slice(0, 200)
+        const passwort = String(b.passwort ?? '').slice(0, 200)
+        if (!uebergabe && (!email || !passwort)) return json(res, 400, { ok: false, message: 'Bitte E-Mail-Adresse und Passwort des Pickadoc-Kontos eingeben.' })
+        const r = uebergabe ? await uebernehmen(uebergabe) : await einloggen(email, passwort)
+        if (!r.ok) {
+          if (!uebergabe) fehlversuch(wer)
+          return json(res, r.status, { ok: false, message: uebergabe ? 'Die Anmeldung aus Pickadoc ließ sich nicht übernehmen.' : r.meldung })
+        }
+        const s = sitzungAusstellen(Date.now(), 30, r.konto.clientId)
+        res.setHeader('set-cookie', sitzungsCookie(s.wert, s.maxAlter, b.eingebettet === true))
+        return json(res, 200, { ok: true, name: r.konto.name, email: r.konto.email })
+      }
       if (p === '/api/abmelden' && req.method === 'POST') {
         res.setHeader('set-cookie', [`${SITZUNG_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`, `${SITZUNG_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=0`, 'replyr_pin=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0'])
         return json(res, 200, { ok: true })
@@ -281,7 +309,7 @@ export function serverBauen(opt: { modell?: () => Modell | null } = {}): Server 
       }
 
       const z = await zugang(req)
-      if (!z) return json(res, 401, { ok: false, message: 'Nicht angemeldet.', pin: serverBetrieb() || Boolean(process.env.REPLYR_PIN?.trim()), passwort: serverBetrieb() })
+      if (!z) return json(res, 401, { ok: false, message: 'Nicht angemeldet.', anmelden: serverBetrieb(), pin: !serverBetrieb() && Boolean(process.env.REPLYR_PIN?.trim()) })
       // Schreibende Aufrufe nur von der eigenen Seite (Schutz gegen fremde Webseiten im selben Browser)
       if (req.method !== 'GET' && req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin' && req.headers['sec-fetch-site'] !== 'none') {
         return json(res, 403, { ok: false })
@@ -291,7 +319,7 @@ export function serverBauen(opt: { modell?: () => Modell | null } = {}): Server 
         const m = modellHolen()
         const pw = planrWissenLaden()
         return json(res, 200, {
-          ok: true, mandant: z.mandant, modell: m?.name ?? null, live: Boolean(m?.live), versand: versandStatus(), server: serverBetrieb(),
+          ok: true, mandant: z.mandant, angemeldet: Boolean(z.praxis), modell: m?.name ?? null, live: Boolean(m?.live), versand: versandStatus(), server: serverBetrieb(),
           wissen: { replyr: wissenLaden().eintraege.length, planr: pw ? pw.eintraege.length : 0, planr_stand: pw?.stand ?? null },
         })
       }
@@ -387,12 +415,12 @@ export function serverBauen(opt: { modell?: () => Modell | null } = {}): Server 
 
       // ---- Kontext aus PVS (Karteikarte) und Pickadoc/SignR (Dokumente): Schnittstelle vorbereitet, Bridge noch nicht angebunden ----
       if (p === '/api/kontext/quellen' && req.method === 'GET') {
-        return json(res, 200, { ok: true, pvs: pvsEingerichtet(), signr: false, fotos: false })
+        return json(res, 200, { ok: true, pvs: pvsEingerichtet(), angemeldet: Boolean(z.praxis) || !serverBetrieb(), signr: false, fotos: false })
       }
       if (p.startsWith('/api/kontext/pvs/') && req.method === 'GET') {
-        // Echte Patientendaten: auch im Entwicklungsbetrieb ohne Passwortabfrage nur mit gültiger Anmeldung (Geräte-Link/Passwort)
-        if (serverBetrieb() && !sitzungGueltig(cookie(req, SITZUNG_COOKIE))) {
-          return json(res, 401, { ok: false, pin: true, passwort: true, message: 'Für Daten aus dem PVS bitte einmal mit dem Geräte-Link oder Passwort anmelden.' })
+        // Echte Patientendaten nur mit Pickadoc-Anmeldung: dann die Praxis aus dem Konto (nie eine fest eingetragene).
+        if (serverBetrieb() && !z.praxis) {
+          return json(res, 401, { ok: false, anmelden: true, message: 'Für Daten aus dem PVS bitte mit dem Pickadoc-Konto anmelden.' })
         }
         // Nur lesende PVS-Abfragen über PlanR: patienten?q= · patient?patient= · hkps?patient= · leistungen?nummer=&name=&vorname=&geburt=
         const art = p.slice('/api/kontext/pvs/'.length)
@@ -401,7 +429,7 @@ export function serverBauen(opt: { modell?: () => Modell | null } = {}): Server 
           const v = url.searchParams.get(k)
           if (v) params[k] = v.slice(0, 120)
         }
-        const r = await planrPvs(art, params)
+        const r = await planrPvs(art, params, fetch, z.praxis)
         if (art === 'kartei' && r.status === 200) {
           r.daten.text = karteiGesamtText((r.daten.notizen ?? []) as never, (r.daten.leistungen ?? []) as never, url.searchParams.get('von') ?? '', url.searchParams.get('bis') ?? '')
         }

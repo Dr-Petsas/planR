@@ -671,4 +671,7 @@ textarea.einfuegen-text {
 /* In Pickadoc eingebettet: kein eigener Kopf, nur schmale Arbeitsleiste (Michael 06.12.) */
 .kopf.kopf-eingebettet { padding: 6px 12px; border-bottom: 1px solid var(--linie); }
 .kopf-eingebettet .knopf { height: 34px; padding: 0 12px; font-size: 13.5px; }
+/* Startansicht in Sophie: nur der Avatar oben rechts (Beispiel wählen, Einstellungen), ohne Trennlinie */
+.kopf.kopf-eingebettet.kopf-start { border-bottom: 0; padding: 6px 12px 0; justify-content: flex-end; }
+.kopf-eingebettet.kopf-start .kopf-titel, .kopf-eingebettet.kopf-start .kopf-knoepfe { display: none; }
 .start-wege { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }

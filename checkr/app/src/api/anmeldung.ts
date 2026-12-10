@@ -24,9 +24,10 @@ export function passwortPruefen(passwort: string, gespeichert = process.env.REPL
   return soll.length === 32 && timingSafeEqual(ist, soll)
 }
 
-function signatur(bis: number): string {
+function signatur(bis: number, praxis = ''): string {
   const geheim = process.env.REPLYR_SITZUNG_GEHEIM?.trim() ?? ''
-  return createHmac('sha256', geheim).update(`replyr-sitzung:${bis}:${process.env.REPLYR_PASSWORT_HASH?.trim() ?? ''}`).digest('hex')
+  const was = praxis ? `replyr-sitzung:${bis}:praxis:${praxis}` : `replyr-sitzung:${bis}:${process.env.REPLYR_PASSWORT_HASH?.trim() ?? ''}`
+  return createHmac('sha256', geheim).update(was).digest('hex')
 }
 
 export function serverBereit(): string | null {
@@ -35,10 +36,30 @@ export function serverBereit(): string | null {
   return null
 }
 
-export function sitzungAusstellen(jetzt = Date.now(), tage = 30): { wert: string; maxAlter: number } {
+/**
+ * Sitzung ausstellen. Mit `praxis` (clientId aus dem Pickadoc-Konto) gehört die Sitzung dieser Praxis: Ablage und
+ * PVS-Abfragen laufen dann für sie (Michael 10.12.2026). Ohne: alte Passwort-Sitzung der fest eingerichteten Praxis.
+ */
+export function sitzungAusstellen(jetzt = Date.now(), tage = 30, praxis = ''): { wert: string; maxAlter: number } {
   const dauer = tage > 0 ? tage * 24 * 3600 * 1000 : DAUER_MS
   const bis = jetzt + dauer
-  return { wert: `${bis}.${signatur(bis)}`, maxAlter: Math.floor(dauer / 1000) }
+  if (praxis && !/^[A-Za-z0-9_-]{1,64}$/.test(praxis)) throw new Error('ungültige Praxis')
+  return { wert: praxis ? `${bis}.${praxis}.${signatur(bis, praxis)}` : `${bis}.${signatur(bis)}`, maxAlter: Math.floor(dauer / 1000) }
+}
+
+/** Gültige Sitzung: { praxis } (leer bei der alten Passwort-Sitzung), sonst null. */
+export function sitzungLesen(wert: string, jetzt = Date.now()): { praxis: string } | null {
+  if (serverBereit()) return null
+  const teile = wert.split('.')
+  if (teile.length !== 2 && teile.length !== 3) return null
+  const bis = Number(teile[0])
+  const praxis = teile.length === 3 ? teile[1] : ''
+  const sig = teile[teile.length - 1]
+  if (!Number.isFinite(bis) || bis < jetzt || !sig) return null
+  if (teile.length === 3 && !/^[A-Za-z0-9_-]{1,64}$/.test(praxis)) return null
+  const soll = Buffer.from(signatur(bis, praxis))
+  const ist = Buffer.from(sig)
+  return ist.length === soll.length && timingSafeEqual(ist, soll) ? { praxis } : null
 }
 
 /** Geräte-Link für die Entwicklungszeit (REPLYR_DEV_TOKEN, mindestens 32 Zeichen). Ohne Token gibt es keinen Link. */
@@ -51,13 +72,7 @@ export function devTokenPruefen(t: string): boolean {
 }
 
 export function sitzungGueltig(wert: string, jetzt = Date.now()): boolean {
-  if (serverBereit()) return false
-  const [b, sig] = wert.split('.')
-  const bis = Number(b)
-  if (!Number.isFinite(bis) || bis < jetzt || !sig) return false
-  const soll = Buffer.from(signatur(bis))
-  const ist = Buffer.from(sig)
-  return ist.length === soll.length && timingSafeEqual(ist, soll)
+  return sitzungLesen(wert, jetzt) !== null
 }
 
 /** Adresse des Besuchers: hinter Caddy der letzte Eintrag in X-Forwarded-For (den setzt Caddy selbst). */

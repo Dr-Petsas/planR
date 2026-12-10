@@ -124,7 +124,12 @@ async function api(pfad, opt = {}) {
     toast('Clara telefoniert gerade – ReplyR macht gleich automatisch weiter …', false, 14000)
     await new Promise((ok) => setTimeout(ok, 15000))
   }
-  if (r.status === 401 && d.pin) { pinDialog(Boolean(d.passwort)); throw new Error(d.passwort ? 'Bitte anmelden.' : 'Bitte PIN eingeben.') }
+  if (r.status === 401 && d.anmelden && !opt.zweiter) {
+    // Pickadoc-Anmeldung (Michael 10.12.2026): in Sophie reicht Pickadoc sie herein, eigenständig mit dem Pickadoc-Konto
+    if (await anmelden()) return api(pfad, { ...opt, zweiter: true })
+    throw new Error('Bitte mit dem Pickadoc-Konto anmelden.')
+  }
+  if (r.status === 401 && d.pin) { pinDialog(false); throw new Error('Bitte PIN eingeben.') }
   if (!r.ok && !opt.annehmen) throw new Error(d.message || d.meldung || `Fehler ${r.status}`)
   return d
 }
@@ -169,7 +174,8 @@ if (EINGEBETTET) document.documentElement.classList.add('eingebettet')
 
 function kopfBauen() {
   if (EINGEBETTET) {
-    if (S.ansicht !== 'arbeit') return null
+    // Avatar mit Einstellungen, Anleitung und „Beispiel wählen“ auch in Sophie (Michael 10.12.2026)
+    if (S.ansicht !== 'arbeit') return h('header.kopf.kopf-eingebettet.kopf-start', null, h('div.kopf-titel'), h('div.kopf-knoepfe'), kontoBauen())
     return h('header.kopf.kopf-eingebettet', null,
       h('div.kopf-titel', null,
         h('input.titel-feld', { value: S.akte.titel, 'aria-label': 'Titel der Akte', oninput: (e) => { S.akte.titel = e.target.value; geaendert() } }),
@@ -181,7 +187,7 @@ function kopfBauen() {
         knopf('', [icon('drucken'), 'Drucken'], () => drucken()),
         knopf('', [icon('pdf'), 'PDF'], () => pdfHerunterladen()),
         knopf('haupt', [icon('senden'), 'Senden'], () => sendenDialog()),
-        knopf('menu-knopf.nur-icon', [icon('menu')], (e) => mobilMenu(e.currentTarget), { 'aria-label': 'Menü' })))
+        knopf('menu-knopf.nur-icon', [icon('menu')], (e) => mobilMenu(e.currentTarget), { 'aria-label': 'Menü' })), kontoBauen())
   }
   const marke = h('button.marke', { type: 'button', title: 'Zur Startseite', onclick: () => neuBeginnen() },
     h('img', { src: 'logo.svg', alt: '' }), h('span.wort', { html: 'Reply<b>R</b>' }))
@@ -230,7 +236,7 @@ function kontoBauen() {
     for (const a of d.akten.slice(0, 5)) zuletzt.append(zeile(h('span', null, h('b', null, a.titel), h('small', null, `${zeitDe(a.geaendert)} · ${statusText(a.status)}`)), () => akteOeffnen(a.id), '.akte'))
   }).catch(() => zuletzt.replaceChildren(h('small.konto-leer', null, 'Ablage nicht erreichbar.')))
   menu.append(
-    h('div.konto-kopf', null, avatar(true), h('div', null, h('strong', null, e.name), h('small', null, S.status?.server ? 'ReplyR online · Entwicklungszugang' : 'ReplyR auf diesem PC'), h('small', null, `Ton: ${TON[e.ton]}`))),
+    h('div.konto-kopf', null, avatar(true), h('div', null, h('strong', null, e.name), h('small', null, S.status?.server ? (S.status.angemeldet ? 'Mit Pickadoc angemeldet' : 'ReplyR online · nicht angemeldet') : 'ReplyR auf diesem PC'), h('small', null, `Ton: ${TON[e.ton]}`))),
     zeile('Einstellungen', () => einstellungenDialog()),
     zeile('Anleitung', () => anleitungDialog()),
     zeile('Beispiel wählen', () => beispieleDialog()),
@@ -1330,8 +1336,22 @@ function ohneBridge(was, dokEingabe) {
 /** Patient im PVS wählen (über PlanR und die PlanR-Bridge der Praxis); einmal je Akte. */
 async function pvsPatient() {
   if (S.akte.pvsPatient) return S.akte.pvsPatient
+  // Offener Fall in Sophie: der Patient kommt von dort und wird in DS-Win über seine Nummer gefunden (kein Freitext).
+  const sp = S.sophiePatient
+  if (sp?.nummer) {
+    try {
+      const d = await api(`/api/kontext/pvs/patienten?q=${encodeURIComponent(sp.nummer)}`)
+      const p = (d.patienten || []).find((x) => String(x.id) === String(sp.nummer))
+      if (p) {
+        S.akte.pvsPatient = p
+        S.akte.patient = { ...(S.akte.patient || {}), name: `${p.vorname} ${p.name}`.trim(), geburtsdatum: p.geburtsdatum || S.akte.patient?.geburtsdatum }
+        geaendert()
+        return p
+      }
+    } catch (e) { toast(e.message, true) }
+  }
   return new Promise((fertig) => {
-    const feld = h('input', { type: 'search', placeholder: 'Name oder Patientennummer', value: S.akte.patient?.name || '' })
+    const feld = h('input', { type: 'search', placeholder: 'Name oder Patientennummer', value: sp ? [sp.name, sp.vorname].filter(Boolean).join(' ') : S.akte.patient?.name || '' })
     const liste = h('div.dok-liste', null, h('p.klein-grau', null, 'Name eingeben und suchen.'))
     const suchen = async () => {
       liste.replaceChildren(h('p.leer-hinweis', null, 'Suche im PVS …'))
@@ -2199,6 +2219,72 @@ function sendenDialog() {
     h('label.haken', null, haken, `Brief als PDF anhängen (${S.tab === 'patient' ? 'Brief an Patient' : S.tab === 'vorlage' ? 'Vorlage' : 'Stellungnahme'})`),
     ergebnis, bisher),
   [knopf('', ['Abbrechen'], dialogZu), sendKnopf], true)
+}
+
+// ---------------------------------------------------------------- Anmeldung mit dem Pickadoc-Konto
+
+/** Ursprünge von Pickadoc, die ReplyR einbetten (wie RAHMEN_ERLAUBT im Server). */
+const PICKADOC = new Set(['https://docgenda.web.app', 'https://docgenda.firebaseapp.com', 'https://cal.pickadoc.de', 'https://dens-one.pickadoc-tunnel.com', 'http://localhost:3000', 'http://localhost:3057'])
+let anmeldung = null
+let uebergabeWarten = null
+
+async function anmeldenMit(koerper) {
+  const r = await fetch('/api/anmelden', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...koerper, eingebettet: EINGEBETTET }) })
+  const d = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(d.message || 'Die Anmeldung hat nicht geklappt.')
+  const e = einstellungen()
+  if (d.name && (!e.name || e.name === 'Praxis')) einstellungenSpeichern({ ...e, name: d.name })
+  try { S.status = await api('/api/status') } catch { /* bleibt */ }
+  return true
+}
+
+if (EINGEBETTET) {
+  // Sophie reicht die Pickadoc-Anmeldung (Refresh-Token) und den Patienten des offenen Falls herein.
+  window.addEventListener('message', (ev) => {
+    if (ev.source !== window.parent || !PICKADOC.has(ev.origin)) return
+    const d = ev.data || {}
+    if (d.art === 'replyr-sitzung' && typeof d.refreshToken === 'string') {
+      const fertig = uebergabeWarten
+      uebergabeWarten = null
+      anmeldenMit({ uebergabe: d.refreshToken }).then(() => fertig?.(true), (e) => { toast(e.message, true, 6000); fertig?.(false) })
+    }
+    if (d.art === 'replyr-patient') {
+      S.sophiePatient = d.patient && typeof d.patient === 'object' ? d.patient : null
+      if (S.akte && S.sophiePatient && !S.akte.pvsPatient) S.akte.patient = { ...(S.akte.patient || {}), name: [S.sophiePatient.vorname, S.sophiePatient.name].filter(Boolean).join(' ') }
+    }
+  })
+  window.parent.postMessage({ art: 'replyr-bereit' }, '*')
+}
+
+/** Anmelden: eingebettet über Pickadoc (kein Passwort), eigenständig mit E-Mail und Passwort des Pickadoc-Kontos. */
+function anmelden() {
+  if (anmeldung) return anmeldung
+  anmeldung = (EINGEBETTET
+    ? new Promise((fertig) => {
+      uebergabeWarten = fertig
+      // Nur der Ursprung, der eingebettet hat, bekommt die Frage; der Refresh-Token kommt nur von Pickadoc zurück.
+      window.parent.postMessage({ art: 'replyr-bereit' }, '*')
+      setTimeout(() => { if (uebergabeWarten === fertig) { uebergabeWarten = null; toast('Pickadoc hat die Anmeldung nicht weitergereicht. Bitte die Seite neu laden.', true, 6000); fertig(false) } }, 8000)
+    })
+    : pickadocDialog()).finally(() => { anmeldung = null })
+  return anmeldung
+}
+
+function pickadocDialog() {
+  return new Promise((fertig) => {
+    const email = h('input', { type: 'email', autocomplete: 'username', 'aria-label': 'E-Mail' })
+    const pw = h('input', { type: 'password', autocomplete: 'current-password', 'aria-label': 'Passwort' })
+    const los = async () => {
+      try { await anmeldenMit({ email: email.value, passwort: pw.value }); dialogZu(); fertig(true) } catch (e) { toast(e.message, true) }
+    }
+    pw.addEventListener('keydown', (e) => { if (e.key === 'Enter') los() })
+    const d = dialog('Mit Pickadoc anmelden', h('div', null,
+      h('p', null, 'Für Karteikarte, Pläne und Dokumente aus dem Praxisprogramm melden Sie sich mit Ihrem Pickadoc-Konto an.'),
+      h('label.feld', null, 'E-Mail', email), h('label.feld', null, 'Passwort', pw)),
+    [knopf('', ['Abbrechen'], () => { dialogZu(); fertig(false) }), knopf('haupt', ['Anmelden'], los)], true)
+    d.classList.add('pin-dialog')
+    setTimeout(() => email.focus(), 50)
+  })
 }
 
 // ---------------------------------------------------------------- PIN (Handy im Praxisnetz)
