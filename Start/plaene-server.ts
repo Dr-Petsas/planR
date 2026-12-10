@@ -56,6 +56,7 @@ import {
   ablageKuerzen, befundAnsicht, befundFreigeben, befundLinkPruefen, befundLive, befundMelden, befundOhnePvs, gleichesPvs, nachAenderung, nachLesen, nachSchreiben, offeneKiefer, verwerfen,
   vorgangBeenden, vorgangKarten, vorgangLaeuft, vorgangMelden, zaehneAktuell, type Befund01,
 } from './befund01.ts'
+import { planHandyAusKopf, planHandyDarf, planHandyMeldung, planHandyPruefen, type PlanHandy } from './planHandy.ts'
 import {
   CODE_MINUTEN, bridgeMandanten, claraImVerbund, codeFinden, codeSetzen, codeVerbrauchen, eigenerMandant, eigenesRegister, entkoppeln, gaesteVon, koppeln, koppelnPruefen,
   neuerVerbundCode, verbundVon, type VerbundCode,
@@ -223,6 +224,8 @@ interface Wer {
   konto: Konto; mandant: string; register: string; praxen: number[] | null; haupt: number; ort?: string; sudo?: string
   /** Browser ohne Fenster, der das PDF eines Plans baut (pdfRender.ts): kein Benutzer, liest nur für diesen einen Plan */
   pdf?: true
+  /** Privatplan mit Reglern in der Clara-App (planHandy.ts): kein Benutzer, nur dieser eine Plan */
+  handy?: PlanHandy
 }
 
 /** Der Browser merkt sich hier die Bridge, die auf seinem PC läuft (Demo-PC, Einzelplatz) */
@@ -300,9 +303,45 @@ async function pdfWer(req: IncomingMessage): Promise<Wer | null | undefined> {
   }
 }
 
+/** Planer in der Clara-App mit dem Handy-Schlüssel im Kopf: nur dieser eine Plan. undefined = kein Schlüssel da. */
+async function handyWer(req: IncomingMessage): Promise<Wer | null | undefined> {
+  const kopf = req.headers['x-planr-handy']
+  if (!kopf) return undefined
+  const a = planHandyAusKopf(kopf, masSchluessel())
+  const [url, query = ''] = String(req.url ?? '').split('?')
+  if (!a || !planHandyDarf(a, req.method ?? 'GET', url, new URLSearchParams(query))) return null
+  const w = await werFuerClient(a.clientId)
+  if (!w) return null
+  return { ...w, handy: a, konto: { uid: '', email: '', name: 'Handy', clientId: a.clientId, role: '', admin: false } }
+}
+
+/**
+ * Link aus der Clara-Karte (?c=&m=&plan=&t=): prüft den Schlüssel von MAS und öffnet den Planer dieses Moduls mit dem
+ * Plan, der Praxis und dem Schlüssel für den Kopf (planHandy.ts). Michael 10.12.2026: "Privatpläne kriegen Regler jetzt".
+ */
+async function planHandyLink(res: ServerResponse, query: string) {
+  const q = new URLSearchParams(query)
+  const a = planHandyPruefen({ c: q.get('c'), m: q.get('m'), n: q.get('plan'), t: q.get('t') }, masSchluessel())
+  const w = a ? await werFuerClient(a.clientId) : null
+  const p = a ? planerZuModul(a.modul) : undefined
+  res.setHeader('Cache-Control', 'no-store')
+  res.setHeader('Referrer-Policy', 'no-referrer')
+  if (!a || !w || !p?.host) {
+    res.statusCode = 404
+    res.setHeader('Content-Type', 'text/html; charset=utf-8')
+    return void res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><p style="font:16px system-ui;padding:24px">Dieser Link gilt nicht mehr. Bitte Clara noch einmal nach dem Plan fragen.</p>')
+  }
+  const ziel = new URLSearchParams({ plan: a.nummer, mandant: w.mandant, ph: [a.clientId, a.modul, a.nummer, q.get('t') ?? ''].join('~') })
+  res.statusCode = 302
+  res.setHeader('Location', `/planer/${p.host}/?${ziel}`)
+  res.end()
+}
+
 async function werIst(req: IncomingMessage): Promise<Wer | null> {
   const pdf = await pdfWer(req)
   if (pdf !== undefined) return pdf
+  const handy = await handyWer(req)
+  if (handy !== undefined) return handy
   const sudoToken = cookieWert(req.headers.cookie, SUDO_COOKIE)
   const normal = sitzungsToken(req)
   const s = await sitzungExklusiv(async (liste) => (sudoToken && sitzungFinden(liste, sudoToken)) || (normal && sitzungFinden(liste, normal)) || null)
@@ -4913,6 +4952,7 @@ export function plaeneMiddleware(req: IncomingMessage, res: ServerResponse, next
   if (url === '/api/intern/kunden') return void internKunden(req, res).catch(fehler500(res))
   if (url === '/api/pdf-render' || url === '/api/pdf-render/fertig') return void pdfRenderEndpunkt(req, res, url, query).catch(fehler500(res))
   if (url === '/api/befund/link' || url.startsWith('/api/befund/link/')) return void befundLinkEndpunkt(req, res, url, query).catch(fehler500(res))
+  if (url === '/plan-handy' && req.method === 'GET') return void planHandyLink(res, query).catch(fehler500(res))
   if (!url.startsWith('/api/')) return next()
   kopf(res, herkunft(req))
   if (req.method === 'OPTIONS') {
@@ -5064,7 +5104,7 @@ function angemeldetWeiter(req: IncomingMessage, res: ServerResponse, url: string
     const modul = q.get('modul') ?? ''
     exklusiv(async () => {
       // Der Browser ohne Fenster (PDF) liest nur: Entwürfe holt erst ein Arbeitsplatz der Praxis ab.
-      if (ENTWURF_PLANER[modul] && !w.pdf) await entwuerfeAbholen(w)
+      if (ENTWURF_PLANER[modul] && !w.pdf && !w.handy) await entwuerfeAbholen(w)
       const [graeber, eingang] = await Promise.all([graeberLesen(m), eingangLesen(m)])
       // Nächster freier Lauf der Praxis: Der Planer beginnt damit, statt mit dem Zähler seines Browsers.
       const lauf = MODUL_RE.test(modul) && modul !== 'hkp' ? (await freierLauf(m, modul, undefined, graeber, eingang)).lauf : undefined
@@ -5130,7 +5170,12 @@ function angemeldetWeiter(req: IncomingMessage, res: ServerResponse, url: string
     return
   }
   if (req.method === 'PUT') {
-    lesenBody(req, 20_000_000).then((text) => exklusiv(() => melden(w, JSON.parse(text), res, !q.has('pm'))))
+    lesenBody(req, 20_000_000).then((text) => exklusiv(async () => {
+      if (!w.handy) return melden(w, JSON.parse(text), res, !q.has('pm'))
+      // Handy-Schlüssel: nur dieser eine Plan, kein Löschen, keine Einstellungen (planHandy.ts)
+      const nur = planHandyMeldung(w.handy, JSON.parse(text))
+      return nur ? melden(w, nur, res) : json(res, 403, { ok: false })
+    }))
       .catch(() => { if (!res.headersSent) json(res, 400, { ok: false }) })
     return
   }

@@ -130,3 +130,35 @@ export function loeschen(id: string) {
   if (id === MANDANT_ID) wechseln(STANDARD_ID)
   else melden(stand.liste.filter((m) => m.id !== id))
 }
+
+/**
+ * Privatplan mit Reglern in der Clara-App (Michael 10.12.2026): Der Link /plan-handy öffnet den Planer mit `?ph=`,
+ * dem Schlüssel für genau diesen einen Plan. Im Rahmen der Clara-App behält der Browser kein Cookie, daher geht der
+ * Schlüssel bei jeder Anfrage an die eigene API im Kopf X-PlanR-Handy mit; er bleibt für Neuladen in diesem Tab gemerkt.
+ */
+const HANDY_MERK = 'planr.handy'
+export const HANDY_SCHLUESSEL: string = (() => {
+  if (typeof location === 'undefined' || typeof window === 'undefined') return ''
+  const neu = new URLSearchParams(location.search).get('ph') ?? ''
+  const gut = (s: string) => (/^[A-Za-z0-9_-]{2,64}~[a-z0-9-]{1,40}~[A-Za-z0-9._-]{1,80}~\d{6,12}\.[A-Za-z0-9_-]{24}$/.test(s) ? s : '')
+  try {
+    if (gut(neu)) sessionStorage.setItem(HANDY_MERK, neu)
+    return gut(neu) || gut(sessionStorage.getItem(HANDY_MERK) ?? '')
+  } catch {
+    return gut(neu)
+  }
+})()
+
+if (HANDY_SCHLUESSEL && typeof window !== 'undefined' && typeof window.fetch === 'function') {
+  const original = window.fetch.bind(window)
+  window.fetch = (eingabe, init) => {
+    const url = typeof eingabe === 'string' ? eingabe : eingabe instanceof URL ? eingabe.href : eingabe.url
+    let eigen = false
+    try { eigen = new URL(url, location.href).origin === location.origin } catch { eigen = false }
+    if (!eigen || !url.includes('/api/')) return original(eingabe, init)
+    const headers = new Headers(init?.headers ?? (eingabe instanceof Request ? eingabe.headers : undefined))
+    headers.set('X-PlanR-Handy', encodeURIComponent(HANDY_SCHLUESSEL))
+    if (eingabe instanceof Request) return original(new Request(eingabe, { ...init, headers }))
+    return original(eingabe, { ...init, headers })
+  }
+}

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MANDANT_AUS_CLIENT, sitzungHash } from './anmeldung'
+import { planHandySignatur } from './planHandy'
 
 // PDF eines Plans auf dem Server (Michael 08.12.2026): Fehlt das PDF oder ist es älter als der Plan, startet PlanR
 // einen Browser ohne Fenster, der den Planer öffnet und das Blatt zurückgibt. Hier stellt ein kleines Programm den
@@ -326,4 +327,55 @@ describe('PDF eines Plans vom Server', () => {
     expect(geholt.d).toMatchObject({ ok: true, aktuell: true, dateiname: 'Kostenvoranschlag KV-2026-A002 Beispiel.pdf' })
     expect(Buffer.from(geholt.d.base64 ?? '', 'base64').toString('latin1')).toContain('aus dem Planer')
   }, 30_000)
+})
+
+describe('Privatplan mit Reglern in der Clara-App (Michael 10.12.2026)', () => {
+  const sig = (nummer: string, exp: number) => planHandySignatur('k', { clientId: CLIENT, modul: MODUL, nummer }, exp)
+  const exp = () => Math.floor(Date.now() / 1000) + 3600
+  const kopf = (nummer: string) => { const e = exp(); return encodeURIComponent([CLIENT, MODUL, nummer, `${e}.${sig(nummer, e)}`].join('~')) }
+  const mitKopf = (pfad: string, init: RequestInit = {}, nummer = ANDERE) =>
+    fetch(`${basis}${pfad}`, { ...init, headers: { 'X-PlanR-Handy': kopf(nummer), 'Content-Type': 'application/json' } })
+  const karten = () => JSON.parse(readFileSync(join(ordner, 'mandanten', MANDANT, 'plaene.json'), 'utf8')) as { nummer: string; betrag: number; status: string }[]
+
+  it('der Link öffnet den Planer mit Plan, Praxis und Schlüssel; ein falscher Link nicht', async () => {
+    const e = exp()
+    const gut = await fetch(`${basis}/plan-handy?${new URLSearchParams({ c: CLIENT, m: MODUL, plan: ANDERE, t: `${e}.${sig(ANDERE, e)}` })}`, { redirect: 'manual' })
+    expect(gut.status).toBe(302)
+    const ziel = new URL(gut.headers.get('location') ?? '', basis)
+    expect(ziel.pathname).toMatch(/^\/planer\/[^/]+\/$/)
+    expect(ziel.searchParams.get('plan')).toBe(ANDERE)
+    expect(ziel.searchParams.get('mandant')).toBe(MANDANT)
+    expect(ziel.searchParams.get('ph')).toBe([CLIENT, MODUL, ANDERE, `${e}.${sig(ANDERE, e)}`].join('~'))
+    const falsch = await fetch(`${basis}/plan-handy?${new URLSearchParams({ c: CLIENT, m: MODUL, plan: NUMMER, t: `${e}.${sig(ANDERE, e)}` })}`, { redirect: 'manual' })
+    expect(falsch.status).toBe(404)
+  })
+
+  it('mit dem Schlüssel liest der Planer nur diesen Plan', async () => {
+    expect((await mitKopf(`/api/plaene?nur=inhalt&modul=${MODUL}&nummer=${ANDERE}&pm=${MANDANT}`)).status).toBe(200)
+    expect((await mitKopf(`/api/plaene?nur=abgleich&modul=${MODUL}&pm=${MANDANT}`)).status).toBe(200)
+    expect((await mitKopf(`/api/plaene?nur=inhalt&modul=${MODUL}&nummer=${NUMMER}&pm=${MANDANT}`)).status).toBe(401)
+    expect((await mitKopf('/api/plaene')).status).toBe(401)
+    expect((await mitKopf('/api/einstellungen')).status).toBe(401)
+    expect((await mitKopf('/api/plaene/loeschen', { method: 'POST', body: JSON.stringify({ modul: MODUL, nummer: ANDERE }) })).status).toBe(401)
+    const r = await fetch(`${basis}/api/plaene?nur=inhalt&modul=${MODUL}&nummer=${ANDERE}`, { headers: { 'X-PlanR-Handy': 'erfunden' } })
+    expect(r.status).toBe(401)
+  })
+
+  it('speichern geht nur für diesen Plan; ein mitgeschickter anderer Plan und Löschen fallen weg', async () => {
+    const vorher = karten().find((k) => k.nummer === NUMMER)!
+    const jetzt = new Date().toISOString()
+    const r = await mitKopf(`/api/plaene?pm=${MANDANT}`, { method: 'PUT', body: JSON.stringify({
+      modul: MODUL,
+      plaene: [
+        { modul: MODUL, kuerzel: 'ZE', art: 'Privat', nummer: ANDERE, patient: 'Beispiel, Erika', betrag: 150, status: 'entwurf', geaendert: jetzt, plan: { nummer: ANDERE, faktor: 3.5 } },
+        { modul: MODUL, kuerzel: 'ZE', art: 'Privat', nummer: NUMMER, patient: 'Meier, Thomas', betrag: 1, status: 'entwurf', geaendert: jetzt, plan: { nummer: NUMMER } },
+      ],
+      entfernt: [{ nummer: NUMMER, geaendert: jetzt }],
+    }) })
+    expect(r.status).toBe(200)
+    expect(karten().find((k) => k.nummer === ANDERE)?.betrag).toBe(150)
+    expect(karten().find((k) => k.nummer === NUMMER)).toEqual(vorher)
+    expect((await mitKopf(`/api/plaene?pm=${MANDANT}`, { method: 'PUT', body: JSON.stringify({ modul: MODUL, plaene: [], entfernt: [{ nummer: ANDERE }] }) })).status).toBe(403)
+    expect(karten().some((k) => k.nummer === ANDERE)).toBe(true)
+  })
 })
